@@ -139,7 +139,8 @@ char matchlog[256] = "saves/match.log";
 
 bool autoEndOfTurn;
 bool switchVisibleFaction;
-bool nofog;
+bool nofog=false;
+bool record=false;
 int  selectedFaction;
 int  numCivs;
 
@@ -453,6 +454,8 @@ int main(int argc, char** argv) {
     }
 
     nofog = isPresentCommandLineParameter(argc,argv,"-nofog");
+
+    record = isPresentCommandLineParameter(argc, argv, "-record");
 
     // -faction <name>: the civilization the human plays (the name in engine.cpp's table).
     selectedFaction = -1;

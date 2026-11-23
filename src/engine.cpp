@@ -82,6 +82,8 @@ extern std::unordered_map<int, int> prices;
 extern int year;
 extern char matchlog[256];
 
+extern bool record;
+
 // Appends a processed command to the match log (`matchlog`, "saves/match.log" by default), one
 // CommandOrder::serialize() line each. The file is started over by the first command of the
 // run and flushed on every line, so a crash keeps everything up to it. An empty name, or a
@@ -1896,7 +1898,7 @@ void processCommandOrders()
   while (!coordinator.empty())
   {
     CommandOrder co = coordinator.pop();
-    recordCommandOrder(co);
+    if (record) recordCommandOrder(co);
 
     // Finalize commands apply to a TILE (carried in co.parameters), not the active unit:
     // by the time processWork() pushes one, the working unit's moves are already zeroed
