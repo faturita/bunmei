@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Galleon.h"
@@ -137,6 +135,8 @@ GalleonFactory::GalleonFactory()
     id = BUILDABLE_GALLEON;
     strncpy(this->name,"Galleon",256);
     addDependencyCode(TECH_SHIP_BUILDING);
+    addRequiredAmount(SHIELDS, 200);
+    addRequiredAmount(iron, 100);
 }
 
 std::vector<int> GalleonFactory::getRequiredResources()
@@ -150,11 +150,11 @@ std::vector<int> GalleonFactory::getRequiredResources()
 std::vector<Resource*> GalleonFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 200 &&
-        availableResources[iron] && availableResources[iron]->amount >= 100)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[iron] && availableResources[iron]->amount >= getRequiredAmount(iron))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 200});
-        consumedResources.push_back(new Resource{iron, 100});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{iron, getRequiredAmount(iron)});
     }
     return consumedResources;
 }

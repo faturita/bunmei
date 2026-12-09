@@ -20,6 +20,7 @@ BarracksFactory::BarracksFactory()
     id = BUILDABLE_BARRACKS;
     strncpy(this->name,"Barracks",256);
     addDependencyCode(TECH_WARRIOR_CODE);
+    addRequiredAmount(SHIELDS, 50);
 }
 
 Buildable* BarracksFactory::create()
@@ -38,9 +39,9 @@ std::vector<int> BarracksFactory::getRequiredResources()
 std::vector<Resource*> BarracksFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 50)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 50});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

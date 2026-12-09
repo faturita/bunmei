@@ -1,59 +1,40 @@
-//  TestCase_019.cpp
-//  bunmei
+//  testcase_019.cpp
+//  bunmei2
 //
-//  Created by Claude on 21/07/2026
-//
+//  The information screen (infoui.cpp, bunmei's, and bunmei's TC043), through the keys:
+//    A: getCitiesForFaction() lists the faction's cities only (two Viking, one Roman).
+//    B: '#' opens the screen (view 3); the game draws it for a while (drawInfoScreen() every
+//       frame) without crashing; '#' again closes it.
+//    C: '#' then ESC also goes back to the map.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../diplomacy.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
-#include "../usercontrols.h"
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_019.h"
-
-// Diplomacy (README.md "Diplomacy and Wars"): a unit's ability to enter land owned by another
-// faction depends on the DefCon status between the two factions.  landSeizure lets it in AND
-// flips ownership; openBorders (without landSeizure) lets it in but the tile keeps its owner;
-// neither blocks the move outright.  This test walks a Viking warrior east across three
-// Roman-owned tiles, changing the Viking/Roman relationship between each step:
-//   (0,1): default NO_CONTACT (landSeizure=true)         -> enters AND seizes
-//   (0,2): PEACE (landSeizure=false, openBorders=false)  -> blocked, stays put
-//   (0,2): TRADE_AGREEMENT (openBorders=true only)        -> enters, does NOT seize
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../City.h"
+#include "../infoui.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
 
 extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
+extern std::unordered_map<int, std::string> tiles;
 extern Factions factions;
 extern DiplomacyTable diplomacy;
-extern Tiles tiles;
-extern MovementCost movementcosts;
-
-extern float mapzoom;
-
 extern Coordinator coordinator;
 extern Controller controller;
+extern std::unordered_map<int, Unit*> units;
+extern std::unordered_map<int, City*> cities;
 
-#define TEST_MAPSIZE 1
+static int vikings = -1, romans = -1;
 
 TestCase_019::TestCase_019()
 {
@@ -70,207 +51,99 @@ int TestCase_019::number()
     return 19;
 }
 
+std::string TestCase_019::title()
+{
+    return std::string("Information screen: the faction's cities, '#' toggles view 3, ESC closes it");
+}
+
+static void placeCity(int faction, int lat, int lon, const char *name)
+{
+    City *c = new City(&map, faction, getNextCityId(), lat, lon);
+    c->setName(name);
+    cities[c->id] = c;
+}
+
 void TestCase_019::init()
 {
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
     initTiles(tiles);
     initMovementCosts(movementcosts);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
             map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // An island around the map center.  The default bioma (0) costs 1 move per tile.
-    for (int lat=-8;lat<=8;lat++)
-    {
-        for (int lon=-8;lon<=8;lon++)
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
         {
             map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
+            map.set(lat,lon).setVisible(0);
         }
 
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
-
-    factions.push_back(faction);
-
-    Faction *faction2 = new Faction();
-    faction2->id = 1;
-    strcpy(faction2->name,"Romans");
-    faction2->red = 0;
-    faction2->green = 0;
-    faction2->blue = 255;
-    faction2->autoPlayer = false;
-
-    factions.push_back(faction2);
-
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    factions[romans]->autoPlayer = true;
+    factions[romans]->song = nullptr;
     initDiplomacy(diplomacy, factions.size());
 
-    // Roman-owned tiles east of the Viking warrior: no Roman units needed, ownership alone
-    // is what evaluateLandEntry() checks.
-    map.set(0,1).setOwnedBy(1);
-    map.set(0,2).setOwnedBy(1);
+    placeCity(vikings, 0, 0, "Kattegat");
+    placeCity(vikings, 0, 5, "Birka");
+    placeCity(romans, -5, 0, "Roma");
 
-    {
-        coordinate c(0,0);
+    // A unit with its moves left: the Vikings' turn stays open.
+    Warrior *w = new Warrior();
+    w->latitude = 0; w->longitude = 0; w->id = getNextUnitId(); w->faction = vikings;
+    w->availablemoves = w->getUnitMoves();
+    units[w->id] = w;
 
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-    }
-
-    citynames[0] = std::queue<std::string>();
-    citynames[1] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[1].push("Roma");
-    }
-
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = w->id;
 }
 
-int TestCase_019::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+int TestCase_019::check(int tick)
 {
-
-    ticks++;
-
-    Unit *u = units[1];
-
-    // Phase A: NO_CONTACT (default) has landSeizure=true.  Moving onto the Roman tile (0,1)
-    // must enter AND seize it for the Vikings.
-    if (ticks == 300)
+    if (tick == 50)
     {
-        controller.registers.pitch = 0;
-        controller.registers.roll = 1;
+        // ---- A ----
+        std::vector<City*> v = getCitiesForFaction(vikings);
+        std::vector<City*> r = getCitiesForFaction(romans);
+        REQUIRE(v.size() == 2 && r.size() == 1, "two Viking cities and one Roman");
+        for (City *c : v)
+            REQUIRE(c->faction == vikings, "only the faction's own cities are listed");
+        REQUIRE(std::string(r[0]->name) == "Roma", "the Roman list holds Roma");
+        REQUIRE(getCitiesForFaction(17).empty(), "an unknown faction has no cities");
+
+        // ---- B ----
+        REQUIRE(controller.view == 1, "the map is on");
+        handleKeypress('#', 0, 0);
+        REQUIRE(controller.view == 3, "'#' opens the information screen");
     }
-
-    if (ticks == 400)
+    if (tick == 100)
     {
-        if (!(u->latitude == 0 && u->longitude == 1))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"NO_CONTACT (seizure) step: unit at (%d,%d); expected (0,1).",u->latitude,u->longitude);
-            message = std::string(msg);
-            return 0;
-        }
-        if (!map.set(0,1).isOwnedBy(0))
-        {
-            isdone = true;
-            haspassed = false;
-            message = std::string("NO_CONTACT (seizure) step: tile (0,1) was entered but not seized by faction 0.");
-            return 0;
-        }
+        REQUIRE(controller.view == 3, "it stays open (drawn for 50 ticks)");
+        handleKeypress('#', 0, 0);
+        REQUIRE(controller.view == 1, "'#' again closes it");
 
-        // Phase B: switch to PEACE (landSeizure=false, openBorders=false): the next tile
-        // (0,2), still Roman, must now be BLOCKED outright.
-        diplomacy[0][1].status = PEACE;
-        diplomacy[0][1].landSeizure = false;
-        diplomacy[0][1].openBorders = false;
+        // ---- C ----
+        handleKeypress('#', 0, 0);
+        handleKeypress(27, 0, 0);
+        REQUIRE(controller.view == 1, "ESC goes back to the map");
 
-        controller.registers.pitch = 0;
-        controller.registers.roll = 1;
-    }
-
-    if (ticks == 500)
-    {
-        if (!(u->latitude == 0 && u->longitude == 1))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"PEACE (blocked) step: unit at (%d,%d); expected still at (0,1) (blocked).",u->latitude,u->longitude);
-            message = std::string(msg);
-            return 0;
-        }
-        if (!map.set(0,2).isOwnedBy(1))
-        {
-            isdone = true;
-            haspassed = false;
-            message = std::string("PEACE (blocked) step: tile (0,2) changed owner even though the move should have been blocked.");
-            return 0;
-        }
-
-        // Phase C: switch to TRADE_AGREEMENT (landSeizure=false, openBorders=true): the
-        // Vikings may now walk onto (0,2), but it must stay Roman-owned.
-        diplomacy[0][1].status = TRADE_AGREEMENT;
-        diplomacy[0][1].landSeizure = false;
-        diplomacy[0][1].openBorders = true;
-
-        controller.registers.pitch = 0;
-        controller.registers.roll = 1;
-    }
-
-    if (ticks == 600)
-    {
+        printf("TC019: cities per faction, '#' opens/closes view 3 (drawn), ESC.\n");
+        haspassed = true;
         isdone = true;
-
-        if (!(u->latitude == 0 && u->longitude == 2))
-        {
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"TRADE_AGREEMENT (open borders) step: unit at (%d,%d); expected (0,2).",u->latitude,u->longitude);
-            message = std::string(msg);
-            return 0;
-        }
-
-        haspassed = map.set(0,2).isOwnedBy(1) && !map.set(0,2).isOwnedBy(0);
-        if (!haspassed)
-            message = std::string("TRADE_AGREEMENT (open borders) step: tile (0,2) was seized even though only open borders (no landSeizure) applied.");
+        return 1;
     }
-
     return 0;
-}
-std::string TestCase_019::title()
-{
-    return std::string("Diplomacy: land seizure, open borders and blocked entry per the DefCon table.");
-
-}
-
-bool TestCase_019::done()
-{
-    return isdone;
-}
-bool TestCase_019::passed()
-{
-    return haspassed;
-}
-std::string TestCase_019::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

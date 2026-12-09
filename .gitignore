@@ -13,3 +13,6 @@ simulate
 tmp/
 saves/
 tools/__pycache__/**
+BACKLOG.md
+PROJECT.md
+libstk-4.6.1.dylib

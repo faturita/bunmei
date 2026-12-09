@@ -23,6 +23,9 @@ bool readSaveGame(const char* filename, std::string& data, SaveGameInfo& info);
 // Replaces `factions` with the saved list (ids, turn order, next id). Right after the year,
 // before anything that names a faction.
 void loadFactions(std::istream& in);
+// Restores every faction pair's diplomatic status. Right after loadFactions() and
+// initDiplomacy(diplomacy, factions.nextId()), which sizes the table.
+void loadDiplomacy(std::istream& in);
 void loadCities(std::istream& in);
 void loadUnits(std::istream& in);
 

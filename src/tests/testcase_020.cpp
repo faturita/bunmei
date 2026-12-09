@@ -1,53 +1,68 @@
-//  TestCase_020.cpp
-//  bunmei
+//  testcase_020.cpp
+//  bunmei2
 //
-//  Created by Claude on 21/07/2026
-//
+//  Savegames and maps (savegame.cpp, mapio.cpp, verbatim from bunmei).
+//  A small world with something in every saved block: the year, two factions (changed rates),
+//  two cities (capital, pop, stock, a Granary and a Market), a fortified Warrior, a Worker building a road,
+//  a Wagon with iron aboard, a Settler on its way somewhere (GoTo), a road and an irrigation,
+//  fog of war, a world and a faction dependency code, research progress, PEACE between the two
+//  factions, Kattegat's prosperity (st/at).
+//    A: /save tc020.sav and /savemap tc020 typed in the teletype write saves/tc020.sav (+ .map)
+//       and saves/tc020.map.
+//    B: readSaveGame() accepts the file (format 3, md5 ok) and refuses a copy with one byte changed.
+//    C: loadMap() puts back a tile that was changed after /savemap.
+//    D: the world is emptied and loaded back as loadWorldModelling() (-loadgame) does: every block.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Settler.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <string>
+#include <queue>
+#include <vector>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
 
 #include "testcase_020.h"
-
-// Faction id 3 (the Chinnese, activated by task #1's initFactions() table) crashed on its
-// first BuildCityOrder: initNaming() (tiles.cpp) only ever filled citynames[0..2], so
-// citynames[3] was a DEFAULT-CONSTRUCTED EMPTY queue and processCommandOrders' BuildCityOrder
-// handler called .front() on it -- UB, reproduced live as a SIGSEGV in
-// './bunmei -nointro -mapsize 2' shortly after the first end of year.  This drives a faction
-// 3 settler through the exact same BuildCityOrder path and checks a real city comes out.
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../dee.h"
+#include "../technologies.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../savegame.h"
+#include "../mapio.h"
+#include "../City.h"
+#include "../resources.h"
+#include "../buildings/Palace.h"
+#include "../buildings/Granary.h"
+#include "../buildings/Market.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+#include "../units/Settler.h"
+#include "../units/Worker.h"
+#include "../units/Wagon.h"
 
 extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
+extern std::unordered_map<int, std::string> tiles;
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern DependencyEvaluationEngine dee;
+extern TechTree techtree;
+extern Coordinator coordinator;
+extern Controller controller;
 extern std::unordered_map<int, Unit*> units;
 extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
+extern std::unordered_map<int,std::queue<std::string>> citynames;
+extern std::unordered_map<int, int> commodityxresource;
+extern ImprovementEffort improvementeffort;
+extern int year;
 
-extern float mapzoom;
-
-extern Coordinator coordinator;
-
-#define TEST_MAPSIZE 1
-#define SETTLER_ID 1
+static int vikings = -1, romans = -1;
+static int warrior = -1, worker = -1, wagon = -1, settler = -1;
+static size_t unitCount = 0;
 
 TestCase_020::TestCase_020()
 {
@@ -64,151 +79,215 @@ int TestCase_020::number()
     return 20;
 }
 
-void TestCase_020::init()
-{
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
-    initTiles(tiles);
-    initNaming(citynames);         // Must fill citynames[3] (Chinnese) too -- the bug.
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    for (int lat=-8;lat<=8;lat++)
-    {
-        for (int lon=-8;lon<=8;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    // `factions` is indexed by VECTOR POSITION, not by Faction::id, so all four slots must
-    // exist for `factions[3]` (used throughout bunmei.cpp/ai.cpp as coordinator.a_f_id) to be
-    // valid -- matching how the real game's initFactions() pushes all four in order.  Only
-    // faction 3 (Chinnese, the id that was never given a name pool) is actually driven.
-    for (int i=0;i<=2;i++)
-    {
-        Faction *filler = new Faction();
-        filler->id = i;
-        strcpy(filler->name,"Filler");
-        filler->red = 128; filler->green = 128; filler->blue = 128;
-        filler->autoPlayer = true;
-        factions.push_back(filler);
-    }
-
-    Faction *faction = new Faction();
-    faction->id = 3;
-    faction->definition = 3;       // City names belong to the civilization (table row 3).
-    strcpy(faction->name,"Chinnese");
-    faction->red = 0;
-    faction->green = 255;
-    faction->blue = 255;
-    faction->autoPlayer = false;
-
-    factions.push_back(faction);
-
-    {
-        coordinate c(0,0);
-
-        Settler *s = new Settler();
-        s->longitude = c.lon;
-        s->latitude = c.lat;
-        s->id = getNextUnitId();               // SETTLER_ID
-        s->faction = 3;
-        s->availablemoves = s->getUnitMoves();
-
-        units[s->id] = s;
-        map.set(c.lat,c.lon).setOwnedBy(3);
-    }
-
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(0,0);
-    coordinator.a_f_id = 3;
-    coordinator.a_u_id = SETTLER_ID;
-
-}
-
-int TestCase_020::check(int year)
-{
-
-    ticks++;
-
-    // Issue the same order 'b' sends: BuildCityOrder for the active unit.
-    if (ticks == 300)
-    {
-        CommandOrder co;
-        co.command = Command::BuildCityOrder;
-        co.parameters.spawnid = coordinator.a_u_id;
-        co.parameters.factionid = coordinator.a_f_id;
-        coordinator.push(co);
-    }
-
-    if (ticks == 400)
-    {
-        isdone = true;
-
-        if (cities.empty())
-        {
-            haspassed = false;
-            message = std::string("No city was founded for faction 3 (Chinnese).");
-            return 0;
-        }
-
-        City *city = cities.begin()->second;
-
-        if (city->faction != 3)
-        {
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"City founded for faction %d, expected faction 3.",city->faction);
-            message = std::string(msg);
-            return 0;
-        }
-
-        if (strlen(city->name) == 0)
-        {
-            haspassed = false;
-            message = std::string("City for faction 3 has an empty name: citynames[3] was not populated.");
-            return 0;
-        }
-
-        haspassed = true;
-    }
-
-    return 0;
-}
 std::string TestCase_020::title()
 {
-    return std::string("Faction 3 (Chinnese) founds a city without crashing: citynames[3] must be populated.");
-
+    return std::string("Savegames: /save, /savemap, integrity check, map round trip, full -loadgame restore");
 }
 
-bool TestCase_020::done()
+template <class T> static int placeUnit(int faction, int lat, int lon)
 {
-    return isdone;
+    T *u = new T();
+    u->latitude = lat;
+    u->longitude = lon;
+    u->id = getNextUnitId();
+    u->faction = faction;
+    u->availablemoves = u->getUnitMoves();
+    units[u->id] = u;
+    map.set(lat,lon).setOwnedBy(faction);
+    return u->id;
 }
-bool TestCase_020::passed()
+
+void TestCase_020::init()
 {
-    return haspassed;
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
+    initTiles(tiles);
+    initMovementCosts(movementcosts);
+    initCommodities(commodityxresource);
+    initImprovementEffort(improvementeffort);
+    initNaming(citynames);
+
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+            map.set(lat,lon) = mapcell(OCEAN);
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
+        {
+            map.set(lat,lon) = mapcell(LAND);
+            map.set(lat,lon).bioma = GRASSLAND;
+        }
+    map.set(1,1).buildRoad();
+    map.set(1,2).buildRoad();
+    map.set(2,2).buildIrrigation();
+
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    // Both human: nobody moves anything while the test runs (the Vikings' Worker keeps the turn).
+    for (auto& f : factions) { f->autoPlayer = false; f->song = nullptr; }
+    for (int i = 0; i < FUNDAMENTAL_RATES; i++) factions[vikings]->rates[i] = 0.25f;
+    initDiplomacy(diplomacy, factions.size());
+    diplomacy[vikings][romans].makePeace();
+    initTechnologies(techtree, factions.size(), dee);
+    year = -3500;
+
+    for (int lat = -4; lat <= 4; lat++)
+        for (int lon = -4; lon <= 4; lon++)
+            map.set(lat,lon).setVisible(vikings);
+
+    City *k = new City(&map, vikings, getNextCityId(), 0, 0);
+    k->setName("Kattegat");
+    k->setCapitalCity();
+    k->buildings.push_back(new Palace());
+    k->buildings.push_back(new Granary());
+    k->buildings.push_back(new Market());
+    k->setCityPop(3);
+    k->resources[iron] = 40;
+    k->resources[FOOD] = 17;
+    k->st = 0.25f;
+    k->at = 0.75f;
+    cities[k->id] = k;
+    City *r = new City(&map, romans, getNextCityId(), -6, -6);
+    r->setName("Roma");
+    cities[r->id] = r;
+
+    warrior = placeUnit<Warrior>(vikings, 0, 0);
+    units[warrior]->fortify();
+    worker = placeUnit<Worker>(vikings, 3, 3);
+    units[worker]->roading(9);
+    wagon = placeUnit<Wagon>(vikings, 0, 0);
+    Commodity *c = new Commodity(iron, tiles[iron].c_str(), "Commodity");
+    c->amount = 30;
+    dynamic_cast<Transport*>(units[wagon])->board(c);
+    settler = placeUnit<Settler>(vikings, 1, -1);
+    units[settler]->goTo(4, -4);
+    placeUnit<Warrior>(romans, -6, -6);
+
+    dee.regDep(worldContext(), 0x30);
+    dee.regDep(factionContext(vikings), 0x31);
+    techtree.setResearchTarget(vikings, TECH_LANGUAGE);
+    techtree.advance(vikings, 1000, dee);           // Discovers Language's children.
+    techtree.setResearchTarget(vikings, TECH_HUNTING);
+    techtree.setPendingScience(vikings, 7);
+
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = worker;
 }
-std::string TestCase_020::failedMessage()
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+static void typeLine(const char *text)
 {
-    return message;
+    handleKeypress('t', 0, 0);
+    for (int i = 0; text[i]; i++)
+        handleKeypress((unsigned char)text[i], 0, 0);
+    handleKeypress(13, 0, 0);
+}
+
+static bool exists(const char *path)
+{
+    std::ifstream f(path, std::ios::binary);
+    return (bool)f;
+}
+
+static City* named(const char *name)
+{
+    for (auto& [k,c] : cities)
+        if (std::string(c->name) == name) return c;
+    return nullptr;
+}
+
+int TestCase_020::check(int tick)
+{
+    if (tick == 50)
+    {
+        // The Worker is at work: it must not be the unit that ends the turn while the test runs.
+        units[worker]->availablemoves = 1;
+        unitCount = units.size();
+
+        // ---- A ----
+        typeLine("/save tc020.sav");
+        typeLine("/savemap tc020");
+        REQUIRE(exists("saves/tc020.sav") && exists("saves/tc020.sav.map"), "/save writes saves/<name> and its paired map");
+        REQUIRE(exists("saves/tc020.map"), "/savemap writes saves/<name>.map");
+
+        // ---- B ----
+        std::string data;
+        SaveGameInfo info;
+        REQUIRE(readSaveGame("saves/tc020.sav", data, info) && info.savegameVersion == 3, "readSaveGame accepts the file (format 3, md5 ok)");
+
+        std::ifstream in("saves/tc020.sav", std::ios::binary);
+        std::stringstream all;
+        all << in.rdbuf();
+        std::string bytes = all.str();
+        bytes[bytes.size() - 5] ^= 0x01;
+        std::ofstream out("saves/tc020_bad.sav", std::ios::binary);
+        out.write(bytes.data(), bytes.size());
+        out.close();
+        REQUIRE(!readSaveGame("saves/tc020_bad.sav", data, info), "a savegame with one byte changed is refused");
+
+        // ---- C ----
+        map.set(1,1).improvements = 0;
+        map.set(5,5) = mapcell(OCEAN);
+        loadMap("saves/tc020.map");
+        REQUIRE(map.peek(1,1).hasRoad() && map.peek(5,5).code == LAND && map.peek(2,2).hasIrrigation(), "loadMap puts back the saved tiles");
+        REQUIRE(map.peek(3,3).isVisible(vikings) && !map.peek(6,6).isVisible(vikings), "the fog of war comes back with the map");
+
+        // ---- D ----
+        units.clear();
+        cities.clear();
+        factions.clear();
+        dee.clear();
+        year = 0;
+        map.set(1,2).improvements = 0;
+        loadMap("saves/tc020.sav.map");
+        // gamekernel.cpp:loadWorldModelling()'s reads, in its order (the testcase build links
+        // tester.cpp instead of gamekernel.cpp; the -loadgame path itself is run by the simulator).
+        REQUIRE(readSaveGame("saves/tc020.sav", data, info), "the savegame reads back");
+        std::istringstream sin(data, std::ios::binary);
+        sin.read(reinterpret_cast<char*>(&year), sizeof(year));
+        loadFactions(sin);
+        initDiplomacy(diplomacy, factions.nextId());
+        loadDiplomacy(sin);
+        initTechnologies(techtree, factions.nextId(), dee);
+        loadCities(sin);
+        loadUnits(sin);
+        loadDependencies(sin);
+        loadTechnologies(sin);
+        loadUnitStatus(sin);
+
+        REQUIRE(year == -3500, "the year comes back");
+        REQUIRE(factions.size() == 2 && std::string(factions[vikings]->name) == "Vikings" && std::string(factions[romans]->name) == "Romans", "the factions come back with their ids");
+        REQUIRE(factions[vikings]->rates[2] == 0.25f && !factions[vikings]->autoPlayer, "with their rates and players");
+        City *k = named("Kattegat");
+        REQUIRE(k && k->faction == vikings && k->isCapitalCity() && k->getCityPop() == 3 && k->latitude == 0 && k->longitude == 0, "Kattegat comes back: faction, capital, pop, place");
+        REQUIRE(k->resources[iron] == 40 && k->resources[FOOD] == 17 && k->buildings.size() == 3 && std::string(k->buildings[2]->name) == "Market", "with its stock and its three buildings (a Market stays a Market)");
+        REQUIRE(k->st == 0.25f && k->at == 0.75f, "with its prosperity (subsistence and affluence)");
+        REQUIRE(diplomacy[vikings][romans].status == PEACE && !diplomacy[romans][vikings].landSeizure && !diplomacy[vikings][romans].openBorders, "the Vikings and the Romans are still at PEACE, with its flags");
+        REQUIRE(named("Roma") && !named("Roma")->isCapitalCity(), "Roma comes back, not a capital");
+        REQUIRE(units.size() == unitCount, "every unit comes back");
+        REQUIRE(units.count(warrior) && units[warrior]->isFortified(), "the Warrior is still fortified");
+        REQUIRE(units.count(worker) && units[worker]->isRoading(), "the Worker is still building its road");
+        int r0 = 0, amount = 0;
+        REQUIRE(units.count(wagon) && dynamic_cast<Transport*>(units[wagon]) != nullptr, "the Wagon comes back as a Wagon (bunmei turned it into a Warrior)");
+        std::vector<Shippable*> cargo = dynamic_cast<Transport*>(units[wagon])->getCargo();
+        if (!cargo.empty()) { r0 = cargo[0]->getId(); amount = dynamic_cast<Resource*>(cargo[0])->amount; }
+        REQUIRE(r0 == iron && amount == 30, "the Wagon still carries its 30 iron");
+        REQUIRE(units[settler]->isAuto() && units[settler]->target.lat == 4 && units[settler]->target.lon == -4, "the Settler still goes where it was going");
+        REQUIRE(map.peek(1,2).hasRoad(), "the savegame's own map comes back with it");
+        REQUIRE(dee.verifyDep(worldContext(), 0x30) && dee.verifyDep(factionContext(vikings), 0x31), "the dependency codes come back");
+        REQUIRE(techtree.graph(vikings).isDiscovered(TECH_HUNTING) && techtree.getResearchTarget(vikings) == TECH_HUNTING && techtree.getPendingScience(vikings) == 7, "the research progress comes back");
+
+        printf("TC020: /save + /savemap, md5 accepted and refused, map round trip, full restore of every block.\n");
+        haspassed = true;
+        isdone = true;
+        return 1;
+    }
+    return 0;
 }
 
 TestCase *pickTestCase(int testcase)

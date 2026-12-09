@@ -1,32 +1,54 @@
-//  TestCase_012.cpp
-//  bunmei
+//  testcase_012.cpp
+//  bunmei2
 //
-//  Created by Claude on 13/07/2026
-//
+//  Research wired into the game, from bunmei's TC059 without its city parts (no cities yet, so
+//  nobody produces SCIENCE and the science is handed to TechTree::advance() directly).
+//    A: initTechnologies(): one graph per faction, only Language known, registered in the DEE,
+//       no target.  chooseResearch() rolls for the autoPlayer (no dialog) and opens bunmei's
+//       selector for the human, with Language as the only option.
+//    B: a click on the option (processMouse(), the dialog's own hit-testing) pushes
+//       SetResearchTargetOrder, applied by update().  Orders for an unknown faction or a
+//       technology outside the Frontier change nothing.
+//    C: 1000 SCIENCE into Language discovers its children, registered for that faction only;
+//       Language leaves the Frontier, so a new target is needed.  SCIENCE given with no valid
+//       target is banked and spent whole on the next investment.
+//    D: chooseResearch() does not re-ask while the target is valid, does when forced.
+//    E: endOfYear() itself asks the human (the selector), and discovers nothing with no SCIENCE.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Settler.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <math.h>
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_012.h"
+#include "../glheaders.h"
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../dee.h"
+#include "../technologies.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../font/DrawFonts.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+
+extern Map map;
+extern std::unordered_map<int, std::string> tiles;
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern DependencyEvaluationEngine dee;
+extern TechTree techtree;
+extern Coordinator coordinator;
+extern Controller controller;
+extern std::unordered_map<int, Unit*> units;
+extern std::vector<Message> messages;
+
+static int vikings = -1, romans = -1;
 
 TestCase_012::TestCase_012()
 {
@@ -43,142 +65,155 @@ int TestCase_012::number()
     return 12;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
-
-extern float mapzoom;
-
-extern Coordinator coordinator;
-
-static int settlerid = 0;
-
-// An AI settler on a landmass with no good city spot left (the only land is a 7x7
-// patch entirely within CITY_SPACING of an existing city).  Before the fix ai.cpp
-// just set availablemoves=0 and nothing advanced coordinator.a_u_id: the settler
-// blinked forever and the game waited for the user to press a movement key.  Now
-// the AI must disband the settler (DisbandUnitOrder), which also switches to the
-// next movable unit.
-void TestCase_012::init()
-{
-
-    map.init(MAPHALFHEIGHT,MAPHALFWIDTH);
-
-    initTiles(tiles);
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // A small landmass: every land tile is within CITY_SPACING (3) of the city at (0,0),
-    // so there is no good spot left for a second city.
-    for (int lat=-3;lat<=3;lat++)
-    {
-        for (int lon=-3;lon<=3;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = true;
-
-    factions.push_back(faction);
-
-    // The city that saturates the whole landmass.
-    {
-        City *city = new City(&map, 0, getNextCityId(), 0, 0);
-        city->setName("Kattegate");
-        city->foundedyear = -4000;
-        cities[city->id] = city;
-    }
-
-    // A settler of the same faction with nowhere left to settle.
-    {
-        Settler *s = new Settler();
-        s->longitude = 2;
-        s->latitude = 2;
-        s->id = getNextUnitId();
-        s->faction = 0;
-        s->availablemoves = s->getUnitMoves();
-
-        units[s->id] = s;
-        settlerid = s->id;
-    }
-
-    citynames[0] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-    }
-
-    mapzoom = 2;
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = settlerid;
-
-}
-
-int TestCase_012::check(int year)
-{
-
-    ticks++;
-
-    // The dead-ended settler was disbanded by the AI.
-    if (units.find(settlerid) == units.end())
-    {
-        isdone = true;
-        haspassed = true;
-        return 0;
-    }
-
-    if (ticks > 5000)
-    {
-        isdone = true;
-        haspassed = false;
-        message = "The settler with no place left to settle was never disbanded (stuck blinking).";
-    }
-
-    return 0;
-}
 std::string TestCase_012::title()
 {
-    return std::string("An AI settler with no good city spot left on its landmass is disbanded.");
-
+    return std::string("Research in the game: initTechnologies, chooseResearch (AI roll, human selector + click), SetResearchTargetOrder, discoveries into the DEE");
 }
 
-bool TestCase_012::done()
+void TestCase_012::init()
 {
-    return isdone;
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
+    initTiles(tiles);
+    initMovementCosts(movementcosts);
+
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+            map.set(lat,lon) = mapcell(OCEAN);
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
+        {
+            map.set(lat,lon) = mapcell(LAND);
+            map.set(lat,lon).setVisible(0);
+        }
+
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    factions[romans]->autoPlayer = true;
+    factions[romans]->song = nullptr;
+    initDiplomacy(diplomacy, factions.size());
+
+    // A unit with its moves left: the Vikings' turn never ends by itself, so the game loop
+    // never runs endOfYear() behind the test's back.
+    Warrior *w = new Warrior();
+    w->latitude = 0;
+    w->longitude = 0;
+    w->id = getNextUnitId();
+    w->faction = vikings;
+    w->availablemoves = w->getUnitMoves();
+    units[w->id] = w;
+    map.set(0,0).setOwnedBy(vikings);
+
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = w->id;
 }
-bool TestCase_012::passed()
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+// A left click on option `index` of the open dialog (same geometry as TC007 / dialog.cpp).
+static void clickOption(int index)
 {
-    return haspassed;
+    int lines = (strokeLength(controller.query.message.c_str()) * 0.1f > 700) ? 2 : 1;
+    float rawHeight = 2*16 + 25*(lines + controller.query.options.size());
+    float boxHeight = ceil(rawHeight / 16) * 16;
+    float boxTop = (800 - boxHeight) / 2;
+    float y = boxTop + 16 + 25*lines + 25*index + 12;
+
+    int ww, wh;
+    glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+    processMouse(GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0, (int)(ww/2), (int)(y/800*wh));
 }
-std::string TestCase_012::failedMessage()
+
+static void pushResearch(int faction, int tech)
 {
-    return message;
+    CommandOrder co;
+    co.command = Command::SetResearchTargetOrder;
+    co.parameters.factionid = faction;
+    co.parameters.techid = tech;
+    coordinator.push(co);
+}
+
+static const char *SELECTOR = "Our scholars await your direction. What shall we study?";
+
+int TestCase_012::check(int tick)
+{
+    if (tick == 50)
+    {
+        // ---- A ----
+        initTechnologies(techtree, (int)factions.size(), dee);
+        REQUIRE(techtree.factionCount() == (int)factions.size(), "initTechnologies() builds one graph per faction");
+        for (auto& f : factions)
+        {
+            REQUIRE(techtree.graph(f->id).isDiscovered(TECH_ROOT) && dee.verifyDep(factionContext(f->id), TECH_ROOT), "every faction starts knowing Language, registered in the DEE");
+            REQUIRE(techtree.getResearchTarget(f->id) == 0 && techtree.needsResearchTarget(f->id), "a faction starts with no research target");
+        }
+        REQUIRE(!techtree.graph(vikings).isDiscovered(TECH_HUNTING), "a faction starts knowing the root ONLY");
+
+        chooseResearch(romans);
+        REQUIRE(techtree.getResearchTarget(romans) == TECH_LANGUAGE && !controller.query.active, "the AI rolls a Frontier technology (only Language) without a dialog");
+
+        chooseResearch(vikings);
+        REQUIRE(controller.query.active && controller.query.message == SELECTOR, "the human gets bunmei's research selector");
+        REQUIRE(controller.query.options.size() == 1 && controller.query.options[0] == "Language", "at the start the only option is Language");
+        REQUIRE(techtree.getResearchTarget(vikings) == 0, "nothing is set before the player answers");
+    }
+    if (tick == 60)
+    {
+        // ---- B ----
+        clickOption(0);
+        REQUIRE(!controller.query.active, "a click on the option closes the selector");
+    }
+    if (tick == 70)
+    {
+        REQUIRE(techtree.getResearchTarget(vikings) == TECH_LANGUAGE, "the answer pushes SetResearchTargetOrder, applied by update()");
+        pushResearch(17, TECH_LANGUAGE);
+        pushResearch(vikings, TECH_POTTERY);
+    }
+    if (tick == 80)
+    {
+        REQUIRE(techtree.getResearchTarget(vikings) == TECH_LANGUAGE, "a technology outside the Frontier cannot be targeted");
+
+        // ---- C ----
+        std::vector<int> discovered = techtree.advance(vikings, 1000, dee);
+        REQUIRE(!discovered.empty() && techtree.graph(vikings).isDiscovered(TECH_HUNTING), "1000 SCIENCE in Language discovers its children (Hunting)");
+        REQUIRE(dee.verifyDep(factionContext(vikings), TECH_HUNTING), "a discovery registers its code at faction scope");
+        REQUIRE(!techtree.graph(romans).isDiscovered(TECH_HUNTING) && !dee.verifyDep(factionContext(romans), TECH_HUNTING), "the other faction's graph and codes are untouched");
+        REQUIRE(techtree.needsResearchTarget(vikings), "Language left the Frontier: a new target is needed");
+
+        techtree.advance(vikings, 50, dee);
+        REQUIRE(techtree.getPendingScience(vikings) == 50, "SCIENCE with no valid target is banked, not lost");
+        REQUIRE(techtree.setResearchTarget(vikings, TECH_HUNTING), "Hunting is in the Frontier now");
+        techtree.advance(vikings, 0, dee);
+        REQUIRE(techtree.getPendingScience(vikings) == 0 && techtree.graph(vikings).getTech(TECH_HUNTING)->science == 50, "the banked SCIENCE goes whole into the new target");
+
+        // ---- D ----
+        chooseResearch(vikings);
+        REQUIRE(!controller.query.active, "no question while the target is valid");
+        chooseResearch(vikings, true);
+        REQUIRE(controller.query.active && controller.query.options.size() == techtree.graph(vikings).getFrontierOrdered().size(), "forced (after a discovery): the whole Frontier is offered");
+        controller.query.active = false;
+
+        // ---- E ----
+        initTechnologies(techtree, (int)factions.size(), dee);
+        size_t posted = messages.size();
+        endOfYear();
+        REQUIRE(controller.query.active && controller.query.message == SELECTOR, "endOfYear() asks the human what to research");
+        REQUIRE(techtree.getResearchTarget(romans) == TECH_LANGUAGE, "endOfYear() lets the AI roll its target");
+        REQUIRE(!techtree.graph(vikings).isDiscovered(TECH_HUNTING) && messages.size() == posted, "no SCIENCE (no cities): nothing is discovered");
+
+        printf("TC012: init, AI roll, selector + click, order checks, discoveries into the DEE, banking, re-ask, endOfYear.\n");
+        haspassed = true;
+        isdone = true;
+        return 1;
+    }
+    return 0;
 }
 
 TestCase *pickTestCase(int testcase)

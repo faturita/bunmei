@@ -1,17 +1,13 @@
 #ifndef GAMEKERNEL_H
 #define GAMEKERNEL_H
 
-#include "mapio.h"
+// The engine hooks, as in bunmei.  The game (bunmei2.cpp) and the simulator (simulate.cpp) link
+// gamekernel.cpp; the testcase build links tests/tester.cpp instead, which defines the same
+// four functions to set up and drive a testcase.  No graphics here, ever.
 
-class Unit;
-
-void initMap();
-void initFactions();
-void initUnits();          // the starting units for every faction
-void initResources();
-
-void initWorldModelling();
-void worldStep(int value);
-void loadWorldModelling();
+void initMap();                 // Build the world (the map).
+void initWorldModelling();      // Everything that lives on the map (factions, their starting units).
+void loadWorldModelling();      // Restore a saved game instead (no savegames yet).
+void worldStep(int value);      // One engine tick: calls update(), defined by whoever owns main.
 
 #endif // GAMEKERNEL_H

@@ -112,6 +112,106 @@ There are several factions in the game.  Citynames are hardcoded as well as fact
 
 When a faction lost all their cities AND their units, that faction is lost (and its AI/user looses).
 
+| # | Faction | Color (R, G, B) |
+|---|---|---|
+| 1 | Vikings | 255, 0, 0 |
+| 2 | Romans | 255, 255, 255 |
+| 3 | Greeks | 0, 0, 255 |
+| 4 | Chinese | 0, 255, 255 |
+| 5 | Egyptians | 255, 255, 0 |
+| 6 | Babylonians | 0, 255, 0 |
+| 7 | English | 100, 33, 100 |
+| 8 | Mongols | 128, 128, 128 |
+| 9 | Russians | 160, 20, 40 |
+| 10 | Zulus | 20, 130, 40 |
+| 11 | Germans | 40, 70, 130 |
+| 12 | French | 90, 140, 230 |
+| 13 | Aztec | 235, 175, 30 |
+| 14 | Americans | 40, 170, 160 |
+| 15 | Indians | 190, 190, 190 |
+| 16 | Incan | 200, 130, 20 |
+| 17 | Japanese | 245, 225, 230 |
+| 18 | Spanish | 200, 50, 20 |
+
+## Land Ownership
+
+Land tiles belong to a faction and/or to a city.  When a unit moves into a tile, it owns the tile until it moves away from it.  However, units execute this land seizure when they are at war with other civilizations (it depends on the diplomacy between them).  Culture from cities generate ownership of tiles around them.  Culture spread ownership. And of course, armies can change that.  At the same time, armies need Line of Sight from their cities to keep fighting.  And this is determined by tile ownership rules.  Land ownership allows to access resources on the map, and it is also required in combat.
+
+## Diplomacy and Wars
+
+Civs have a relation between each other which goes from 1 to 8 (check table).  Indeed, it is a transition graph, a finite state machine.  Each state has a property which identifies the seizure or not of land: this means, what happen when a unit moves into a tile which belongs to the other, if it flips or not the ownership.  So all the factions are in a star configuration against all the other and their relations with each one of them is governed by a transition graph.
+
+
+| DefCon ID | Relation Status | Land Seizure | Open Borders |
+|---|---|---|---|
+| 0 | No contact | Yes | Yes |
+| 1 | Foe | Yes | Yes |
+| 2 | Ceasefire | No | No |
+| 3 | Armistice | No | No |
+| 4 | Peace | No | No |
+| 5 | Non Agression Agreement | No | No |
+| 6 | Trade Agreement | No | Yes |
+| 7 | Coalition | No | Yes |
+| 8 | Vassalage | No | Yes |
+
+So, 
+- **Open Borders**: this flag determines if the movement can be executed or not, i.e. if the unit invading a foreign land tile (owned by a another faction) if that can be done or not.  If the flag is false it is a place where the unit cannot move and should be excluded from the tree traversal algorithms.
+- **Land Seizure**: this flag determines what happen when an enemy unit moves into an enemy tile.  If this flag is true, it means that the invading unit captures the tile and change the ownership.  So a city will loose access to this working tile and should assign a different one.
+
+## Science
+
+Instead of selecting what scientific advance do you seek, you can invest research points into things that you already know.  The science tree connects all the different discoveries with a sigmoid weighted linear activation.  For instance, investing in Alphabet and Mathematics may lead to the discovery of Astronomy.  But it doesn't really make sense to invest in what you already do not know (like other games like this do).  So the idea is have like a multilayered neural network where the each node correspond to a concrete scientific discovery and the sigmoid function depends on weights that are increased as long as they are invested.  This will produce the triggering of each one of the discoveries, which now will look more random and it will depend on what do you invest.  
+
+The discovery of a technology or other achievements enable unit productions or resource production.  Everything is mediated through the commands.
+
+| Tech | Technology Code | Dependencies |
+|---|---:|---|
+| Language | `0x01` | - |
+| Hunting | `0x02` | Language (1.0) |
+| Agriculture | `0x03` | Hunting (1.0) |
+| Fishing | `0x04` | Hunting (1.0) |
+| Mining | `0x05` | Language (1.0) |
+| Masonry | `0x06` | Mining (0.9)|
+| The Wheel | `0x07` | Agriculture (1.0) |
+| Archery | `0x08` | Fishing (0.8), Hunting (1.0) |
+| Warrior Code | `0x09` | Archery (0.8), Hunting (1.0) |
+| Bronze Working | `0x0A` | Mining (0.8), Hunting (1.0) |
+| Animal Husbandry | `0x0B` | Agriculture (0.8), Hunting (1.0) |
+| Pottery | `0x0C` | Masonry (1.0), Agriculture (1.0) |
+| Alphabet | `0x0D` | Language (1.0) |
+| Ceremonial Burial | `0x0E` | Warrior Code (1.0) |
+| Writing | `0x0F` | Alphabet (1.0) |
+| Mathematics | `0x10` | Masonry (1.0), Alphabet (1.0) |
+| Iron Working | `0x11` | Bronze Working (1.0) |
+| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (1.0) |
+| Construction | `0x13` | Masonry (1.0), Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
+| Currency | `0x14` | Iron Working (1.0), Mathematics (1.0) |
+| Mysticism | `0x15` | Ceremonial Burial (1.0) |
+| Map Making | `0x16` | Fishing (1.0), Alphabet (1.0), Pottery (1.0) |
+| Polytheism | `0x17` | Warrior Code (0.9), Mysticism (1.0) |
+| Literature | `0x18` | Writing (1.0), Alphabet (0.8) |
+| Code of Laws | `0x19` | Writing (1.0), Warrior Code (1.0)|
+| Philosophy | `0x1A` | Mathematics (1.0), Writing (1.0) |
+| Metal Casting | `0x1B` | Iron Working (0.9), Construction (1.0) |
+| Monotheism | `0x1C` | Mysticism (0.9), Polytheism (1.0)|
+| Republic | `0x1D` | Code of Laws (1.0), Philosophy (1.0) |
+| Monarchy | `0x1E` | Polytheism (0.9), Monotheism (1.0)|
+| Feudalism | `0x1F` | Archery (0.7), Monarchy (1.0), Currency (0.9) |
+| Ship Building | `0x20` | Construction (1.0), Map Making (1.0), Metal Casting (1.0), Feudalism (1.0) |
+| Theology | `0x21` | Monotheism (1.0), Philosophy (1.0) |
+| Education | `0x22` | Alphabet (0.7), Literature (0.9), Republic (1.0), Theology (1.0) |
+| Astronomy | `0x23` | Alphabet (0.7), Mathematics (0.8), Map Making (0.8), Ceremonial Burial (0.8), Ship Building (1.0), Education (1.0) |
+| Banking | `0x24` | Currency (0.9), Code of Laws (0.9), Education (1.0) |
+| Chivalry | `0x25` | Monotheism (0.9), Feudalism (1.0), Monarchy (1.0), Theology (0.9) |
+| Physics | `0x26` | Alphabet (0.7), Mathematics (0.7), Iron Working (0.8), Astronomy (1.0)|
+| Gunpowder | `0x27` | Pottery (0.6), Ceremonial Burial (0.5), Feudalism (1.0) |
+| Magnetism | `0x28` | Map Making (0.6), Iron Working (0.6), Ship Building (0.9), Astronomy (1.0) |
+| Chemistry | `0x29` | Ceremonial Burial (0.4), Pottery (0.4), Gunpowder (0.9), Physics (1.0) |
+| Metallurgy | `0x2A` | Iron Working (0.5), Bronze Working (0.5), Metal Casting (0.8), Chemistry (1.0) |
+| Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
+| Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
+| Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
+| Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
 
 ## Units
 
@@ -143,44 +243,44 @@ Units should strip population from their city, and they could rejoin the city ba
 
 ## Cities
 
-| Buildings |  Dep Tech |  City Context Perks |  |
-|---|---|---|---|
-| Palace           | -                 | 0x01 | - |
-| Barracks         | Warrior Code    | 0x02 |  |
-| Granary          | Pottery         |  0x03| - |
-| Market           | Currency            | 0x04 | - |
-| Collosseum       | Writing            | 0x05 | - |
-| Temple           | Ceremonial Burial  | 0x06 | - |
-| University.      | Education.         | 0x07 | - |
-| Theatre          | Music              | 0x08 | - |
-| Stable           | Horseback Riding   | 0x09 | - |
-| Warehouse        | Pottery.           | 0x0a | - |
-| Observatory      | Astronomy          | 0x0c | |
-| Monument         | Mysticism.         | | |
-| Lighthouse       | Map Making.        | | |
-| Library          | Writing.           | | |
-| Harbor           |                    | | |
-| Grocer           | Trade |||
-| Forge            |.       |||
-| Factory          | Industrialization       || iron/copper→tools|
-| Depot            |        | 0x0b | 100 Tools |
-| CourtHouse       |        | Reduces the value for Subsistant on the city||
-| Cathedral.       |.       |||
-| Castle.          |        | Defensive units have a boost in their terrain defense value||
-| Fort             |.       | Allow reducing the number of moves of enemy units| |
-| Fortress.        |.       | Allow firing and stopping enemy units that come around the sea city | |
-| Bank             | Duplicates trade output in the city|||
-| Aqueduct         | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles|||
-| Rolling House    | || tobacco→cigars|
-| Processing Plant | || sugar→rum |
-| Armory           | Gunpowder | | tools→guns |
-| Textile Mill.    | Industrialization | | cotton/furs→textiles |
-| Steelworks.      | Steel.    | | iron→steel |
-| Assembly Plant   | Automobiles | | steel→automobile |
-| Oil Refinery.    | Plastics | | |
-| Pharma.          | Medicine | | |
-| Semiconductor Fab| Electronics | | |
-| Gigafactory.     | Robotics | | | 
+| Building          | Dep Tech          | Build Requirements | City-Perk Required         | City-Perk Produced         | Manufacture          |
+|-------------------|-------------------|--------------------|----------------------------|----------------------------|----------------------|
+| Palace            | -                 | 10000              | -                          | 0x01                       |                      |
+| Barracks          | Warrior Code      | 50                 |                            | VETERAN_CODE               |                      |
+| Granary           | Pottery           | 50                 |                            | HALF_POPULATION_CODE       | -                    |
+| Market            | Currency          | 80                 | -                          | TRADE_SURPLUS_CODE         | -                    |
+| Collosseum        | Writing           | 50                 | -                          | 0x05                       | -                    |
+| Temple            | Ceremonial Burial |                    | -                          | 0x06                       | -                    |
+| University        | Education         |                    | -                          | 0x07                       | -                    |
+| Theatre           | Music             |                    | -                          | 0x08                       | -                    |
+| Stable            | Horseback Riding  |                    | -                          | 0x09                       | -                    |
+| Warehouse         | Pottery           | 100                | -                          | STORAGE_EXPANSION_1        | -                    |
+| Observatory       | Astronomy         | 200                | -                          | SAILING_EFFICIENCY         |                      |
+| Monument          | Mysticism         |                    | -                          |                            |                      |
+| Lighthouse        | Map Making        |                    | -                          |                            |                      |
+| Library           | Writing           |                    | -                          | SCIENCE_SURPLUS_CODE       |                      |
+| Harbor            | Map Making        |                    | -                          |                            |                      |
+| Grocer            | Trade             |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
+| Forge             | Feudalism         |                    | -                          | SHIELD_SURPLUS_CODE        |                      |
+| Factory           | Industrialization | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
+| Depot             |                   | 100, 100 Tools     | -                          | STORAGE_EXPANSION_2        |                      |
+| CourtHouse        |                   | 80                 | -                          | PROSPERITY_FACTOR_ADD      |                      |
+| Cathedral         |                   | 300, 200 Tools     | -                          |                            |                      |
+| Castle            |                   |                    | -                          | BOOST_CITY_DEFENSE_1         |                      |
+| Fort              |                   |                    | -                          | SLOWDOWN_SHIPS, BOOST_CITY_DEFENSE_2 |                      |
+| Fortress          |                   |                    | -                          | Allow firing and stopping enemy units that come around the sea city |                      |
+| Bank              |                   |                    | -                          | Duplicates trade output in the city |                      |
+| Aqueduct          |                   |                    | -                          | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |                      |
+| Rolling House     |                   |                    | -                          |                            | tobacco→cigars       |
+| Processing Plant  |                   |                    | -                          |                            | sugar→rum            |
+| Armory            | Gunpowder         |                    | -                          |                            | tools→guns           |
+| Textile Mill      | Industrialization |                    | -                          |                            | cotton/furs→textiles |
+| Steelworks        | Steel             |                    | -                          |                            | iron→steel           |
+| Assembly Plant    | Automobiles       |                    | -                          |                            | steel→automobile     |
+| Oil Refinery      | Plastics          |                    | -                          |                            |                      |
+| Pharma            | Medicine          |                    | -                          |                            |                      |
+| Semiconductor Fab | Electronics       |                    | -                          |                            |                      |
+| Gigafactory       | Robotics          |                    | -                          |                            |                      |
 
 * City perks for the dependency tree
 
@@ -189,35 +289,16 @@ Units should strip population from their city, and they could rejoin the city ba
 | VETERAN_CODE                  | 0x02         |  Units created in the city have attack and defense increased by 100%.|
 | HALF_POPULATION_CODE          | 0x03         |  The amount of food required for population growth is reduced by half.|
 | TRADE_SURPLUS_CODE            | 0x04         |  Trade output in the city increases by 100%.|
+| GOLD_SURPLUS_CODE.            | 0x05.        |  Gold production per turn increase 20%.|
 | STORAGE_EXPANSION_1           | 0x0a         |  Storage is increased by 100%.|
 | STORAGE_EXPANSION_2           | 0x0b         |  Storage is increased by 100%.|
 | SCIENCE_SURPLUS_CODE          | 0x0c         |  Duplicates science output in the city.|
-
-## Diplomacy and Wars
-
-Civs have a relation between each other which goes from 1 to 8 (check table).  Indeed, it is a transition graph, a finite state machine.  Each state has a property which identifies the seizure or not of land: this means, what happen when a unit moves into a tile which belongs to the other, if it flips or not the ownership.  So all the factions are in a star configuration against all the other and their relations with each one of them is governed by a transition graph.
-
-
-| DefCon ID | Relation Status | Land Seizure | Open Borders |
-|---|---|---|---|
-| 0 | No contact | Yes | Yes |
-| 1 | Foe | Yes | Yes |
-| 2 | Ceasefire | No | No |
-| 3 | Armistice | No | No |
-| 4 | Peace | No | No |
-| 5 | Non Agression Agreement | No | No |
-| 6 | Trade Agreement | No | Yes |
-| 7 | Coalition | No | Yes |
-| 8 | Vassalage | No | Yes |
-
-So, 
-- **Open Borders**: this flag determines if the movement can be executed or not, i.e. if the unit invading a foreign land tile (owned by a another faction) if that can be done or not.  If the flag is false it is a place where the unit cannot move and should be excluded from the tree traversal algorithms.
-- **Land Seizure**: this flag determines what happen when an enemy unit moves into an enemy tile.  If this flag is true, it means that the invading unit captures the tile and change the ownership.  So a city will loose access to this working tile and should assign a different one.
-
-
-## Land Ownership
-
-Land tiles belong to a faction and/or to a city.  When a unit moves into a tile, it owns the tile until it moves away from it.  However, units execute this land seizure when they are at war with other civilizations (it depends on the diplomacy between them).  Culture from cities generate ownership of tiles around them.  Culture spread ownership. And of course, armies can change that.  At the same time, armies need Line of Sight from their cities to keep fighting.  And this is determined by tile ownership rules.  Land ownership allows to access resources on the map, and it is also required in combat.
+| PROSPERITY_FACTOR_ADD.        | 0x0d         |  Increase the FACTOR that affects how luxury decrease subsistance and affluency.|
+| SAILING_EFFICIENCY.           | 0x0e.        |  Ships produced in this city get a +1 movement increase. |
+| BOOST_CITY_DEFENSE_1          | 0x0f         |  Units stationed in the city get a 2x boost in their city param while defending. |
+| BOOST_CITY_DEFENSE_2.         | 0x10.        |  Units stationed in the city get a 3x boost in their city param while defending. |
+| SLOWDOWN_SHIPS.               | 0x11.        |. Enemy ships movements are reduced by 2 |
+| FIRE_NEARBY_SHIPS.            | 0x12.        |  City can fire their cannons to nearby ships |
 
 ## Resources
 
@@ -316,9 +397,7 @@ Population represents humans, so they are handled like human population.  So the
 
 * Settlers have a size of 500 which represent the amount of people in the Settler.  
 * When a city is founded those 500 are the "backbone" of the city and they will represent the initial 500 that populate the city.
-* When a unit is spawned from a city, like a Warrior, it takes Warrior.size amount of
-headcount from the city, represented in food that is taken from city storage (the city will
-require Warrior.size more food to increase population). 
+* When a unit is spawned from a city, like a Warrior, it takes Warrior.size amount of headcount from the city, represented in food that is taken from city storage (the city will require Warrior.size more food to increase population). 
 * Pop=1 cities are allowed to spawn units as long as unit.size >= city.hc. And that will not reduce city.hc beyond the 500 cap
 * Starvation in endOfYear(): reduce the population in 1 and set the food in zero.  This is the expected behaviour.
 
@@ -337,61 +416,6 @@ So population will grow eventually with a logistic equation
 ```
 (d(hc)/dt = r (hc) (1 - (hc)/K)):
 ```
-
-## Science
-
-Instead of selecting what scientific advance do you seek, you can invest research points into things that you already know.  The science tree connects all the different discoveries with a sigmoid weighted linear activation.  For instance, investing in Alphabet and Mathematics may lead to the discovery of Astronomy.  But it doesn't really make sense to invest in what you already do not know (like other games like this do).  So the idea is have like a multilayered neural network where the each node correspond to a concrete scientific discovery and the sigmoid function depends on weights that are increased as long as they are invested.  This will produce the triggering of each one of the discoveries, which now will look more random and it will depend on what do you invest.  
-
-The discovery of a technology or other achievements enable unit productions or resource production.  Everything is mediated through the commands.
-
-| Tech | Technology Code | Dependencies |
-|---|---:|---|
-| Language | `0x01` | - |
-| Hunting | `0x02` | Language (1.0) |
-| Agriculture | `0x03` | Hunting (1.0) |
-| Fishing | `0x04` | Hunting (1.0) |
-| Mining | `0x05` | Language (1.0) |
-| Masonry | `0x06` | Mining (0.9)|
-| The Wheel | `0x07` | Agriculture (1.0) |
-| Archery | `0x08` | Fishing (0.8), Hunting (1.0) |
-| Warrior Code | `0x09` | Archery (0.8), Hunting (1.0) |
-| Bronze Working | `0x0A` | Mining (0.8), Hunting (1.0) |
-| Animal Husbandry | `0x0B` | Agriculture (0.8), Hunting (1.0) |
-| Pottery | `0x0C` | Masonry (1.0), Agriculture (1.0) |
-| Alphabet | `0x0D` | Language (1.0) |
-| Ceremonial Burial | `0x0E` | Warrior Code (1.0) |
-| Writing | `0x0F` | Alphabet (1.0) |
-| Mathematics | `0x10` | Masonry (1.0), Alphabet (1.0) |
-| Iron Working | `0x11` | Bronze Working (1.0) |
-| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (1.0) |
-| Construction | `0x13` | Masonry (1.0), Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
-| Currency | `0x14` | Iron Working (1.0), Mathematics (1.0) |
-| Mysticism | `0x15` | Ceremonial Burial (1.0) |
-| Map Making | `0x16` | Fishing (1.0), Alphabet (1.0), Pottery (1.0) |
-| Polytheism | `0x17` | Warrior Code (0.9), Mysticism (1.0) |
-| Literature | `0x18` | Writing (1.0), Alphabet (0.8) |
-| Code of Laws | `0x19` | Writing (1.0), Warrior Code (1.0)|
-| Philosophy | `0x1A` | Mathematics (1.0), Writing (1.0) |
-| Metal Casting | `0x1B` | Iron Working (0.9), Construction (1.0) |
-| Monotheism | `0x1C` | Mysticism (0.9), Polytheism (1.0)|
-| Republic | `0x1D` | Code of Laws (1.0), Philosophy (1.0) |
-| Monarchy | `0x1E` | Polytheism (0.9), Monotheism (1.0)|
-| Feudalism | `0x1F` | Archery (0.7), Monarchy (1.0), Currency (0.9) |
-| Ship Building | `0x20` | Construction (1.0), Map Making (1.0), Metal Casting (1.0), Feudalism (1.0) |
-| Theology | `0x21` | Monotheism (1.0), Philosophy (1.0) |
-| Education | `0x22` | Alphabet (0.7), Literature (0.9), Republic (1.0), Theology (1.0) |
-| Astronomy | `0x23` | Alphabet (0.7), Mathematics (0.8), Map Making (0.8), Ceremonial Burial (0.8), Ship Building (1.0), Education (1.0) |
-| Banking | `0x24` | Currency (0.9), Code of Laws (0.9), Education (1.0) |
-| Chivalry | `0x25` | Monotheism (0.9), Feudalism (1.0), Monarchy (1.0), Theology (0.9) |
-| Physics | `0x26` | Alphabet (0.7), Mathematics (0.7), Iron Working (0.8), Astronomy (1.0)|
-| Gunpowder | `0x27` | Pottery (0.6), Ceremonial Burial (0.5), Feudalism (1.0) |
-| Magnetism | `0x28` | Map Making (0.6), Iron Working (0.6), Ship Building (0.9), Astronomy (1.0) |
-| Chemistry | `0x29` | Ceremonial Burial (0.4), Pottery (0.4), Gunpowder (0.9), Physics (1.0) |
-| Metallurgy | `0x2A` | Iron Working (0.5), Bronze Working (0.5), Metal Casting (0.8), Chemistry (1.0) |
-| Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
-| Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
-| Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
-| Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
 
 ## Government and Society
 
@@ -515,8 +539,8 @@ Three type of population on each city:
 
 Luxury points 'heat' the city 'prosperity' bar which has two values, the 'Subsistant' and 'Affluence'.  Subsistant is always lower than affluence.   These thresholds determine how many pop elements belong to each class.
 
-Subsistant: city->st Subsistant threshold determines the limit between indient and content
-Affluence: city->at Affluence threshold determines the limit between content and wealthy.
+Subsistant: city->st Subsistant threshold determines the limit between Indigent and Content
+Affluence: city->at Affluence threshold determines the limit between Content and Wealthy.
 
 ```
 at -= (city->coreresources[LUXURY] * FACTOR);
@@ -528,18 +552,18 @@ st += (deficit * FACTOR);
 at += (city->pop * FACTOR);
 ```
 
-If indigent is higher, cities can revolt (create a new faction) or they can flip to a different faction.
+If Indigent is higher, cities can revolt (create a new faction) or they can flip to a different faction.
 ```
 If a city->Indigent > 0.3 -> Deplete storages randomly
     city->Indigent > 0.5 -> Buildings destroyed randomly
-    city->Indigent > 0.8 in 2 cities within a radius of 10 -> create a new faction.
+    city->Indigent > 0.8 in 3 cities within a radius of 10 -> create a new faction.
 ```
 
 ### Breakdown of government types vs game actions
 
 **Tribalism**
-* Slavery allowed
-* Can break treaties
+* Slavery: allowed
+* Can break treaties: allowed
 * Treasury from the capital city only
 * Cities are more independence in terms of their own money
 * Religion: all allowed

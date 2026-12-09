@@ -162,6 +162,7 @@ struct ProductionRates
 };
 
 extern ProductionRates productionrates;
+extern MovementCost movementcosts;        // tiles.cpp; filled by initMovementCosts() in generateMap().
 
 void initProductionRates(ProductionRates &rates);
 

@@ -399,7 +399,8 @@ int getRequiredImprovement(ImprovementResources &improvementresources, int resou
 
 void initImprovementBiomaRestrictions(ImprovementBiomaRestrictions &restrictions)
 {
-    restrictions[IRRIGATION] = {HILLS, ARCTIC, MOUNTAINS};
+    // @NOTE: Swamps and forests cannot be irrigated; faturita will add a way to clear them first.
+    restrictions[IRRIGATION] = {HILLS, ARCTIC, MOUNTAINS, SWAMP, FOREST};
 }
 
 bool tileBiomaAllowsImprovement(ImprovementBiomaRestrictions &restrictions, int improvementtype, int bioma)

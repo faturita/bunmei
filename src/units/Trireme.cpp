@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Trireme.h"
@@ -137,6 +135,7 @@ TriremeFactory::TriremeFactory()
     id = BUILDABLE_TRIREME;
     strncpy(this->name,"Trireme",256);
     addDependencyCode(TECH_MAP_MAKING);
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> TriremeFactory::getRequiredResources()
@@ -149,9 +148,9 @@ std::vector<int> TriremeFactory::getRequiredResources()
 std::vector<Resource*> TriremeFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

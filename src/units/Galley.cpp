@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Galley.h"
@@ -37,6 +35,7 @@ GalleyFactory::GalleyFactory()
     // README.md:126 requires "Map Making + Horseback Riding".
     addDependencyCode(TECH_MAP_MAKING);
     addDependencyCode(TECH_HORSEBACK_RIDING);
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> GalleyFactory::getRequiredResources()
@@ -49,9 +48,9 @@ std::vector<int> GalleyFactory::getRequiredResources()
 std::vector<Resource*> GalleyFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

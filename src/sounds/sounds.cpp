@@ -11,7 +11,7 @@
 
 #include "sounds.h"
 
-#include "../camera.h"
+// @NOTE: bunmei includes "../camera.h" here; the camera is unused (commented out below), so bunmei2 leaves it out.
 #include "../profiling.h"
 
 
@@ -176,7 +176,10 @@ void lose()
 
 void intro()
 {
-    playthissound( "sounds/babayetu.wav");
+    // @NOTE: bunmei plays sounds/babayetu.wav; bunmei2 has its own song (tools/songgen.cpp).
+    // @NOTE: Queued to the sound thread like every other sound.  bunmei plays it here from the main
+    //   thread, and its interrupt of a playing song also stops sound_handler() (no sound after that).
+    playthissound(Vec3f(0,0,0), "sounds/bunmei.wav");
 }
 
 void march()

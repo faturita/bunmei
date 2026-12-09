@@ -1,9 +1,17 @@
+/* commerceui.cpp -- the commerce screen (bunmei's commerceui.cpp).
+ *
+ * @NOTE: Same boxes, same clicks as bunmei.  Drawn in map space like the city screen
+ *   (cityscreenui.cpp): place()/placeTile()/placeWord() are queued for maprenderer.cpp, around
+ *   the city's REAL lat,lon.
+ */
 #include <unordered_map>
 #include <vector>
 #include <cstdio>
 #include <queue>
 
-#include "map.h"
+#include "mapmodel.h"
+#include "maprenderer.h"
+#include "mapcamera.h"
 #include "resources.h"
 #include "City.h"
 #include "Faction.h"
@@ -14,7 +22,6 @@
 #include "cityscreenui.h"
 #include "units/Unit.h"
 #include "units/Transport.h"
-#include "font/FontsBitmap.h"
 #include "commerceui.h"
 
 extern Map map;
@@ -23,6 +30,17 @@ extern Coordinator coordinator;
 extern std::unordered_map<int, Unit*> units;
 extern std::unordered_map<int, City*> cities;
 extern Factions factions;
+
+// bunmei's map.cpp/FontsBitmap.cpp drawing calls, in map space (maprenderer.h).
+static void placeTile(int x, int y, const char* modelName)
+{
+    placeOnMap(x*16, y*16, 16, 16, modelName);
+}
+
+static void placeWord(float x, float y, int sizex, int sizey, const char* word, int yoffset = 0)
+{
+    placeWordOnMap(x, y, sizex, sizey, word, yoffset);
+}
 
 // Own scroll offset for the "For sale" box (the commerce-screen counterpart of
 // cityscreenui.cpp's commoditiesStorageOffset).
@@ -152,9 +170,9 @@ void openCommerceScreen()
     City* city = it->second;
 
     // Same placement/centering as openCityScreen(): pan the map so the traded city is at
-    // screen centre, then draw the panel at that city's screen position, so the commerce
-    // screen sits exactly where the city screen would.
+    // screen centre, then draw the panel around the city (REAL coordinates here: the
+    // renderer applies the map offset).
     coordinate c = map.to_screen(city->latitude, city->longitude);
     centermapinmap(c.lat, c.lon);
-    drawCommerceScreen(c.lat, c.lon, city);
+    drawCommerceScreen(city->latitude, city->longitude, city);
 }

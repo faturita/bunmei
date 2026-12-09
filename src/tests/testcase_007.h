@@ -1,39 +1,22 @@
 #ifndef TESTCASE_007_H
 #define TESTCASE_007_H
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-
 #include "testcase.h"
 
+// Diplomacy (bunmei's TC019, plus the dialog): land seizure, open borders and blocked entry per
+// the DefCon table; first contact raises the peace offer; the 'k' key and a click on the dialog
+// push SetDiplomacyOrder, which rejects invalid orders.
 class TestCase_007 : public TestCase
 {
-protected:
-    bool isdone=false;
-    bool haspassed=false;
-    std::string message;
 public:
     TestCase_007();
     virtual ~TestCase_007();
 
-    // This method is called when the test is initialized.  It should create islands and all the other entities.
     virtual void init();
-
-    // This method is called at each simulation step.  The method should check the completion of the code and returns a return value (0 error).
     virtual int check(int year);
 
-    // Title and number of the testcase.
     virtual std::string title();
     virtual int number();
-
-    virtual bool done();
-    virtual bool passed();
-    virtual std::string failedMessage();
 };
-
-
 
 #endif // TESTCASE_007_H

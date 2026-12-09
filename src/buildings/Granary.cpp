@@ -19,6 +19,7 @@ GranaryFactory::GranaryFactory()
     id = BUILDABLE_GRANARY;
     strncpy(this->name,"Granary",256);
     addDependencyCode(TECH_POTTERY);
+    addRequiredAmount(SHIELDS, 50);
 }
 
 Buildable* GranaryFactory::create()
@@ -37,9 +38,9 @@ std::vector<int> GranaryFactory::getRequiredResources()
 std::vector<Resource*> GranaryFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 50)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 50});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

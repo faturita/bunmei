@@ -1,56 +1,27 @@
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
+/* tester.cpp -- drives one testcase inside the real game (bunmei's tests/tester.cpp).
+ *
+ * @NOTE: The testcase build links bunmei2.cpp (the game's main, window and update()) with THIS
+ *   file instead of gamekernel.cpp.  So these are the engine hooks: initMap() does nothing
+ *   (the testcase builds its own world in init()), and worldStep() runs the game's update()
+ *   and then lets the testcase check the result.
+ *   Exit codes are bunmei's, inverted against the shell convention: passed = exit(1), failed = exit(0).
+ *
+ * Usage: make testcase TC=001 && ./testcase -d -nointro
+ */
 #include <stdio.h>
-#include <string.h>
+#include <stdlib.h>
 
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
-#include <stdarg.h>
-#include <math.h>
-
-#include <cassert>
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../coordinator.h"
-#include "../map.h"
-#include "../units/Settler.h"
-#include "../engine.h"
-
-
-#include "../usercontrols.h"
-#include "../messages.h"
+#include "../gamekernel.h"
 #include "testcase.h"
-
-extern Controller controller;
-extern Coordinator coordinator;
-
-extern std::unordered_map<int, std::string> tiles;
-extern Map map;
-std::unordered_map<int, std::vector<int>> resourcesxbioma;
-
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
 
 extern int year;
 
 TestCase *t = NULL;
 
-void update(int value);         // Will be linked with bunmei.update()
+void update(int value);         // Will be linked with bunmei2.cpp's update().
 
-
+// Testcases build their own world in TestCase::init().
 void initMap()
-{
-
-}
-
-void initResources()
 {
 
 }
@@ -61,22 +32,14 @@ void loadWorldModelling()
 
 }
 
-extern char matchlog[256];
-
 void initWorldModelling()
 {
-    // Testcases record their commands under tmp/, not in the project root.
-    strcpy(matchlog, "tmp/match.log");
+    year = -4000;
 
     t = pickTestCase(0);
 
     t->init();
-
-    coordinator.a_f_id = 0;
-    controller.view = 1;
 }
-
-
 
 long unsigned timer = 0;
 
@@ -87,9 +50,10 @@ void worldStep(int value)
 
     long unsigned starttime = 200;
 
+    // @NOTE: bunmei posts this to the game's message log; bunmei2 has no messages yet.
     if (timer == starttime)
     {
-        message(year, -1, "TC%03d: %s", t->number(), t->title().c_str());
+        printf("TC%03d: %s\n", t->number(), t->title().c_str());
     }
 
     t->check(timer);
@@ -103,9 +67,7 @@ void worldStep(int value)
         }
         else
         {
-            char msg[256];
-            sprintf(msg, "Test Failed: %s\n", t->failedMessage().c_str());
-            printf(msg);
+            printf("Test Failed: %s\n", t->failedMessage().c_str());
             exit(0);
         }
     }

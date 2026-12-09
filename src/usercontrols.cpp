@@ -1,45 +1,50 @@
+/* usercontrols.cpp -- keyboard and mouse (bunmei's usercontrols.cpp).
+ *
+ * @NOTE: Same structure as bunmei: keys and clicks only set controller registers or push
+ *   CommandOrders (coordinator.h); update() and processCommandOrders() (engine.cpp) act on them.
+ *   GLFW calls these from bunmei2.cpp's callbacks with GLUT-like arguments.
+ *   What is not ported yet is listed as @TODO in the place bunmei handles it.
+ */
 #include <assert.h>
+#include <stdio.h>
 #include <string>
 #include <iostream>
 #include <sstream>
+#include <unordered_map>
 
-#include "openglutils.h"
-#include "profiling.h"
-#include "map.h"
-#include "City.h"
+#include "glheaders.h"
+#include "mapmodel.h"
 #include "units/Unit.h"
-#include "cityscreenui.h"
-#include "commerceui.h"
 #include "engine.h"
+#include "Faction.h"
+#include "diplomacy.h"
 #include "coordinator.h"
 #include "usercontrols.h"
+#include "mapcamera.h"
 #include "messages.h"
+#include "City.h"
+#include "cityscreenui.h"
+#include "commerceui.h"
 #include "savegame.h"
 #include "mapio.h"
-#include "sounds/sounds.h"
-#include "diplomacy.h"
-#include "dee.h"
 
 
 extern Coordinator coordinator;
 extern Factions factions;
-extern std::unordered_map<int, City*> cities;
 extern std::unordered_map<int, Unit*> units;
+extern std::unordered_map<int, City*> cities;
 extern Map map;
 
-extern DiplomacyTable diplomacy;
-
-extern DependencyEvaluationEngine dee;
-
 extern bool autoEndOfTurn;
+extern bool deferWelcome;
+
+extern Controller controller;
 
 // Mouse offset for camera zoom in and out.
 int _xoffset = 0;
 int _yoffset = 0;
 
 bool goToMode = false;
-
-Controller controller;
 
 extern int year;
 
@@ -50,6 +55,7 @@ void handleKeypress(unsigned char key, int x, int y) {
         if (key == 13) // Enter key
         {
 
+            // bunmei's six commands, verbatim.
             if (controller.str.find("/savemap")!=std::string::npos)
             {
                 // /savemap mapnamefile  ->  saves/mapnamefile.map
@@ -261,9 +267,20 @@ void handleKeypress(unsigned char key, int x, int y) {
             }
         break;
         case 'p':autoEndOfTurn = !autoEndOfTurn;break;
-        case '!':controller.view = 1;break;
-        case '#':controller.view = (controller.view == 3) ? 1 : 3;break;
         case '&':controller.view = (controller.view == 7) ? 1 : 7;break;   // market screen (marketui.cpp)
+        case '!':
+        {
+            controller.view = 1;
+            // Leaving the intro: now the factions are welcomed and the human hears its song.
+            if (deferWelcome)
+            {
+                deferWelcome = false;
+                for (auto& f: factions)
+                    welcomeFaction(f);
+            }
+        }
+        break;
+        case '#':controller.view = (controller.view == 3) ? 1 : 3;break;
         case 'a':controller.registers.roll-=1.0f;break;
         case 'd':controller.registers.roll+=1.0f;break;
         case 'w':controller.registers.pitch-=1.0;break;
@@ -274,8 +291,8 @@ void handleKeypress(unsigned char key, int x, int y) {
         case 'c':controller.registers.pitch+=1.0;controller.registers.roll+=1.0f;break;
         case 'f':controller.registers.yaw+=1.0;break;
         case 'g':controller.registers.yaw-=1.0;break;
-        case 'y':controller.registers.precesion+=1.0f;break;
-        case 'h':controller.registers.precesion-=1.0f;break;
+        // @TODO: 'y'/'h' (registers.precesion -> Faction::vmapoffset): the renderer cannot draw a
+        //   latitude offset yet (bunmei2.cpp asserts it stays 0).
         case 'k':
         {
 
@@ -352,6 +369,7 @@ void handleKeypress(unsigned char key, int x, int y) {
         case 9:
         {
             coordinator.a_u_id = nextMovableUnitId(coordinator.a_f_id);
+            ensureActiveUnitInView();
             printf("Controlling %d\n",coordinator.a_u_id);
         }
         break;
@@ -482,40 +500,16 @@ void handleKeypress(unsigned char key, int x, int y) {
 }
 
 
-
-void processMouseEntry(int state) {
-    /**if (state == GLUT_LEFT)
-        _angle = 0.0;
-    else
-        _angle = 1.0;**/
-
-}
-
-
-void processMouse(int button, int state, int x, int y) 
+void processMouse(int button, int state, int mods, int x, int y)
 {
-    int specialKey = glutGetModifiers();
-    // if both a mouse button, and the ALT key, are pressed  then
-
-
-    // This should not be here @FIXME
-    //glutSetCursor(GLUT_CURSOR_NONE);
-
-
-    if ((state == GLUT_DOWN) && button == GLUT_LEFT_BUTTON)
-    {
-
-    }
-
-
-    if ((state == GLUT_DOWN))
+    if ((state == GLFW_PRESS))
     {
         _xoffset = _yoffset = 0;
 
         // The dialog is a modal overlay on top of whatever view is active: it must consume
         // the click itself, before any view-specific handling below (city screen, unit/city
         // selection, ...) sees it.
-        if (button == GLUT_LEFT_BUTTON && controller.query.active)
+        if (button == GLFW_MOUSE_BUTTON_LEFT && controller.query.active)
         {
             clickOnDialog(controller.query, x, y);
             return;
@@ -526,16 +520,12 @@ void processMouse(int button, int state, int x, int y)
             case 1:
             {
                 // @NOTE: On linux the right button on the touchpad sometimes do not work.
-                if (GLUT_RIGHT_BUTTON == button || GLUT_MIDDLE_BUTTON == button)
+                if (GLFW_MOUSE_BUTTON_RIGHT == button || GLFW_MOUSE_BUTTON_MIDDLE == button)
                 {
-                    //buttonState = 0;
                     zoommapout();
                 }
-                // set the color to pure red for the left button
-                if (button == GLUT_LEFT_BUTTON) 
+                if (button == GLFW_MOUSE_BUTTON_LEFT)
                 {
-                    //buttonState = 1;
-                    CLog::Write(CLog::Debug,"Mouse down %d,%d\n",x,y);
                     centermap(x,y);
                     if (goToMode)
                     {
@@ -560,7 +550,7 @@ void processMouse(int button, int state, int x, int y)
                     // The GoTo-target click is consumed above: it must not fall through
                     // and open the city screen (or select another unit) when the chosen
                     // destination is a city tile.
-                    else if (specialKey == GLUT_ACTIVE_SHIFT)
+                    else if (mods & GLFW_MOD_SHIFT)
                     {
                         zoommapin();
                     } else {
@@ -592,6 +582,7 @@ void processMouse(int button, int state, int x, int y)
                                 }
                             }
                         }
+
 
                         if (!openedCityUI)
                         for (auto& [k,u] : units)
@@ -633,24 +624,39 @@ void processMouse(int button, int state, int x, int y)
             }
             case 2:
             {
-                if (button == GLUT_LEFT_BUTTON) 
+                if (button == GLFW_MOUSE_BUTTON_LEFT)
                 {
-                    CLog::Write(CLog::Debug,"Mouse down %d,%d\n",x,y);
                     printf("Clicked City %d\n",controller.cityid);
-                    coordinate c = convertToMap(x,y,32);
-                    printf("Location on the World Map (Lat,Lon)= (%d,%d)\n",c.lat,c.lon);
-                    coordinate c2 = convertToMap(x,y,16);
-                    clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon);
+                    // @NOTE: bunmei's convertToMap(x,y,32) and (x,y,16) assume mapzoom 2 and the city at
+                    //   the centre of the screen.  Here the click is measured from the city itself in
+                    //   world pixels, with the same two grids: whole tiles and half tiles.
+                    auto cityIt = cities.find(controller.cityid);
+                    if (cityIt != cities.end())
+                    {
+                        float dx, dy;
+                        offsetFromTile(x, y, cityIt->second->latitude, cityIt->second->longitude, dx, dy);
+                        coordinate c((int)floorf((dy+8)/16), (int)floorf((dx+8)/16));
+                        coordinate c2((int)floorf((dy+4)/8), (int)floorf((dx+4)/8));
+                        printf("Location on the World Map (Lat,Lon)= (%d,%d)\n",c.lat,c.lon);
+                        clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon);
+                    }
                 }
             }
             break;
             case 4:
             {
-                if (button == GLUT_LEFT_BUTTON)
+                if (button == GLFW_MOUSE_BUTTON_LEFT)
                 {
-                    coordinate c = convertToMap(x,y,32);
-                    coordinate c2 = convertToMap(x,y,16);
-                    clickOnCommerceScreen(c.lat,c.lon, c2.lat, c2.lon);
+                    // Same grids as the city screen (case 2), measured from the traded city.
+                    auto cityIt = cities.find(controller.cityid);
+                    if (cityIt != cities.end())
+                    {
+                        float dx, dy;
+                        offsetFromTile(x, y, cityIt->second->latitude, cityIt->second->longitude, dx, dy);
+                        coordinate c((int)floorf((dy+8)/16), (int)floorf((dx+8)/16));
+                        coordinate c2((int)floorf((dy+4)/8), (int)floorf((dx+4)/8));
+                        clickOnCommerceScreen(c.lat,c.lon, c2.lat, c2.lon);
+                    }
                 }
             }
             break;
@@ -658,59 +664,4 @@ void processMouse(int button, int state, int x, int y)
             break;
         }
     }
-        // set the color to pure green for the middle button
-    else if (button == GLUT_MIDDLE_BUTTON) 
-    {
-
-    }
-    // set the color to pure blue for the right button
-    else 
-    {
-
-    }
-
-}
-
-
-
-void processMouseActiveMotion(int x, int y) {
-
-    if (_xoffset ==0 ) _xoffset = x;
-
-    if (_yoffset == 0 ) _yoffset = y;
-
-}
-
-
-
-
-// Movement of the mouse alone.
-void processMousePassiveMotion(int x, int y) {
-
-//    if (buttonState==1)
-//    {
-//        controller.registers.pitch = ( (y-_yoffset) * 0.08);   // @FIXME these parameters should be dependant on what are you moving.
-//        controller.registers.roll = ( (x - _xoffset ) * 0.05) ;
-//    }
-
-
-
-    //int specialKey = glutGetModifiers();
-    // User must press the SHIFT key to change the
-    // rotation in the X axis
-    //if (specialKey != GLUT_ACTIVE_SHIFT) {
-
-        // setting the angle to be relative to the mouse
-        // position inside the window
-    //if (_xoffset ==0 ) _xoffset = x;
-
-    //if (_yoffset == 0 ) _yoffset = y;
-
-    //if (buttonState == 1)
-    {
-    //    Camera.xAngle += ( (x-_xoffset) * 0.005);
-
-    //    Camera.yAngle += ( (y - _yoffset ) * 0.005) ;
-    }
-    //processMouseActiveMotion(x,y);
 }

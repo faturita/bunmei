@@ -1,4 +1,7 @@
 
+// savegame.cpp -- savegames (bunmei's savegame.cpp, verbatim but for the includes: map.h ->
+// mapmodel.h, and cityscreenui.h, which it did not use, is gone so this links in the engine).
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <filesystem>
@@ -6,13 +9,13 @@
 #include "Faction.h"
 #include "gamekernel.h"
 #include "usercontrols.h"
-#include "map.h"
-#include "cityscreenui.h"
+#include "mapmodel.h"
 #include "City.h"
 #include "resources.h"
 #include "coordinator.h"
 #include "dee.h"
 #include "technologies.h"
+#include "diplomacy.h"
 
 #include "units/Unit.h"
 #include "units/Warrior.h"
@@ -28,12 +31,22 @@
 #include "units/Swordman.h"
 #include "units/Spearman.h"
 #include "units/Axeman.h"
+#include "units/Scout.h"
+#include "units/Warelephant.h"
+#include "units/Pretorian.h"
+#include "units/Spy.h"
+#include "units/Wagon.h"
 
 #include "buildings/Building.h"
 #include "buildings/Palace.h"
 #include "buildings/Barracks.h"
 #include "buildings/Granary.h"
 #include "buildings/Collosseum.h"
+#include "buildings/Market.h"
+#include "buildings/Factory.h"
+#include "buildings/Observatory.h"
+#include "buildings/Depot.h"
+#include "buildings/Warehouse.h"
 
 
 
@@ -47,6 +60,7 @@
 #include "version.h"
 
 #include "savegame.h"
+#include "mapio.h"      // saveMap() (bunmei got it through its gamekernel.h).
 
 extern Factions factions;
 extern std::unordered_map<int, Unit*> units;
@@ -59,6 +73,7 @@ extern Map map;
 extern int year;
 extern DependencyEvaluationEngine dee;
 extern TechTree techtree;
+extern DiplomacyTable diplomacy;
 
 extern Tiles tiles;                          // resource id -> icon path, for rebuilt cargo
 extern ImprovementEffort improvementeffort;  // how long an improvement takes, per bioma
@@ -90,6 +105,26 @@ static void saveFactions(std::ostream& out)
         out.write(reinterpret_cast<const char*>(f->rates), sizeof(f->rates));
         out.write(reinterpret_cast<const char*>(&f->autoPlayer), sizeof(f->autoPlayer));
     }
+}
+
+// ---------------------------------------------------------------------------------------
+// Diplomacy.
+//
+// One status per UNORDERED faction pair (the table is undirected), right after the factions:
+// the table is indexed by faction id up to nextId(). Only the status is stored; landSeizure
+// and openBorders are re-derived from the DefCon table on load. Before format 3 it was not
+// saved at all, so every loaded game fell back to NO_CONTACT (a Trireme at PEACE could no
+// longer trade with Philadelphia).
+static void saveDiplomacy(std::ostream& out)
+{
+    int n = diplomacy.size();
+    out.write(reinterpret_cast<const char*>(&n), sizeof(n));
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+        {
+            int status = diplomacy[i][j].status;
+            out.write(reinterpret_cast<const char*>(&status), sizeof(status));
+        }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -291,7 +326,7 @@ static void saveUnitStatus(std::ostream& out)
 //           uint32   gameVersionLength
 //           char     gameVersion[]        BUNMEI::version, e.g. "v0.0.1"
 //       SAVEGAME DATA
-//           year, cities, units, dependencies, technologies, unit status
+//           year, factions, diplomacy, cities, units, dependencies, technologies, unit status
 //
 // The payload is built in memory first so it can be hashed before a byte reaches the disk,
 // which is also why every writer here takes an ostream rather than an ofstream.
@@ -304,7 +339,7 @@ static void saveUnitStatus(std::ostream& out)
 
 #define SAVEGAME_MAGIC          "BUNMEISV"
 #define SAVEGAME_MAGIC_SIZE     8
-#define SAVEGAME_FORMAT_VERSION 2u   // 2: the faction list follows the year
+#define SAVEGAME_FORMAT_VERSION 3u   // 2: the faction list follows the year. 3: diplomacy, city prosperity (st/at)
 
 // magic + headerSize + payloadSize + digest
 #define SAVEGAME_HEADER_SIZE (SAVEGAME_MAGIC_SIZE + 4 + 8 + MD5_DIGEST_SIZE)
@@ -479,6 +514,9 @@ void savegame(const char* filename)
     // Save factions: the live list in turn order, and where the ids go on from.
     saveFactions(out);
 
+    // Save the relation of every pair of factions (PEACE, FOE, ...).
+    saveDiplomacy(out);
+
 
     // Save cities
     size_t city_count = cities.size();
@@ -496,6 +534,9 @@ void savegame(const char* filename)
         out.write(reinterpret_cast<const char*>(&c->shields), sizeof(c->shields));
         out.write(reinterpret_cast<const char*>(&c->food), sizeof(c->food));
         out.write(reinterpret_cast<const char*>(&c->foundedyear), sizeof(c->foundedyear));
+        // Prosperity: subsistence and affluence levels, they drift every endOfYear().
+        out.write(reinterpret_cast<const char*>(&c->st), sizeof(c->st));
+        out.write(reinterpret_cast<const char*>(&c->at), sizeof(c->at));
 
         // Save city name
         size_t name_len = strlen(c->name);
@@ -652,6 +693,8 @@ void loadCities(std::istream& in)
         in.read(reinterpret_cast<char*>(&c->shields), sizeof(c->shields));
         in.read(reinterpret_cast<char*>(&c->food), sizeof(c->food));
         in.read(reinterpret_cast<char*>(&c->foundedyear), sizeof(c->foundedyear));
+        in.read(reinterpret_cast<char*>(&c->st), sizeof(c->st));
+        in.read(reinterpret_cast<char*>(&c->at), sizeof(c->at));
 
         // Load city name
         size_t name_len = 0;
@@ -718,6 +761,22 @@ void loadCities(std::istream& in)
                 break;
                 case BUILDING_COLLOSSEUM:
                 building = new Collosseum();
+                break;
+                // @NOTE: bunmei2 only.  bunmei's switch stopped here: these came back as a Palace.
+                case BUILDING_MARKET:
+                building = new Market();
+                break;
+                case BUILDING_FACTORY:
+                building = new Factory();
+                break;
+                case BUILDING_OBSERVATORY:
+                building = new Observatory();
+                break;
+                case BUILDING_DEPOT:
+                building = new Depot();
+                break;
+                case BUILDING_WAREHOUSE:
+                building = new Warehouse();
                 break;
                 default:
                 building = new Palace(); // Default to Palace if unknown
@@ -796,6 +855,23 @@ void loadUnits(std::istream& in)
             break;
             case UNIT_CHARIOT:
             u = new Chariot(); // Replace with Chariot class if available
+            break;
+            // @NOTE: bunmei2 only.  bunmei's switch stopped here: these came back as Warriors
+            //   (a Wagon lost its cargo, TC020).  A Slake reports UNIT_SCOUT (see ISSUES).
+            case UNIT_SCOUT:
+            u = new Scout();
+            break;
+            case UNIT_WARELEPHANT:
+            u = new Warelephant();
+            break;
+            case UNIT_PRETORIAN:
+            u = new Pretorian();
+            break;
+            case UNIT_SPY:
+            u = new Spy();
+            break;
+            case UNIT_WAGON:
+            u = new Wagon();
             break;
             default:
             u = new Warrior();
@@ -894,6 +970,27 @@ void loadFactions(std::istream& in)
     factions.setNextId(nextid);
 
     printf("Loaded %zu factions (next id %d).\n", faction_count, factions.nextId());
+}
+
+// Restores what saveDiplomacy() wrote onto the table initDiplomacy() already sized. A pair
+// outside the table (it cannot happen while both use nextId()) is read and skipped.
+void loadDiplomacy(std::istream& in)
+{
+    int n = 0;
+    in.read(reinterpret_cast<char*>(&n), sizeof(n));
+    if (!in) return;
+
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+        {
+            int status = NO_CONTACT;
+            in.read(reinterpret_cast<char*>(&status), sizeof(status));
+            if (!in) return;
+            if (j < diplomacy.size())
+                diplomacy[i][j].setStatus(status);
+        }
+
+    printf("Loaded diplomacy for %d factions.\n", n);
 }
 
 // Replaces the whole registry with the saved one -- authoritative, so anything registered

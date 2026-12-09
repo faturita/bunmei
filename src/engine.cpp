@@ -1,87 +1,93 @@
-#include <unordered_map>
+/* engine.cpp -- the game rules (bunmei's engine.cpp), ported whole: civilizations, units, fog
+ * of war, the turn, cities, culture, research, diplomacy, combat, commerce, every CommandOrder,
+ * and the match log.  The few bunmei2 deviations are marked @NOTE: bunmei2.
+ *
+ * @NOTE: Part of the engine (SCS): it must link in the headless simulator.  The faction songs
+ *   are declared here instead of including sounds/sounds.h (that header pulls GLUT on macOS);
+ *   the game links them from sounds.cpp, the simulator from its empty stubs.
+ */
+#include <string.h>
+#include <strings.h>
 #include <algorithm>
+#include <cmath>
+#include <filesystem>
 #include <map>
 #include <set>
 #include <queue>
-#include <cmath>
-#include <filesystem>
-#include <strings.h>
-#include "Faction.h"
-#include "gamekernel.h"
-#include "usercontrols.h"
-#include "map.h"
-#include "cityscreenui.h"
-#include "City.h"
-#include "resources.h"
-#include "tiles.h"
-#include "diplomacy.h"
+#include <vector>
+#include <unordered_map>
 
-#include "Faction.h"
+#include "engine.h"
+#include "mapmodel.h"
 #include "units/Unit.h"
-#include "units/Ship.h"
-
 #include "units/Warrior.h"
 #include "units/Settler.h"
-#include "buildings/Building.h"
+#include "units/Worker.h"
+#include "units/Scout.h"
+#include "units/Archer.h"
+#include "units/Spearman.h"
+#include "units/Swordman.h"
+#include "units/Axeman.h"
+#include "units/Pretorian.h"
+#include "units/Horseman.h"
+#include "units/Horsearcher.h"
+#include "units/Chariot.h"
+#include "units/Warelephant.h"
+#include "units/Wagon.h"
+#include "units/Trireme.h"
+#include "units/Galley.h"
+#include "units/Galleon.h"
+#include "units/Ship.h"
+#include "units/Transport.h"
+#include "City.h"
 #include "buildings/Palace.h"
 #include "buildings/Barracks.h"
 #include "buildings/Granary.h"
-#include "buildings/Collosseum.h"
 #include "buildings/Market.h"
+#include "buildings/Collosseum.h"
 #include "buildings/Factory.h"
 #include "buildings/Observatory.h"
-
-#include "units/Unit.h"
-#include "units/Settler.h"
-#include "units/Warrior.h"
-#include "units/Horseman.h"
-#include "units/Worker.h"
-#include "units/Trireme.h"
-#include "units/Archer.h"
-#include "units/Swordman.h"
-#include "units/Spearman.h"
-#include "units/Axeman.h"
-#include "units/Horsearcher.h"
-#include "units/Galley.h"
-#include "units/Scout.h"
-#include "units/Warelephant.h"
-#include "units/Chariot.h"
-#include "units/Pretorian.h"
-#include "units/Spy.h"
-#include "units/Wagon.h"
-#include "units/Galleon.h"
-
-
-
+#include "resources.h"
+#include "math/yamathutil.h"
+#include "tiles.h"
 #include "coordinator.h"
+#include "usercontrols.h"
+#include "messages.h"
+#include "diplomacy.h"
+#include "automation.h"
 #include "dee.h"
 #include "technologies.h"
-#include "messages.h"
-#include "sounds/sounds.h"
-#include "automation.h"
-#include "engine.h"
 
+extern Map map;
 extern std::unordered_map<int, Unit*> units;
 extern std::unordered_map<int, City*> cities;
+extern std::unordered_map<int,std::queue<std::string>> citynames;
 extern Factions factions;
 extern Coordinator coordinator;
+extern int year;
+extern DiplomacyTable diplomacy;
 extern DependencyEvaluationEngine dee;
 extern TechTree techtree;
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
+extern Controller controller;
 extern ImprovementEffort improvementeffort;
+extern std::unordered_map<int, int> prices;             // tiles.cpp, initPrices() in generateMap().
+extern std::unordered_map<int, std::string> tiles;      // The resource icons (cargo items carry their asset name).
 extern ImprovementResources improvementresources;
 extern ImprovementBiomaRestrictions improvementbiomarestrictions;
-extern MovementCost movementcosts;
-extern Tiles tiles;
 
-extern DiplomacyTable diplomacy;
-extern Controller controller;
-extern std::unordered_map<int, int> prices;
+// The "cannot move there" sound (sounds.cpp), declared here for the same reason as the songs.
+void blocked();
+void built();      // The "city has built something" sound (sounds.cpp), same reason.
+void win();  void lose();  void march();   // The combat sounds (sounds.cpp), same reason.
+void peace();  void war();     // The diplomacy sounds (sounds.cpp), same reason.
 
-extern int year;
+void vikings();   void romans();      void greeks();     void chinese();
+void egyptians(); void babylonians(); void english();    void mongols();
+void russians();  void zulus();       void germans();    void french();
+void aztec();     void americans();   void indians();    void incan();
+void japanese();  void spanish();
+
 extern char matchlog[256];
-
 extern bool record;
 
 // Appends a processed command to the match log (`matchlog`, "saves/match.log" by default), one
@@ -267,58 +273,226 @@ void checkFactionLost(int f_id)
     coordinator.push(co);
 }
 
-// Cost in movement points of moving from a tile onto an adjacent one (real coordinates):
-// the bioma of the DESTINATION tile decides (initMovementCosts), unless the two tiles are
-// connected by a road or a railroad, which override the terrain cost.
-float travelCost(int fromlat, int fromlon, int tolat, int tolon)
+
+void spreadCulture()
 {
-    mapcell &from = map.peek(fromlat,fromlon);
-    mapcell &to   = map.peek(tolat,tolon);
+    // 1. Temperature: every city heats the LAND tiles within its reach, falling with the square of
+    // the cheapest unit-movement path to them. Only the terrain counts -- ownership, diplomacy and
+    // units never block the path. Contributions of cities of the same faction add up.
+    std::map<std::pair<int,int>, std::unordered_map<int,float>> temperature;
 
-    if (from.hasRailroad() && to.hasRailroad())
-        return RAILROAD_MOVEMENT_COST;
+    for (auto& [k, c] : cities)
+    {
+        float q = (float)c->resources[CULTURE];
+        c->resources[CULTURE] = 0;                  // CULTURE is spent every year, not stockpiled.
+        if (q <= 0) continue;
 
-    if ((from.hasRoad() || from.hasRailroad()) && (to.hasRoad() || to.hasRailroad()))
-        return ROAD_MOVEMENT_COST;
+        // Past this path length the city can no longer lift a tile over the threshold by itself.
+        float reach = sqrtf(q / (CULTURE_K * CULTURE_THRESHOLD)) - 1.0f;
 
-    // The bioma variants (grassland_w, ...) share the cost of their base bioma (high nibble).
-    int basebioma = to.bioma & 0xf0;
-    if (movementcosts.find(basebioma) != movementcosts.end())
-        return movementcosts[basebioma];
+        std::map<std::pair<int,int>, float> dist;
+        std::priority_queue<std::pair<float, std::pair<int,int>>,
+                            std::vector<std::pair<float, std::pair<int,int>>>,
+                            std::greater<std::pair<float, std::pair<int,int>>>> open;
+        std::pair<int,int> start(c->latitude, c->longitude);
+        dist[start] = 0.0f;
+        open.push({0.0f, start});
 
-    return 1.0f;
-}
-
-// Gives every tile on the map its base production rates from the productionrates tables
-// (tiles.h). Runs on a freshly generated world AND right after a map is loaded (loadMap,
-// mapio.cpp, calls it), so a tile's yield never has to be carried in a save file -- which is
-// what let the stored, improvement-inflated rates feed back into themselves before.
-//
-// One copy, deliberately: this used to be duplicated in gamekernel.cpp and simulate.cpp, and
-// the two had silently DRIFTED -- simulate.cpp's older hand-written chain gave grassland
-// FOOD 3 where the table says 1 and plain land 2 where it says 1, so the simulator and the
-// game were modelling different worlds. engine.cpp is linked into every build.
-//
-// Improvements are not folded in here; getResourceProductionRate() applies them live, so a
-// worker finishing a road takes effect with no re-assignment.
-void assignProductionRates(Map &mmp)
-{
-    for(int lat=mmp.minlat;lat<mmp.maxlat;lat++)
-        for (int lon=mmp.minlon;lon<mmp.maxlon;lon++)
+        while (!open.empty())
         {
-            mapcell &cell = mmp.set(lat,lon);
+            auto [d, t] = open.top();
+            open.pop();
+            if (d > dist[t] || d > reach) continue;
 
-            std::array<int,CORE_RESOURCE_COUNT> rates = tileBaseProductionRates(productionrates, cell.code, cell.bioma, cell.resource);
+            temperature[t][c->faction] += q / (CULTURE_K * (d + 1.0f) * (d + 1.0f));
 
-            // The vector is sized on the first pass and overwritten on any later one, so
-            // re-assigning an already-populated map (after a load) is safe and idempotent.
-            while (cell.getResourceProductionRateSize() < (int)rates.size())
-                cell.addResourceProductionRate(0);
+            for (int dlat=-1; dlat<=1; dlat++)
+                for (int dlon=-1; dlon<=1; dlon++)
+                {
+                    if (dlat == 0 && dlon == 0) continue;
+                    coordinate n = map.adjust(t.first, t.second, dlat, dlon);
+                    std::pair<int,int> nt(n.lat, n.lon);
+                    if (nt == t || map.peek(n.lat, n.lon).code != LAND) continue;
 
-            for (size_t i = 0; i < rates.size(); i++)
-                cell.setResourceProductionRate((int)i, rates[i]);
+                    float nd = d + travelCost(t.first, t.second, n.lat, n.lon);
+                    if (nd <= reach && (dist.find(nt) == dist.end() || nd < dist[nt]))
+                    {
+                        dist[nt] = nd;
+                        open.push({nd, nt});
+                    }
+                }
+        }
+    }
+
+    // Cities and units keep their tiles: culture only moves where no army or city stands.
+    std::set<std::pair<int,int>> occupied;
+    for (auto& [k, c] : cities) occupied.insert({c->latitude, c->longitude});
+    for (auto& [k, u] : units)  occupied.insert({u->latitude, u->longitude});
+
+    for (int lat=map.minlat; lat<map.maxlat; lat++)
+        for (int lon=map.minlon; lon<map.maxlon; lon++)
+        {
+            mapcell &cell = map.peek(lat, lon);
+            if (cell.code != LAND || occupied.count({lat, lon})) continue;
+
+            // 2. Allegiance: nobody's heat above the threshold means free land; otherwise each
+            // faction's share of the tile's heat. At most one share can pass 0.5.
+            int owner = FREE_LAND;
+            auto it = temperature.find({lat, lon});
+            if (it != temperature.end())
+            {
+                float hottest = 0.0f, total = 0.0f;
+                for (auto& [f, temp] : it->second) { hottest = std::max(hottest, temp); total += temp; }
+
+                if (hottest > CULTURE_THRESHOLD)
+                    for (auto& [f, temp] : it->second)
+                        if (temp / total > CULTURE_ALLEGIANCE) owner = f;
+            }
+
+            // 3. Culture moves like an army: in with setOwnedBy(), out with releaseOwner().
+            if (owner != FREE_LAND)
+            {
+                if (cell.getOwnedBy() != owner)
+                    cell.setOwnedBy(owner);
+            }
+            else if (cell.isUnassignedLand() && !cell.isFreeLand())
+            {
+                cell.releaseOwner();
+            }
         }
 }
+
+int getNextCityId()
+{
+    int nextid = 0;
+    for (auto& [k, c] : cities) 
+    {
+        if (c->id>nextid) nextid = c->id;
+    }
+    return nextid+1;
+}
+
+City* findCityAt(int lat, int lon)
+{
+    City* city = nullptr;
+    for (auto& [k, c] : cities) 
+    {
+        if (c->latitude == lat && c->longitude == lon)
+        {
+            city = c;
+        }
+    }
+    return city;
+}
+
+// The city that acts as a faction's coin treasury for trade (commerce screen buy/sell):
+// its capital, or -- if none is flagged -- the first city of that faction found. nullptr if
+// the faction has no cities. The engine keeps no persistent per-faction coin pot
+// (Faction::coins is recomputed from city COINS every frame in reSetCities), so trade has
+// to move coins through a real city.
+City* factionTreasury(int faction_id)
+{
+    City* firstCity = nullptr;
+    for (auto& [k, c] : cities)
+    {
+        if (c->faction != faction_id) continue;
+        if (c->isCapitalCity()) return c;
+        if (firstCity == nullptr) firstCity = c;
+    }
+    return firstCity;
+}
+
+// The bulk of a city's COINS, SCIENCE and CULTURE is its TRADE converted by the faction's
+// fundamental rates (the /fundamental command), which endOfYear() does once a year: it
+// doubles the trade first if the city has the TRADE_SURPLUS perk, then splits it coins /
+// science / culture across rates[0..2].
+//
+// This mirrors that arithmetic so the city screen can show those rows without waiting for
+// the year to turn. It is a projection of the CURRENT turn: TRADE never accumulates
+// (endOfYear zeroes it after converting), so the figure comes from the production rate
+// rather than from resources[TRADE], which is 0 between turns.
+//
+// It is an ADDITION to getProductionRate(), never a replacement: all three can also come
+// straight off the tiles. No bioma yields them (gamekernel.cpp BASE_PRODUCTION_RATE), but
+// SPECIAL RESOURCES do -- a worked GOLD tile gives COINS 2 + CULTURE 1 and GEMS gives
+// CULTURE 2 (RESOURCE_RATE_OVERRIDE). No resource currently yields SCIENCE, but that is
+// just today's table, not a rule: adding one (an archaeological dig, say) is a single
+// RESOURCE_RATE_OVERRIDE row and needs no change here or in the city screen, because both
+// sum getProductionRate() with this conversion for EVERY core resource. testcase_065 pins
+// that, SCIENCE included.
+int cityTradeConversionRate(City* city, int r_id)
+{
+    int rateIndex;
+    switch (r_id)
+    {
+        case COINS:   rateIndex = 0; break;
+        case SCIENCE: rateIndex = 1; break;
+        case CULTURE: rateIndex = 2; break;
+        case LUXURY:  rateIndex = 3; break;
+        default: return 0;                  // every other resource comes off the tiles
+    }
+
+    int trade = city->getProductionRate(TRADE) - city->getConsumptionRate(TRADE);
+    if (trade < 0) trade = 0;
+
+    if (dee.verifyDep(cityContext(city->id), TRADE_SURPLUS_CODE))
+        trade *= 2;
+
+    return (int)((float)trade * factions[city->faction]->rates[rateIndex]);
+}
+
+int getNextUnitId()
+{
+    int nextid = 0;
+    for (auto& [k, c] : units) 
+    {
+        if (c->id>nextid) nextid = c->id;
+    }
+    return nextid+1;
+}
+
+int nextUnitId(int faction)
+{
+    int id = 0;
+    for (auto& [k, c] : units) 
+    {
+        if (c->faction==faction) 
+        {
+            id = c->id;
+            break;
+        }
+    }
+    return id;
+}
+
+// REAL coordinates and map.peek(), not the screen-space map() the renderer used: this runs
+// from the movement path, where coordinates are real (see the REAL vs SCREEN note in
+// PROJECT.md). peek() wraps, so a unit at the map edge reveals across the seam.
+//
+// The radius is per unit, not a constant here -- see Unit::visionRange.
+void revealAround(Unit* unit)
+{
+    if (unit == nullptr) return;
+
+    // How far it sees is the unit's own business (Unit::visionRange): 1 for everything
+    // ordinary, more for a Scout.
+    const int r = unit->getVisionRange();
+
+    for (int dlat=-r; dlat<=r; dlat++)
+        for (int dlon=-r; dlon<=r; dlon++)
+            map.peek(unit->latitude+dlat, unit->longitude+dlon).setVisible(unit->faction);
+}
+
+// Every unit reveals its surroundings. Called once when a world is set up or loaded, and once
+// per turn, so a unit that appeared without moving (produced in a city, unloaded from a ship,
+// restored from a savegame) still sees where it stands.
+void updateFogOfWar()
+{
+    for (auto& [k, u] : units)
+        revealAround(u);
+}
+
+// ---- The turn ------------------------------------------------------------------------------
 
 void checkUnitMeetings(Unit* u)
 {
@@ -334,7 +508,8 @@ void checkUnitMeetings(Unit* u)
             controller.query.active = true;
             char msg[128];
             snprintf(msg, sizeof(msg), "An emissary from %s offer you peace, would you accept it?", factions[u->faction]->name);
-            factions[u->faction]->song();
+            // @NOTE: Guarded as the 'k' key does (usercontrols.cpp): a faction without a song crashed it.
+            if (factions[u->faction]->song) factions[u->faction]->song();
             controller.query.message = msg;
             controller.query.options = {"Yes.", "No."};
             controller.query.selected = [activeFactionId,targetFactionId](int i)
@@ -646,479 +821,11 @@ void endOfYear()
             chooseResearch(f->id, true);
     }
 
+
     for(auto& f:factions)
     {
         f->ready();
     }
-}
-
-// Convert user movements into unit movement attempts.
-
-// Fog of war: reveal the tiles around a unit for ITS faction. mapcell::visible is per-faction
-// and is saved with the map, so this is model state, not a drawing detail.
-//
-// It used to live in the RENDERER -- map.cpp:drawUnitsAndCities() called unfog() for every
-// unit on every frame, and nothing else ever revealed anything. Exploration therefore happened
-// as a side effect of drawing: the headless simulator uncovered no map at all, and in the game
-// a tile became visible because it was painted rather than because somebody walked there.
-//
-// REAL coordinates and map.peek(), not the screen-space map() the renderer used: this runs
-// from the movement path, where coordinates are real (see the REAL vs SCREEN note in
-// PROJECT.md). peek() wraps, so a unit at the map edge reveals across the seam.
-//
-// The radius is per unit, not a constant here -- see Unit::visionRange.
-void revealAround(Unit* unit)
-{
-    if (unit == nullptr) return;
-
-    // How far it sees is the unit's own business (Unit::visionRange): 1 for everything
-    // ordinary, more for a Scout.
-    const int r = unit->getVisionRange();
-
-    for (int dlat=-r; dlat<=r; dlat++)
-        for (int dlon=-r; dlon<=r; dlon++)
-            map.peek(unit->latitude+dlat, unit->longitude+dlon).setVisible(unit->faction);
-}
-
-// Every unit reveals its surroundings. Called once when a world is set up or loaded, and once
-// per turn, so a unit that appeared without moving (produced in a city, unloaded from a ship,
-// restored from a savegame) still sees where it stands.
-void updateFogOfWar()
-{
-    for (auto& [k, u] : units)
-        revealAround(u);
-}
-
-// README.md Culture section, steps 1-3. Temperature and allegiance live only inside this call:
-// they are recalculated from the cities every year and never stored or saved.
-void spreadCulture()
-{
-    // 1. Temperature: every city heats the LAND tiles within its reach, falling with the square of
-    // the cheapest unit-movement path to them. Only the terrain counts -- ownership, diplomacy and
-    // units never block the path. Contributions of cities of the same faction add up.
-    std::map<std::pair<int,int>, std::unordered_map<int,float>> temperature;
-
-    for (auto& [k, c] : cities)
-    {
-        float q = (float)c->resources[CULTURE];
-        c->resources[CULTURE] = 0;                  // CULTURE is spent every year, not stockpiled.
-        if (q <= 0) continue;
-
-        // Past this path length the city can no longer lift a tile over the threshold by itself.
-        float reach = sqrtf(q / (CULTURE_K * CULTURE_THRESHOLD)) - 1.0f;
-
-        std::map<std::pair<int,int>, float> dist;
-        std::priority_queue<std::pair<float, std::pair<int,int>>,
-                            std::vector<std::pair<float, std::pair<int,int>>>,
-                            std::greater<std::pair<float, std::pair<int,int>>>> open;
-        std::pair<int,int> start(c->latitude, c->longitude);
-        dist[start] = 0.0f;
-        open.push({0.0f, start});
-
-        while (!open.empty())
-        {
-            auto [d, t] = open.top();
-            open.pop();
-            if (d > dist[t] || d > reach) continue;
-
-            temperature[t][c->faction] += q / (CULTURE_K * (d + 1.0f) * (d + 1.0f));
-
-            for (int dlat=-1; dlat<=1; dlat++)
-                for (int dlon=-1; dlon<=1; dlon++)
-                {
-                    if (dlat == 0 && dlon == 0) continue;
-                    coordinate n = map.adjust(t.first, t.second, dlat, dlon);
-                    std::pair<int,int> nt(n.lat, n.lon);
-                    if (nt == t || map.peek(n.lat, n.lon).code != LAND) continue;
-
-                    float nd = d + travelCost(t.first, t.second, n.lat, n.lon);
-                    if (nd <= reach && (dist.find(nt) == dist.end() || nd < dist[nt]))
-                    {
-                        dist[nt] = nd;
-                        open.push({nd, nt});
-                    }
-                }
-        }
-    }
-
-    // Cities and units keep their tiles: culture only moves where no army or city stands.
-    std::set<std::pair<int,int>> occupied;
-    for (auto& [k, c] : cities) occupied.insert({c->latitude, c->longitude});
-    for (auto& [k, u] : units)  occupied.insert({u->latitude, u->longitude});
-
-    for (int lat=map.minlat; lat<map.maxlat; lat++)
-        for (int lon=map.minlon; lon<map.maxlon; lon++)
-        {
-            mapcell &cell = map.peek(lat, lon);
-            if (cell.code != LAND || occupied.count({lat, lon})) continue;
-
-            // 2. Allegiance: nobody's heat above the threshold means free land; otherwise each
-            // faction's share of the tile's heat. At most one share can pass 0.5.
-            int owner = FREE_LAND;
-            auto it = temperature.find({lat, lon});
-            if (it != temperature.end())
-            {
-                float hottest = 0.0f, total = 0.0f;
-                for (auto& [f, temp] : it->second) { hottest = std::max(hottest, temp); total += temp; }
-
-                if (hottest > CULTURE_THRESHOLD)
-                    for (auto& [f, temp] : it->second)
-                        if (temp / total > CULTURE_ALLEGIANCE) owner = f;
-            }
-
-            // 3. Culture moves like an army: in with setOwnedBy(), out with releaseOwner().
-            if (owner != FREE_LAND)
-            {
-                if (cell.getOwnedBy() != owner)
-                    cell.setOwnedBy(owner);
-            }
-            else if (cell.isUnassignedLand() && !cell.isFreeLand())
-            {
-                cell.releaseOwner();
-            }
-        }
-}
-
-int getNextCityId()
-{
-    int nextid = 0;
-    for (auto& [k, c] : cities) 
-    {
-        if (c->id>nextid) nextid = c->id;
-    }
-    return nextid+1;
-}
-
-int getNextUnitId()
-{
-    int nextid = 0;
-    for (auto& [k, c] : units) 
-    {
-        if (c->id>nextid) nextid = c->id;
-    }
-    return nextid+1;
-}
-
-int nextUnitId(int faction)
-{
-    int id = 0;
-    for (auto& [k, c] : units) 
-    {
-        if (c->faction==faction) 
-        {
-            id = c->id;
-            break;
-        }
-    }
-    return id;
-}
-
-
-// This function returns the next unit that can be moved.
-int nextMovableUnitId(int f_id)
-{
-    Faction *faction = factions[f_id];
-
-    std::vector<int> ids;
-    for (auto& [k, u] : units) 
-    {
-        if (u->faction==f_id && u->availablemoves>0 && u->isSentry()==false && u->isFortified()==false && u->isDying()==false)
-        {
-            ids.push_back(u->id);
-        }
-    }
-
-    if (ids.size()==0) return CONTROLLING_NONE;
-    return ids[(faction->p)++ % ids.size()];
-}
-
-City* findCityAt(int lat, int lon)
-{
-    City* city = nullptr;
-    for (auto& [k, c] : cities) 
-    {
-        if (c->latitude == lat && c->longitude == lon)
-        {
-            city = c;
-        }
-    }
-    return city;
-}
-
-// The city that acts as a faction's coin treasury for trade (commerce screen buy/sell):
-// its capital, or -- if none is flagged -- the first city of that faction found. nullptr if
-// the faction has no cities. The engine keeps no persistent per-faction coin pot
-// (Faction::coins is recomputed from city COINS every frame in reSetCities), so trade has
-// to move coins through a real city.
-City* factionTreasury(int faction_id)
-{
-    City* firstCity = nullptr;
-    for (auto& [k, c] : cities)
-    {
-        if (c->faction != faction_id) continue;
-        if (c->isCapitalCity()) return c;
-        if (firstCity == nullptr) firstCity = c;
-    }
-    return firstCity;
-}
-
-// The bulk of a city's COINS, SCIENCE and CULTURE is its TRADE converted by the faction's
-// fundamental rates (the /fundamental command), which endOfYear() does once a year: it
-// doubles the trade first if the city has the TRADE_SURPLUS perk, then splits it coins /
-// science / culture across rates[0..2].
-//
-// This mirrors that arithmetic so the city screen can show those rows without waiting for
-// the year to turn. It is a projection of the CURRENT turn: TRADE never accumulates
-// (endOfYear zeroes it after converting), so the figure comes from the production rate
-// rather than from resources[TRADE], which is 0 between turns.
-//
-// It is an ADDITION to getProductionRate(), never a replacement: all three can also come
-// straight off the tiles. No bioma yields them (gamekernel.cpp BASE_PRODUCTION_RATE), but
-// SPECIAL RESOURCES do -- a worked GOLD tile gives COINS 2 + CULTURE 1 and GEMS gives
-// CULTURE 2 (RESOURCE_RATE_OVERRIDE). No resource currently yields SCIENCE, but that is
-// just today's table, not a rule: adding one (an archaeological dig, say) is a single
-// RESOURCE_RATE_OVERRIDE row and needs no change here or in the city screen, because both
-// sum getProductionRate() with this conversion for EVERY core resource. testcase_065 pins
-// that, SCIENCE included.
-int cityTradeConversionRate(City* city, int r_id)
-{
-    int rateIndex;
-    switch (r_id)
-    {
-        case COINS:   rateIndex = 0; break;
-        case SCIENCE: rateIndex = 1; break;
-        case CULTURE: rateIndex = 2; break;
-        case LUXURY:  rateIndex = 3; break;
-        default: return 0;                  // every other resource comes off the tiles
-    }
-
-    int trade = city->getProductionRate(TRADE) - city->getConsumptionRate(TRADE);
-    if (trade < 0) trade = 0;
-
-    if (dee.verifyDep(cityContext(city->id), TRADE_SURPLUS_CODE))
-        trade *= 2;
-
-    return (int)((float)trade * factions[city->faction]->rates[rateIndex]);
-}
-
-// Ask a faction where its SCIENCE should go next. An autoPlayer faction just rolls one of the
-// technologies it can currently research; a human one gets the controller.query selector, one
-// option per Frontier technology (at the start of a game that is only "Language", so the
-// dialog opens with a single option -- it widens as the Frontier does).
-//
-// Normally a no-op while the faction still has a valid target. `force` asks anyway: every
-// discovery widens the Frontier, so the player is re-prompted after one to decide where the
-// science goes now. Either way there is nothing to ask once the Frontier is empty.
-void chooseResearch(int factionId, bool force)
-{
-    if (factionId < 0 || factionId >= techtree.factionCount())
-        return;
-    if (!force && !techtree.needsResearchTarget(factionId))
-        return;
-    if (techtree.graph(factionId).getFrontier().empty())
-        return;
-
-    if (factions[factionId]->autoPlayer)
-    {
-        techtree.pickRandomTarget(factionId);
-        return;
-    }
-
-    // Only one modal dialog fits on screen; if something else is already asking, the fallback
-    // in endOfYear() picks for this year and the player is asked again next year.
-    if (controller.query.active)
-        return;
-
-    std::vector<int> choices = techtree.graph(factionId).getFrontierOrdered();
-    if (choices.empty())
-        return;
-
-    std::vector<std::string> options;
-    for (int id : choices)
-    {
-        const Tech* t = techtree.graph(factionId).getTech(id);
-        options.push_back(t != nullptr ? t->name : std::string("?"));
-    }
-
-    controller.query.active  = true;
-    controller.query.message = "Our scholars await your direction. What shall we study?";
-    controller.query.options = options;
-    // The answer only PUSHES: what a faction researches is model state, so it is set in
-    // processCommandOrders() like every other change rather than from a UI callback. The
-    // index is resolved to a technology id here, where the list that produced it lives.
-    controller.query.selected = [factionId, choices](int i)
-    {
-        if (i < 0 || i >= (int)choices.size())
-            return;
-
-        CommandOrder co;
-        co.command = Command::SetResearchTargetOrder;
-        co.parameters.factionid = factionId;
-        co.parameters.techid    = choices[i];
-        coordinator.push(co);
-    };
-}
-
-// Go through all the things a city can build and check all the dependencies.
-// Every buildable the game knows, keyed by its BuildableId (buildable.h). Built once, on
-// first use: a factory is stateless, so one instance each is all anyone needs -- city->buildable
-// holds pointers INTO this registry rather than copies.
-//
-// This is the single list of what exists. Before it there were two hardcoded lists that had
-// already drifted (populateCityBuildables offered 24 of these, savegame.cpp's loadCities
-// pushed a different 11), and nothing tied a factory to a stable number at all.
-static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
-{
-    static std::unordered_map<int, BuildableFactory*> registry;
-
-    if (registry.empty())
-    {
-        BuildableFactory* all[] = {
-            // Units
-            new SettlerFactory(),   new WorkerFactory(),      new WarriorFactory(),
-            new ScoutFactory(),     new ArcherFactory(),      new SpearmanFactory(),
-            new SwordmanFactory(),  new AxemanFactory(),      new PretorianFactory(),
-            new HorsemanFactory(),  new HorsearcherFactory(), new ChariotFactory(),
-            new WarelephantFactory(), new WagonFactory(),     new TriremeFactory(),
-            new GalleyFactory(),    new GalleonFactory(),
-            // Buildings
-            new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
-            new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
-            new ObservatoryFactory()
-        };
-
-        for (BuildableFactory* bf : all)
-        {
-            // A factory that forgot to set its id in its constructor, or that collides with
-            // one already registered, is a build-time mistake -- say so loudly rather than
-            // silently shadowing an entry and making a command target the wrong thing.
-            if (bf->getId() == BUILDABLE_NONE)
-            {
-                printf("BUILDABLE REGISTRY: '%s' has no BuildableId -- its constructor must set one.\n", bf->name);
-                continue;
-            }
-            if (registry.find(bf->getId()) != registry.end())
-            {
-                printf("BUILDABLE REGISTRY: id %d is claimed by both '%s' and '%s'.\n",
-                       bf->getId(), registry[bf->getId()]->name, bf->name);
-                continue;
-            }
-            registry[bf->getId()] = bf;
-        }
-    }
-
-    return registry;
-}
-
-BuildableFactory* buildableFactoryById(int id)
-{
-    auto& registry = buildableRegistry();
-    auto it = registry.find(id);
-    return it == registry.end() ? nullptr : it->second;
-}
-
-std::vector<BuildableFactory*> allBuildableFactories()
-{
-    std::vector<BuildableFactory*> out;
-    for (auto& [id, bf] : buildableRegistry())
-        out.push_back(bf);
-    return out;
-}
-
-void populateCityBuildables(City* city)
-{
-    std::vector<BuildableFactory*> buildable = allBuildableFactories();
-
-    for (auto& buildableFactory : buildable)
-    {
-        if (!dee.verifyDepAll(factionContext(city->faction), buildableFactory->getDependencyCodes()))
-            continue;
-
-        // Buildings can only be built once per city (units have no such limit, and
-        // city->buildings only ever holds Buildings, never Units, so this check is a
-        // no-op for unit factories). Factory and instance share the same name (e.g.
-        // GranaryFactory/Granary are both "Granary"), so a name match is enough to tell
-        // a building has already been built here.
-        bool alreadyBuilt = false;
-        for (auto& b : city->buildings)
-            if (strcmp(b->name, buildableFactory->name) == 0)
-            {
-                alreadyBuilt = true;
-                break;
-            }
-        if (alreadyBuilt)
-            continue;
-
-        city->buildable.push_back(buildableFactory);
-    }
-
-}
-
-void operateCityBuildings(City* c)
-{
-    for (Building* building : c->buildings)
-    {
-
-        for (int r_id : ALL_CORE_RESOURCES)
-        {
-            int cr = building->getConsumptionRate(r_id);
-            if (cr > 0)
-            {
-                c->resources[r_id] -= cr;   // Cost deduction
-            }
-        }
-
-
-        std::vector<int> consumedResources;
-        bool enoughResources = true;
-
-        for (int r_id : ALL_COMMODITIES)
-        {
-            int cr = building->getConsumptionRate(r_id);
-            if (cr > 0)
-            {
-                if (c->resources[r_id] >= cr)
-                    consumedResources.push_back(r_id);
-                else
-                    enoughResources = false;
-            }
-        }
-
-        if (!enoughResources)
-        {
-            message(year, c->faction, "City %s does not have enough resources to operate %s.", c->name, building->name);
-            continue;
-        }
-
-        // Output is gated on the PRODUCTION rate (getConsumptionRate is 0 for a building's
-        // outputs -- a Factory consumes iron, produces tools).
-        for (int r_id : ALL_MFG_GOODS)
-        {
-            int pr = building->getProductionRate(r_id);
-            if (pr > 0)
-                c->resources[r_id] += pr;
-        }
-
-        for (int r_id : consumedResources)
-            c->resources[r_id] -= building->getConsumptionRate(r_id);
-    }
-}
-
-Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id)
-{
-    Unit* defender = nullptr;
-    numberofdefenders = 0;
-    for (auto& [k, u] : units) 
-    {
-        if (u->latitude == lat && u->longitude == lon && u->faction != f_id)
-        {
-            // @NOTE: How to pick which defender.  This should be rule-based.
-            defender = u;
-            numberofdefenders++;
-        }
-    }
-
-    return defender;
 }
 
 int findNearbyEnemyFactionId(int unitId, int radius)
@@ -1195,52 +902,6 @@ bool noMoreMovementsLeft(int fid)
     return nomore;
 }
 
-void reSetCities()
-{
-    for(auto& f:factions)
-    {
-        //printf("Faction %d - %s red %d\n",f->id,factions[f->id]->name,f->red);
-
-        // @NOTE: Pop and coins are reset here and recalculated later.
-        f->pop = 0;
-        f->coins = 0;
-    }
-
-    // Update all the time if the city is or not defended...
-    for(auto& [cid,c]:cities)
-    {
-        factions[c->faction]->pop += c->getCityPop();
-        c->noDefense(); // Set the city as defenseless, and then check if there are units defending it.
-
-        for(auto& [k, u] : units)
-        {
-            // Only units of the city's own faction that can actually fight defend the city:
-            // a settler (defense 0) cannot hold a city, it is captured with it.
-            if (u->latitude == c->latitude && u->longitude == c->longitude &&
-                u->faction == c->faction && u->getDefense() > 0)
-            {
-                c->setDefense();
-                break;
-            }
-        }
-
-        // @FIXME: This is a workaround
-        if (!c->workingOn(0,0))
-        {
-            map.set(c->latitude+0, c->longitude+0).setCityOwnership(c->faction, c->id);
-        }
-        c->deAssignWorkingTile();
-
-        // @NOTE: Faction->coins are DELETED every time so effective coins remain in cities.
-        factions[c->faction]->coins += c->resources[COINS];
-
-        // @FIXME: Spread culture
-
-        // @FIXME: Collect science.
-
-    }    
-}
-
 void setUpFaction()
 {
 
@@ -1261,6 +922,47 @@ bool endOfTurnForAllFactions()
     return true;
 }
 
+// This function returns the next unit that can be moved.
+int nextMovableUnitId(int f_id)
+{
+    Faction *faction = factions[f_id];
+
+    std::vector<int> ids;
+    for (auto& [k, u] : units) 
+    {
+        if (u->faction==f_id && u->availablemoves>0 && u->isSentry()==false && u->isFortified()==false && u->isDying()==false)
+        {
+            ids.push_back(u->id);
+        }
+    }
+
+    if (ids.size()==0) return CONTROLLING_NONE;
+    return ids[(faction->p)++ % ids.size()];
+}
+
+// ---- Movement ------------------------------------------------------------------------------
+
+// Cost in movement points of moving from a tile onto an adjacent one (real coordinates):
+// the bioma of the DESTINATION tile decides (initMovementCosts), unless the two tiles are
+// connected by a road or a railroad, which override the terrain cost.
+float travelCost(int fromlat, int fromlon, int tolat, int tolon)
+{
+    mapcell &from = map.peek(fromlat,fromlon);
+    mapcell &to   = map.peek(tolat,tolon);
+
+    if (from.hasRailroad() && to.hasRailroad())
+        return RAILROAD_MOVEMENT_COST;
+
+    if ((from.hasRoad() || from.hasRailroad()) && (to.hasRoad() || to.hasRailroad()))
+        return ROAD_MOVEMENT_COST;
+
+    // The bioma variants (grassland_w, ...) share the cost of their base bioma (high nibble).
+    int basebioma = to.bioma & 0xf0;
+    if (movementcosts.find(basebioma) != movementcosts.end())
+        return movementcosts[basebioma];
+
+    return 1.0f;
+}
 
 LandEntry evaluateLandEntry(int f_id, mapcell &cell)
 {
@@ -1312,6 +1014,23 @@ void completePendingMove(Unit* unit)
     revealAround(unit);
 
     printf("Pending move completed: unit %d arrived at (%d,%d)\n", unit->id, t.lat, t.lon);
+}
+
+Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id)
+{
+    Unit* defender = nullptr;
+    numberofdefenders = 0;
+    for (auto& [k, u] : units) 
+    {
+        if (u->latitude == lat && u->longitude == lon && u->faction != f_id)
+        {
+            // @NOTE: How to pick which defender.  This should be rule-based.
+            defender = u;
+            numberofdefenders++;
+        }
+    }
+
+    return defender;
 }
 
 void cleanUnits()
@@ -1452,40 +1171,6 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
 }
 
 
-// A Transport (Wagon/Trireme/Galleon) of the human faction moving onto another faction's
-// city tile, with that faction at PEACE or better (DiplomaticStatus >= PEACE): opens the
-// commerce screen instead of moving/docking/capturing. Same shape as captureCity()/attack()
-// in the moveUnit() chain -- returns true when it handled the move. The transport stays
-// where it is (a foreign city tile is not ours to stand on) and just spends its move.
-bool engageTrade(Unit* unit, int lat, int lon)
-{
-    if (dynamic_cast<Transport*>(unit) == nullptr)
-        return false;
-    if (!map.set(lat,lon).belongsToCity())
-        return false;
-
-    City* city = findCityAt(lat,lon);
-    if (city == nullptr || city->faction == unit->faction)
-        return false;
-
-    // AI transports don't pop a UI; leave their move to fail the normal way (a peaceful
-    // foreign border is closed unless openBorders, so moveForward just blocks).
-    if (factions[unit->faction]->autoPlayer)
-        return false;
-
-    if (diplomacy[unit->faction][city->faction].status < PEACE)
-        return false;
-
-    unit->availablemoves = 0;
-
-    controller.view = 4;                 // commerce screen (drawScene / processMouse)
-    controller.cityid = city->id;
-    controller.tradeunitid = unit->id;
-
-    message(year, unit->faction, "A %s opens trade with %s.", unit->name, city->name);
-    return true;
-}
-
 bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
 {
     // A naval unit cannot occupy or capture a land city -- it has no way to hold ground.
@@ -1563,56 +1248,38 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
 }
 
 
-bool moveForward(Unit* unit, int lat, int lon)
+// A Transport (Wagon/Trireme/Galleon) of the human faction moving onto another faction's
+// city tile, with that faction at PEACE or better (DiplomaticStatus >= PEACE): opens the
+// commerce screen instead of moving/docking/capturing. Same shape as captureCity()/attack()
+// in the moveUnit() chain -- returns true when it handled the move. The transport stays
+// where it is (a foreign city tile is not ours to stand on) and just spends its move.
+bool engageTrade(Unit* unit, int lat, int lon)
 {
-    // @FIXME: I am checking consistency again here...
-    if (!((map.set(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
-        (map.set(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
-    {
+    if (dynamic_cast<Transport*>(unit) == nullptr)
         return false;
-    }
-
-    LandEntry entry = evaluateLandEntry(unit->faction, map.set(lat,lon));
-
-    if (entry == LandEntry::BLOCKED)
-    {
-        if (!factions[coordinator.a_f_id]->autoPlayer)
-            blocked();
+    if (!map.set(lat,lon).belongsToCity())
         return false;
-    }
 
-    // March into a new tile (only allows movement in the tiles that I own @FIXME)
-    {
-        float cost = travelCost(unit->latitude, unit->longitude, lat, lon);
+    City* city = findCityAt(lat,lon);
+    if (city == nullptr || city->faction == unit->faction)
+        return false;
 
-        if (cost > unit->availablemoves)
-        {
-            // The tile costs more than the unit has: the unit stays, goes into movement
-            // DEBT (availablemoves negative) and the move completes at the endOfYear
-            // refresh once availablemoves recovers to >= 0.
-            unit->availablemoves -= cost;
-            unit->setPendingMove(coordinate(lat,lon));
+    // AI transports don't pop a UI; leave their move to fail the normal way (a peaceful
+    // foreign border is closed unless openBorders, so moveForward just blocks).
+    if (factions[unit->faction]->autoPlayer)
+        return false;
 
-            printf("Pending move condition: cost %.2f, moves left %.2f\n", cost, unit->availablemoves);
-            return true;
-        }
+    if (diplomacy[unit->faction][city->faction].status < PEACE)
+        return false;
 
-        map.set(unit->latitude, unit->longitude).releaseOwner();
+    unit->availablemoves = 0;
 
-        // Normal, regular movement....
-        unit->update(lat,lon);
+    controller.view = 4;                 // commerce screen (drawScene / processMouse)
+    controller.cityid = city->id;
+    controller.tradeunitid = unit->id;
 
-        unit->availablemoves -= cost;
-
-        if (entry == LandEntry::ENTER_AND_CLAIM)
-            map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
-
-        printf("Move forward condition\n");
-        return true;
-
-    }
-
-
+    message(year, unit->faction, "A %s opens trade with %s.", unit->name, city->name);
+    return true;
 }
 
 bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon)
@@ -1742,6 +1409,58 @@ Ship* findNavalUnit(int lat, int lon)
 }
 
 
+bool moveForward(Unit* unit, int lat, int lon)
+{
+    // @FIXME: I am checking consistency again here...
+    if (!((map.set(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
+        (map.set(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
+    {
+        return false;
+    }
+
+    LandEntry entry = evaluateLandEntry(unit->faction, map.set(lat,lon));
+
+    if (entry == LandEntry::BLOCKED)
+    {
+        if (!factions[coordinator.a_f_id]->autoPlayer)
+            blocked();
+        return false;
+    }
+
+    // March into a new tile (only allows movement in the tiles that I own @FIXME)
+    {
+        float cost = travelCost(unit->latitude, unit->longitude, lat, lon);
+
+        if (cost > unit->availablemoves)
+        {
+            // The tile costs more than the unit has: the unit stays, goes into movement
+            // DEBT (availablemoves negative) and the move completes at the endOfYear
+            // refresh once availablemoves recovers to >= 0.
+            unit->availablemoves -= cost;
+            unit->setPendingMove(coordinate(lat,lon));
+
+            printf("Pending move condition: cost %.2f, moves left %.2f\n", cost, unit->availablemoves);
+            return true;
+        }
+
+        map.set(unit->latitude, unit->longitude).releaseOwner();
+
+        // Normal, regular movement....
+        unit->update(lat,lon);
+
+        unit->availablemoves -= cost;
+
+        if (entry == LandEntry::ENTER_AND_CLAIM)
+            map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
+
+        printf("Move forward condition\n");
+        return true;
+
+    }
+
+
+}
+
 // Lat, lon are expressed in real map units.
 void moveUnit(Unit* unit, int lat, int lon)
 {
@@ -1817,42 +1536,85 @@ void switchUnitIfNoMovesLeft()
             }
 }
 
-// Irrigation must sit next to a water source: a RIVER tile (any form -- the base RIVER
-// bioma on land, or one of its RIVER_MOUTH_* estuary variants on the ocean tile it flows
-// into), a tile with the OASIS special resource, a landlocked ocean (the LAKE bioma,
-// tagged by findOceanBodies() at map generation time, gamekernel.cpp), OR a neighbouring
-// tile that already has irrigation -- irrigation forms a NETWORK that can be extended
-// tile-by-tile away from the original water source with no distance limit, same as the
-// classic Civilization mechanic (@Issue: a worker next to an already-irrigated tile was
-// being rejected because that tile itself isn't a water/oasis/lake tile). A plain open-ocean
-// coastal neighbour does NOT count. Checked on the 4 orthogonal neighbours only (N/S/E/W),
-// per the task.
-// Tags one landlocked ocean body as LAKE so irrigation can use it as a water source, and
-// returns how many cells it actually changed.
+// ---- Commands --------------------------------------------------------------------------------
+
+// Ask a faction where its SCIENCE should go next. An autoPlayer faction just rolls one of the
+// technologies it can currently research; a human one gets the controller.query selector, one
+// option per Frontier technology (at the start of a game that is only "Language", so the
+// dialog opens with a single option -- it widens as the Frontier does).
 //
-// Only PLAIN open water is tagged. An ocean cell carries OCEANBIOMA once the generator's
-// "single water bioma" pass has run and 0 only before it, so both mean untouched water; a cell
-// already carrying a river mouth (RIVER_MOUTH_*) keeps it and is still a valid water source
-// through the RIVER_MOUTH branch of tileHasWaterOasisOrIrrigationNearby below.
-//
-// This guard used to be `bioma == 0` alone, which is never true -- OCEANBIOMA is assigned
-// first -- so no cell was ever tagged and irrigation beside an inner lake was always refused,
-// on a freshly generated map as much as a loaded one.
-int tagLakeCells(const std::vector<coordinate>& body)
+// Normally a no-op while the faction still has a valid target. `force` asks anyway: every
+// discovery widens the Frontier, so the player is re-prompted after one to decide where the
+// science goes now. Either way there is nothing to ask once the Frontier is empty.
+void chooseResearch(int factionId, bool force)
 {
-    int tagged = 0;
-    for (const coordinate& c : body)
+    if (factionId < 0 || factionId >= techtree.factionCount())
+        return;
+    if (!force && !techtree.needsResearchTarget(factionId))
+        return;
+    if (techtree.graph(factionId).getFrontier().empty())
+        return;
+
+    if (factions[factionId]->autoPlayer)
     {
-        int bioma = map.peek(c.lat,c.lon).bioma;
-        if (bioma == 0 || bioma == OCEANBIOMA)
-        {
-            map.set(c.lat,c.lon).bioma = LAKE;
-            tagged++;
-        }
+        techtree.pickRandomTarget(factionId);
+        return;
     }
-    return tagged;
+
+    // Only one modal dialog fits on screen; if something else is already asking, the fallback
+    // in endOfYear() picks for this year and the player is asked again next year.
+    if (controller.query.active)
+        return;
+
+    std::vector<int> choices = techtree.graph(factionId).getFrontierOrdered();
+    if (choices.empty())
+        return;
+
+    std::vector<std::string> options;
+    for (int id : choices)
+    {
+        const Tech* t = techtree.graph(factionId).getTech(id);
+        options.push_back(t != nullptr ? t->name : std::string("?"));
+    }
+
+    controller.query.active  = true;
+    controller.query.message = "Our scholars await your direction. What shall we study?";
+    controller.query.options = options;
+    // The answer only PUSHES: what a faction researches is model state, so it is set in
+    // processCommandOrders() like every other change rather than from a UI callback. The
+    // index is resolved to a technology id here, where the list that produced it lives.
+    controller.query.selected = [factionId, choices](int i)
+    {
+        if (i < 0 || i >= (int)choices.size())
+            return;
+
+        CommandOrder co;
+        co.command = Command::SetResearchTargetOrder;
+        co.parameters.factionid = factionId;
+        co.parameters.techid    = choices[i];
+        coordinator.push(co);
+    };
 }
 
+// A boarded Resource stack of `resourceid` aboard `transport` that still has room (< 100
+// units) to top up -- or nullptr if every stack of that type already aboard is full (or
+// there is none yet), meaning the caller needs a NEW cargo slot instead. Transport::findCargo
+// only ever returns ONE (the first) matching stack, which isn't enough once a Transport can
+// carry several separate stacks of the same resource (each capped at 100) -- see
+// LoadCargoOrder/BuyResourceOrder below.
+static Resource* findToppableCargo(Transport* transport, int resourceid)
+{
+    for (Shippable* s : transport->getCargo())
+    {
+        if (s->getId() != resourceid) continue;
+        if (Resource* r = dynamic_cast<Resource*>(s))
+            if (r->amount < 100)
+                return r;
+    }
+    return nullptr;
+}
+
+// See engine.h.  Verbatim from bunmei.
 bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon)
 {
     // peek(), NOT map.north/south/east/west: those go through Map::operator(), which adds the
@@ -1875,24 +1637,6 @@ bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon)
     return false;
 }
 
-// A boarded Resource stack of `resourceid` aboard `transport` that still has room (< 100
-// units) to top up -- or nullptr if every stack of that type already aboard is full (or
-// there is none yet), meaning the caller needs a NEW cargo slot instead. Transport::findCargo
-// only ever returns ONE (the first) matching stack, which isn't enough once a Transport can
-// carry several separate stacks of the same resource (each capped at 100) -- see
-// LoadCargoOrder/BuyResourceOrder below.
-static Resource* findToppableCargo(Transport* transport, int resourceid)
-{
-    for (Shippable* s : transport->getCargo())
-    {
-        if (s->getId() != resourceid) continue;
-        if (Resource* r = dynamic_cast<Resource*>(s))
-            if (r->amount < 100)
-                return r;
-    }
-    return nullptr;
-}
-
 void processCommandOrders()
 {
   while (!coordinator.empty())
@@ -1900,10 +1644,6 @@ void processCommandOrders()
     CommandOrder co = coordinator.pop();
     if (record) recordCommandOrder(co);
 
-    // Finalize commands apply to a TILE (carried in co.parameters), not the active unit:
-    // by the time processWork() pushes one, the working unit's moves are already zeroed
-    // and coordinator.a_u_id may already have moved on (or hit CONTROLLING_NONE, if it was
-    // the faction's last movable unit), so these must run before the active-unit guard below.
     if (co.command == Command::MoveUnitTo)
     {
         if (units.find(co.parameters.spawnid) != units.end())
@@ -1917,6 +1657,9 @@ void processCommandOrders()
         }
     }
 
+    // Finalize commands apply to a TILE (carried in co.parameters), not the active unit:
+    // by the time processWork() pushes one, the working unit's moves are already zeroed
+    // and coordinator.a_u_id may already have moved on, so these run before the unit guard below.
     if (co.command == Command::BuildRoad)
     {
         map.set(co.parameters.latitude, co.parameters.longitude).buildRoad();
@@ -2248,6 +1991,7 @@ void processCommandOrders()
         continue;
     }
 
+
     if (co.command == Command::RegisterDependencyOrder)
     {
         // The command carries a SCOPE, never a pre-encoded dee context id -- the encoding is
@@ -2313,6 +2057,7 @@ void processCommandOrders()
         }
         continue;
     }
+
 
     if (units.find(co.parameters.spawnid) == units.end())
     {
@@ -2874,6 +2619,197 @@ void processWork()
     }
 
     coordinator.a_u_id = nextMovableUnitId(coordinator.a_f_id);
+}
+
+// Go through all the things a city can build and check all the dependencies.
+// Every buildable the game knows, keyed by its BuildableId (buildable.h). Built once, on
+// first use: a factory is stateless, so one instance each is all anyone needs -- city->buildable
+// holds pointers INTO this registry rather than copies.
+//
+// This is the single list of what exists. Before it there were two hardcoded lists that had
+// already drifted (populateCityBuildables offered 24 of these, savegame.cpp's loadCities
+// pushed a different 11), and nothing tied a factory to a stable number at all.
+static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
+{
+    static std::unordered_map<int, BuildableFactory*> registry;
+
+    if (registry.empty())
+    {
+        BuildableFactory* all[] = {
+            // Units
+            new SettlerFactory(),   new WorkerFactory(),      new WarriorFactory(),
+            new ScoutFactory(),     new ArcherFactory(),      new SpearmanFactory(),
+            new SwordmanFactory(),  new AxemanFactory(),      new PretorianFactory(),
+            new HorsemanFactory(),  new HorsearcherFactory(), new ChariotFactory(),
+            new WarelephantFactory(), new WagonFactory(),     new TriremeFactory(),
+            new GalleyFactory(),    new GalleonFactory(),
+            // Buildings
+            new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
+            new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
+            new ObservatoryFactory()
+        };
+
+        for (BuildableFactory* bf : all)
+        {
+            // A factory that forgot to set its id in its constructor, or that collides with
+            // one already registered, is a build-time mistake -- say so loudly rather than
+            // silently shadowing an entry and making a command target the wrong thing.
+            if (bf->getId() == BUILDABLE_NONE)
+            {
+                printf("BUILDABLE REGISTRY: '%s' has no BuildableId -- its constructor must set one.\n", bf->name);
+                continue;
+            }
+            if (registry.find(bf->getId()) != registry.end())
+            {
+                printf("BUILDABLE REGISTRY: id %d is claimed by both '%s' and '%s'.\n",
+                       bf->getId(), registry[bf->getId()]->name, bf->name);
+                continue;
+            }
+            registry[bf->getId()] = bf;
+        }
+    }
+
+    return registry;
+}
+
+BuildableFactory* buildableFactoryById(int id)
+{
+    auto& registry = buildableRegistry();
+    auto it = registry.find(id);
+    return it == registry.end() ? nullptr : it->second;
+}
+
+std::vector<BuildableFactory*> allBuildableFactories()
+{
+    std::vector<BuildableFactory*> out;
+    for (auto& [id, bf] : buildableRegistry())
+        out.push_back(bf);
+    return out;
+}
+
+void populateCityBuildables(City* city)
+{
+    std::vector<BuildableFactory*> buildable = allBuildableFactories();
+
+    for (auto& buildableFactory : buildable)
+    {
+        if (!dee.verifyDepAll(factionContext(city->faction), buildableFactory->getDependencyCodes()))
+            continue;
+
+        // Buildings can only be built once per city (units have no such limit, and
+        // city->buildings only ever holds Buildings, never Units, so this check is a
+        // no-op for unit factories). Factory and instance share the same name (e.g.
+        // GranaryFactory/Granary are both "Granary"), so a name match is enough to tell
+        // a building has already been built here.
+        bool alreadyBuilt = false;
+        for (auto& b : city->buildings)
+            if (strcmp(b->name, buildableFactory->name) == 0)
+            {
+                alreadyBuilt = true;
+                break;
+            }
+        if (alreadyBuilt)
+            continue;
+
+        city->buildable.push_back(buildableFactory);
+    }
+
+}
+
+void operateCityBuildings(City* c)
+{
+    for (Building* building : c->buildings)
+    {
+
+        for (int r_id : ALL_CORE_RESOURCES)
+        {
+            int cr = building->getConsumptionRate(r_id);
+            if (cr > 0)
+            {
+                c->resources[r_id] -= cr;   // Cost deduction
+            }
+        }
+
+
+        std::vector<int> consumedResources;
+        bool enoughResources = true;
+
+        for (int r_id : ALL_COMMODITIES)
+        {
+            int cr = building->getConsumptionRate(r_id);
+            if (cr > 0)
+            {
+                if (c->resources[r_id] >= cr)
+                    consumedResources.push_back(r_id);
+                else
+                    enoughResources = false;
+            }
+        }
+
+        if (!enoughResources)
+        {
+            message(year, c->faction, "City %s does not have enough resources to operate %s.", c->name, building->name);
+            continue;
+        }
+
+        // Output is gated on the PRODUCTION rate (getConsumptionRate is 0 for a building's
+        // outputs -- a Factory consumes iron, produces tools).
+        for (int r_id : ALL_MFG_GOODS)
+        {
+            int pr = building->getProductionRate(r_id);
+            if (pr > 0)
+                c->resources[r_id] += pr;
+        }
+
+        for (int r_id : consumedResources)
+            c->resources[r_id] -= building->getConsumptionRate(r_id);
+    }
+}
+
+void reSetCities()
+{
+    for(auto& f:factions)
+    {
+        //printf("Faction %d - %s red %d\n",f->id,factions[f->id]->name,f->red);
+
+        // @NOTE: Pop and coins are reset here and recalculated later.
+        f->pop = 0;
+        f->coins = 0;
+    }
+
+    // Update all the time if the city is or not defended...
+    for(auto& [cid,c]:cities)
+    {
+        factions[c->faction]->pop += c->getCityPop();
+        c->noDefense(); // Set the city as defenseless, and then check if there are units defending it.
+
+        for(auto& [k, u] : units)
+        {
+            // Only units of the city's own faction that can actually fight defend the city:
+            // a settler (defense 0) cannot hold a city, it is captured with it.
+            if (u->latitude == c->latitude && u->longitude == c->longitude &&
+                u->faction == c->faction && u->getDefense() > 0)
+            {
+                c->setDefense();
+                break;
+            }
+        }
+
+        // @FIXME: This is a workaround
+        if (!c->workingOn(0,0))
+        {
+            map.set(c->latitude+0, c->longitude+0).setCityOwnership(c->faction, c->id);
+        }
+        c->deAssignWorkingTile();
+
+        // @NOTE: Faction->coins are DELETED every time so effective coins remain in cities.
+        factions[c->faction]->coins += c->resources[COINS];
+
+        // @FIXME: Spread culture
+
+        // @FIXME: Collect science.
+
+    }    
 }
 
 void capResources(City* c)

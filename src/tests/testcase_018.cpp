@@ -1,55 +1,63 @@
-//  TestCase_018.cpp
-//  bunmei
+//  testcase_018.cpp
+//  bunmei2
 //
-//  Created by Claude on 19/07/2026
-//
+//  The AI (automation.cpp, verbatim from bunmei) and the /newciv and /autoplayer commands.
+//  Vikings (human) and Romans (autoPlayer) on a grassland island.  The Vikings' only unit is
+//  sentried at first, so their turn ends at once and the Romans play year after year.
+//    A: two Roman Settlers on good spots, one tile apart: the first one the AI moves founds a
+//       city where it stands.
+//    B: the Roman Warrior fortifies in a Roman city.
+//    C: the other Settler is now too close: it walks away (GoTo) and founds a second city more
+//       than 3 tiles from the first.
+//    D: a Roman city of pop 2 with nothing to build is given a Settler (land is still free).
+//    E: /autoplayer on hands the Vikings to the computer (their Warrior moves by itself), the
+//       order with off gives them back.
+//    F: /newciv: a new civilization arises with its units, its diplomacy row, its tech graph.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-#include <math.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../diplomacy.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Archer.h"
-#include "../engine.h"
-#include "../tiles.h"
-#include "../usercontrols.h"
+#include <string>
+#include <queue>
+#include <vector>
+#include <unordered_map>
+#include <algorithm>
 
 #include "testcase_018.h"
-
-// Per-faction fog of war: each faction has its OWN visibility map (mapcell::visible is a
-// vector indexed by faction id).  A unit unfogs the map only for its own faction, so what
-// the Vikings have explored stays fogged for the Romans and vice versa.
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../automation.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../dee.h"
+#include "../technologies.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../City.h"
+#include "../resources.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+#include "../units/Settler.h"
 
 extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
+extern std::unordered_map<int, std::string> tiles;
 extern Factions factions;
 extern DiplomacyTable diplomacy;
-extern Tiles tiles;
-extern MovementCost movementcosts;
-
-extern float mapzoom;
-
+extern DependencyEvaluationEngine dee;
+extern TechTree techtree;
 extern Coordinator coordinator;
 extern Controller controller;
+extern std::unordered_map<int, Unit*> units;
+extern std::unordered_map<int, City*> cities;
+extern std::unordered_map<int,std::queue<std::string>> citynames;
+extern std::unordered_map<int, int> commodityxresource;
+extern std::vector<Message> messages;
 
-#define TEST_MAPSIZE 1
+static int vikings = -1, romans = -1;
+static int vwarrior = -1, rsettler = -1, rsettler2 = -1, rwarrior = -1;
+static int phase = 0, mark = 0;
+static int first = -1;                  // The first Roman city.
+static coordinate vstart(0,0);
 
 TestCase_018::TestCase_018()
 {
@@ -66,174 +74,195 @@ int TestCase_018::number()
     return 18;
 }
 
-void TestCase_018::init()
-{
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
-    initTiles(tiles);
-    initMovementCosts(movementcosts);
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // An island around the map center.
-    for (int lat=-8;lat<=8;lat++)
-    {
-        for (int lon=-8;lon<=8;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
-
-    factions.push_back(faction);
-
-    Faction *faction2 = new Faction();
-    faction2->id = 1;
-    strcpy(faction2->name,"Romans");
-    faction2->red = 0;
-    faction2->green = 0;
-    faction2->blue = 255;
-    faction2->autoPlayer = false;
-
-    factions.push_back(faction2);
-
-    initDiplomacy(diplomacy, factions.size());
-
-    // A Viking archer at (0,0) and a Roman archer at (0,6): far enough apart (unfog
-    // radius is 1) so their revealed areas do not overlap.
-    {
-        coordinate c(0,0);
-
-        Archer *w = new Archer();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-    }
-
-    {
-        coordinate c(0,6);
-
-        Archer *w = new Archer();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 1;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-    }
-
-    citynames[0] = std::queue<std::string>();
-    citynames[1] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[1].push("Roma");
-        citynames[1].push("Pompeii");
-    }
-
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
-}
-
-int TestCase_018::check(int year)
-{
-
-    ticks++;
-
-    // By tick 300 the map has been drawn many times: every unit has unfogged the tiles
-    // around itself for ITS OWN faction only.
-    if (ticks == 300)
-    {
-        isdone = true;
-        haspassed = false;
-
-        if (!map.set(0,0).isVisible(0) || !map.set(1,1).isVisible(0))
-        {
-            message = std::string("The Viking archer at (0,0) did not unfog its surroundings for faction 0.");
-            return 0;
-        }
-
-        if (map.set(0,0).isVisible(1))
-        {
-            message = std::string("Faction 1 can see (0,0), explored only by faction 0: the visibility map is shared.");
-            return 0;
-        }
-
-        if (!map.set(0,6).isVisible(1))
-        {
-            message = std::string("The Roman archer at (0,6) did not unfog its surroundings for faction 1.");
-            return 0;
-        }
-
-        if (map.set(0,6).isVisible(0))
-        {
-            message = std::string("Faction 0 can see (0,6), explored only by faction 1: the visibility map is shared.");
-            return 0;
-        }
-
-        if (map.set(5,5).isVisible(0) || map.set(5,5).isVisible(1))
-        {
-            message = std::string("The tile (5,5), never explored, is visible for some faction.");
-            return 0;
-        }
-
-        haspassed = true;
-    }
-
-    return 0;
-}
 std::string TestCase_018::title()
 {
-    return std::string("Per-faction fog of war: each faction only sees its own explored map.");
-
+    return std::string("AI: settlers found cities, warriors fortify, city production; /autoplayer; /newciv");
 }
 
-bool TestCase_018::done()
+template <class T> static int placeUnit(int faction, int lat, int lon)
 {
-    return isdone;
+    T *u = new T();
+    u->latitude = lat;
+    u->longitude = lon;
+    u->id = getNextUnitId();
+    u->faction = faction;
+    u->availablemoves = u->getUnitMoves();
+    units[u->id] = u;
+    map.set(lat,lon).setOwnedBy(faction);
+    return u->id;
 }
-bool TestCase_018::passed()
+
+void TestCase_018::init()
 {
-    return haspassed;
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
+    initTiles(tiles);
+    initMovementCosts(movementcosts);
+    initCommodities(commodityxresource);
+    initNaming(citynames);
+
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+            map.set(lat,lon) = mapcell(OCEAN);
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -12; lon <= 12; lon++)
+        {
+            map.set(lat,lon) = mapcell(LAND);
+            map.set(lat,lon).bioma = GRASSLAND;
+            for (int r : ALL_CORE_RESOURCES)
+                map.set(lat,lon).addResourceProductionRate((r == FOOD || r == SHIELDS || r == TRADE) ? 2 : 0);
+        }
+
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    factions[romans]->autoPlayer = true;
+    factions[romans]->song = nullptr;
+    initDiplomacy(diplomacy, factions.size());
+    initTechnologies(techtree, factions.size(), dee);
+
+    vwarrior  = placeUnit<Warrior>(vikings, -7, -11);
+    units[vwarrior]->sentry();
+    rsettler  = placeUnit<Settler>(romans, 0, 0);
+    rwarrior  = placeUnit<Warrior>(romans, 0, 0);
+    rsettler2 = placeUnit<Settler>(romans, 1, 1);
+
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = vwarrior;
 }
-std::string TestCase_018::failedMessage()
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+static bool posted(const std::string &msg)
 {
-    return message;
+    for (auto &m : messages)
+        if (m.msg == msg) return true;
+    return false;
+}
+
+static void typeLine(const char *text)
+{
+    handleKeypress('t', 0, 0);
+    for (int i = 0; text[i]; i++)
+        handleKeypress((unsigned char)text[i], 0, 0);
+    handleKeypress(13, 0, 0);
+}
+
+int TestCase_018::check(int tick)
+{
+    if (phase == 0)
+    {
+        for (auto& [k,c] : cities)
+            if (c->faction == romans) first = c->id;
+        if (first >= 0)
+        {
+            // ---- A ----
+            City *c = cities[first];
+            REQUIRE((c->latitude == 0 && c->longitude == 0) || (c->latitude == 1 && c->longitude == 1), "a Roman Settler founds a city on the good spot it stands on");
+            phase = 1;
+        }
+    }
+    if (phase == 1 && units[rwarrior]->isFortified())
+    {
+        // ---- B ----
+        City *c = findCityAt(units[rwarrior]->latitude, units[rwarrior]->longitude);
+        REQUIRE(c != nullptr && c->faction == romans, "the Roman Warrior fortifies in a Roman city");
+        phase = 2;
+    }
+    if (phase == 2)
+    {
+        City *second = nullptr;
+        for (auto& [k,c] : cities)
+            if (c->faction == romans && c->id != first) second = c;
+        if (second)
+        {
+            // ---- C ----
+            City *c = cities[first];
+            REQUIRE(units.find(rsettler) == units.end() && units.find(rsettler2) == units.end(), "both Settlers became cities");
+            REQUIRE(std::max(abs(second->latitude - c->latitude), abs(second->longitude - c->longitude)) > 3, "the second city keeps the AI's spacing (more than 3 tiles from the first)");
+
+            // ---- D ----
+            c->setCityPop(2);
+            while (!c->productionQueue.empty()) c->productionQueue.pop();
+            phase = 3;
+        }
+    }
+    if (phase == 3 && !cities[first]->productionQueue.empty())
+    {
+        REQUIRE(std::string(cities[first]->productionQueue.front()->name) == "Settler", "a pop 2 AI city with free land around builds a Settler");
+
+        // ---- E ----
+        // The Vikings' Warrior wakes up: it keeps their turn open until somebody moves it.
+        units[vwarrior]->wakeUp();
+        vstart = units[vwarrior]->getCoordinate();
+        phase = 4;
+    }
+    if (phase == 4 && coordinator.a_f_id == vikings && !factions[vikings]->autoPlayer)
+    {
+        if (units[vwarrior]->availablemoves > 0)
+        {
+            coordinator.a_u_id = vwarrior;          // Woken up mid-turn: selected, as a player would.
+            typeLine("/autoplayer on");
+            phase = 5;
+            mark = tick;
+        }
+    }
+    if (phase == 5 && tick == mark + 5)
+    {
+        REQUIRE(factions[vikings]->autoPlayer && posted("Vikings is now played by the computer."), "/autoplayer on hands the faction to the AI");
+    }
+    if (phase == 5 && tick > mark + 5 && units.count(vwarrior) && (units[vwarrior]->getCoordinate() != vstart || units[vwarrior]->isFortified() || units[vwarrior]->isAuto()))
+    {
+        CommandOrder co;
+        co.command = Command::SetAutoPlayerOrder;
+        co.parameters.factionid = vikings;
+        co.parameters.enabled = false;
+        coordinator.push(co);
+        phase = 6;
+        mark = tick;
+    }
+    if (phase == 6 && tick == mark + 5)
+    {
+        REQUIRE(!factions[vikings]->autoPlayer && posted("Vikings is now played by a human."), "the order with off gives the faction back");
+
+        // ---- F ----
+        size_t n = factions.size();
+        typeLine("/newciv");
+        mark = (int)n;
+        phase = 7;
+    }
+    if (phase == 7 && (int)factions.size() == mark + 1)
+    {
+        int nf = -1;
+        for (auto& f : factions)
+            if (f->id != vikings && f->id != romans) nf = f->id;
+        REQUIRE(nf >= 0, "/newciv adds a faction");
+        int count = 0;
+        for (auto& [k,u] : units) if (u->faction == nf) count++;
+        REQUIRE(count == 3, "the new civilization starts with its three units");
+        REQUIRE(techtree.factionCount() == nf + 1 && techtree.graph(nf).isDiscovered(TECH_ROOT), "it gets its own tech graph");
+        REQUIRE(diplomacy[nf][vikings].status == NO_CONTACT && diplomacy[nf][romans].status == NO_CONTACT, "and a diplomacy row (no contact with anybody)");
+        REQUIRE(posted(std::string("Travellers report of a new nation under the sun: the ") + factions[nf]->name + "."), "bunmei's message for a new nation");
+
+        printf("TC018: AI founds two cities, fortifies, builds a Settler; /autoplayer on/off; /newciv.\n");
+        haspassed = true;
+        isdone = true;
+        return 1;
+    }
+    if (tick > 6000 && !isdone)
+    {
+        char buf[128];
+        snprintf(buf, sizeof(buf), "timed out in phase %d", phase);
+        message = buf;
+        isdone = true;
+    }
+    return 0;
 }
 
 TestCase *pickTestCase(int testcase)

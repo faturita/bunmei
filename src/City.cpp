@@ -1,7 +1,10 @@
-#include "openglutils.h"
-#include "font/FontsBitmap.h"
+// City.cpp -- bunmei's City.cpp.  @NOTE: City::draw() moved to the renderer
+//   (maprenderer.cpp:drawCity()), as Unit::draw() did: this file is engine (SCS) and links
+//   in the headless simulator.
+#include <algorithm>
+#include <string>
 #include "Faction.h"
-#include "map.h"
+#include "mapmodel.h"
 #include "tiles.h"
 #include "City.h"
 
@@ -163,47 +166,6 @@ void City::setName(const char* name)
 {
     strncpy(this->name,name,256);
 }   
-
-void City::draw()
-{
-    int red = factions[faction]->red;
-    int green = factions[faction]->green;
-    int blue = factions[faction]->blue;
-    
-    placeThisCity(latitude,longitude, red,green,blue);
-
-    if (isDefended)
-    {
-        placeThisTile(latitude,longitude,16,"assets/assets/map/defended.png");
-    }
-
-    coordinate c = map->to_screen(latitude,longitude);
-
-    int lon = c.lon;
-    int lat = c.lat;
-
-    int p = pop / 10;
-    int r = pop % 10;
-
-    std::string s;
-    
-    if (p>0)
-    {
-        s = "assets/assets/general/"+std::to_string(p)+".png";
-        //placeMark(600+16*longitude-4, 0+16*latitude+1,    8,16,s.c_str());
-        place(16*lon-3,16*lat-1,8,16, s.c_str());
-        s = "assets/assets/general/"+std::to_string(r)+".png";
-        //placeMark(600+16*longitude+4, 0+16*latitude+1,    8,16,s.c_str());
-        place(16*lon+3,16*lat-1,8,16, s.c_str());
-    } 
-    else
-    {
-        s = "assets/assets/general/"+std::to_string(r)+".png";
-        //placeMark(600+16*longitude, 0+16*latitude+1,    8,16,s.c_str());
-        place(16*lon,16*lat-1,8,16, s.c_str());
-    }
-    placeWord((lon-1),(lat+1),4,8, name);
-}
 
 int City::numberOfWorkingTiles()
 {

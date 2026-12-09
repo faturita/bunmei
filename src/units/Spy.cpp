@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "Spy.h"
 
@@ -38,6 +36,7 @@ SpyFactory::SpyFactory()
 {
     id = BUILDABLE_SPY;
     strncpy(this->name,"Spy",256);  
+    addRequiredAmount(SHIELDS, 80);
 }
 
 std::vector<int> SpyFactory::getRequiredResources()
@@ -50,9 +49,9 @@ std::vector<int> SpyFactory::getRequiredResources()
 std::vector<Resource*> SpyFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 80)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 80});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

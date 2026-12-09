@@ -19,6 +19,7 @@ MarketFactory::MarketFactory()
     id = BUILDABLE_MARKET;
     strncpy(this->name,"Market",256);
     addDependencyCode(TECH_CURRENCY);
+    addRequiredAmount(SHIELDS, 80);
 }
 
 Buildable* MarketFactory::create()
@@ -37,9 +38,9 @@ std::vector<int> MarketFactory::getRequiredResources()
 std::vector<Resource*> MarketFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 80)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 80});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

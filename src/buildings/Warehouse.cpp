@@ -19,6 +19,7 @@ WarehouseFactory::WarehouseFactory()
     id = BUILDABLE_WAREHOUSE;
     strncpy(this->name,"Warehouse",256);
     addDependencyCode(TECH_POTTERY);
+    addRequiredAmount(SHIELDS, 100);
 }
 
 Buildable* WarehouseFactory::create()
@@ -37,9 +38,9 @@ std::vector<int> WarehouseFactory::getRequiredResources()
 std::vector<Resource*> WarehouseFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 100)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 100});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

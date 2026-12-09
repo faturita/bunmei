@@ -106,7 +106,15 @@ class Unit : public Buildable
     // overlays without duplicating the fortified/sentried/isWorking flag checks; add new
     // statuses here and everywhere that calls this picks them up automatically.
     std::vector<const char*> getOverlayAssets();
-    void virtual draw();
+
+    // @NOTE: bunmei's Unit::draw() both painted the unit (GLUT) and advanced its animation.
+    //   The engine has no graphics here, so the painting moved to maprenderer.cpp:drawUnits(),
+    //   which reads these getters, and the state part is animate(), called once per draw as before.
+    void animate();
+    float getDrawLatitude();    // Position between the old and the new tile, as completion grows.
+    float getDrawLongitude();
+    float getCompletion();
+    bool isDestroying();        // The combat (explosion) frames are painted over the unit.
     bool virtual canBuildCity();
     int virtual cost(int r_id);
     BuildableType getType();

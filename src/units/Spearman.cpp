@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Spearman.h"
@@ -39,6 +37,7 @@ SpearmanFactory::SpearmanFactory()
     id = BUILDABLE_SPEARMAN;
     strncpy(this->name,"Spearman",256);
     addDependencyCode(TECH_WARRIOR_CODE);
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> SpearmanFactory::getRequiredResources()
@@ -51,9 +50,9 @@ std::vector<int> SpearmanFactory::getRequiredResources()
 std::vector<Resource*> SpearmanFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

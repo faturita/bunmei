@@ -1,132 +1,75 @@
-#include <sys/stat.h>
-#include "gamekernel.h"     // initMap/initFactions/initUnits: the REAL ones, shared with the game
-#include "mapmodel.h"
-#include "tiles.h"
-#include "resources.h"
-#include "Faction.h"
-#include "City.h"
-#include "units/Unit.h"
-#include "units/Settler.h"
-#include "units/Warrior.h"
-#include "units/Worker.h"
-#include "units/Horseman.h"
-#include "units/Trireme.h"
-#include "units/Archer.h"
-#include "units/Swordman.h"
-#include "units/Spearman.h"
-#include "units/Axeman.h"
-#include "units/Horsearcher.h"
-#include "units/Galley.h"
-#include "units/Scout.h"
-#include "units/Warelephant.h"
-#include "units/Chariot.h"
-#include "units/Pretorian.h"
-#include "units/Spy.h"
-#include "buildings/Building.h"
-#include "buildings/Palace.h"
-#include "buildings/Barracks.h"
-#include "buildings/Granary.h"
-#include "buildings/Collosseum.h"
-#include "buildings/Market.h"
-#include "coordinator.h"
-#include "dee.h"
-#include "technologies.h"
-#include "savegame.h"
-#include "improvements.h"
-#include "diplomacy.h"
-#include "automation.h"
+/* simulate.cpp -- the headless main (bunmei's simulate.cpp): the same engine, no window, no sound.
+ *
+ * @NOTE: Links the shared engine (SCS in the Makefile) plus gamekernel.cpp, so it runs exactly the
+ *   same world generation and the same turn as the game.  It must never link OpenGL, GLFW or STK.
+ *
+ * Usage: ./simulate [-seed S] [-mapsize N] [-civs N]
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <queue>
+#include <string>
+#include <unordered_map>
+
+#include "gamekernel.h"
+#include "mapgen.h"
 #include "engine.h"
+#include "automation.h"
+#include "savegame.h"
+#include <sys/stat.h>
+#include <iostream>
+#include "Faction.h"
+#include "coordinator.h"
+#include "units/Unit.h"
 #include "messages.h"
-#include "commandline.h"
+#include "diplomacy.h"
+#include "dee.h"
+#include "City.h"
+#include "technologies.h"
 #include "usercontrols.h"
+#include "commandline.h"
+#include "math/yamathutil.h"
 
-typedef std::unordered_map<int, City*> Cities;
-typedef std::unordered_map<int, Unit*> Units;
+// =====================================================================================
+// SHARED GLOBALS.  The same block as bunmei2.cpp: this is the other main.
+// =====================================================================================
 
-extern Tiles tiles;
-std::unordered_map<int,std::queue<std::string>> citynames;
-
+// ---- The model: the state of the world --------------------------------------------
+Map map;
+std::unordered_map<int, std::string> tiles;
 Factions factions;
-Units units;
-Cities cities;
-// Global, like the three above: engine.cpp (activateUnit) needs an extern Coordinator, and
-// Unit.cpp (goTo) needs an extern Map -- both unreachable dead code in this stripped build,
-// but their SYMBOLS still have to resolve at link time.
-// `map`, `tiles` and `improvements` are map.cpp's -- simulate links it now, so it no
-// longer declares its own copies (that was a duplicate symbol).
-extern Map map;
 Coordinator coordinator;
-// engine.cpp:engageTrade() references `controller` to open the commerce screen -- dead code
-// in this headless build (no Transport ever trades here), but the symbol must resolve.
-Controller controller;
+std::unordered_map<int,std::queue<std::string>> citynames;
+std::unordered_map<int, City*> cities;
+std::unordered_map<int, Unit*> units;
+std::vector<Message> messages;
+DiplomacyTable diplomacy;
 DependencyEvaluationEngine dee;
 TechTree techtree;
-DiplomacyTable diplomacy;
-extern std::unordered_map<int, Improvement*> improvements;
-
-std::vector<Message> messages;
-
-extern ImprovementEffort improvementeffort;
-extern ImprovementResources improvementresources;
-extern ImprovementBiomaRestrictions improvementbiomarestrictions;
-extern MovementCost movementcosts;
-extern std::unordered_map<int, int> commodityxresource;
-extern std::unordered_map<int, int> prices;
-
 int year;
 
-bool preloadmap;
-
-bool loadgame;
-char filegame[256];
-// Where every processed CommandOrder is recorded (engine.cpp:recordCommandOrder).
-char matchlog[256] = "saves/match.log";
-
+// ---- Options ------------------------------------------------------------------------
+int mapsize;                // -mapsize N
+int numCivs;                // -civs N, -1 = all
+int selectedFaction = -1;   // Nobody is at a keyboard: every faction is an autoPlayer (see main).
+bool mute = false;
+bool loadgame = false;      // -loadgame <file>: restore a savegame (gamekernel.cpp:loadWorldModelling()).
+char filegame[256] = "";    // Its file name.
+bool preloadmap = false;    // -loadmap [file]: start on a saved map (gamekernel.cpp:initMap()).
+char mapfile[256] = "saved_map.dat";    // Which map (bunmei: always saved_map.dat).
+bool record = false;        // -record: every processed CommandOrder goes to the match log (engine.cpp).
+char matchlog[256] = "saves/match.log"; // The match log.
 bool autoEndOfTurn = true;
 bool switchVisibleFaction = false;
-bool mute = false;
-
-int mapsize;
-
-void built() {} 
-
-
-
-
-// assignProductionRates() now lives in engine.cpp, shared. The copy that used to be here was
-// an older hand-written if/else chain that had DRIFTED from gamekernel.cpp's table -- it gave
-// grassland FOOD 3 where the table says 1, and plain land 2 where it says 1 -- so the
-// simulator and the game were quietly modelling different worlds. Both read the one table now.
+bool deferWelcome = false;
+Controller controller;       // engine.cpp:checkUnitMeetings() raises its dialog (controller.query), as in bunmei; nobody answers it here.
 
 // ---------------------------------------------------------------------------------------
-// The graphics/sound boundary, and the whole of it.
-//
-// Everything above this point is the REAL game: simulate links gamekernel.cpp, engine.cpp,
-// map.cpp, savegame.cpp and the rest, and runs the same world generation, the same turn and
-// the same rules the windowed game does. What it does not have is a screen or speakers, so
-// the handful of symbols that need one are defined here as empty bodies.
-//
-// Deliberately LINK-TIME stubs rather than an interface with virtual calls: the simulator
-// pays nothing for the ones it never calls, and -- the point -- the real game pays nothing
-// either, where these are on the per-frame path. Adding a vtable here to satisfy a headless
-// build would tax every draw in the game to solve a problem the linker already solves.
-//
-// If one of these ever needs to DO something headless (say, a text renderer that logs), it
-// stops being a stub and gets a real implementation here.
-
-// -- openglutils.cpp: the drawing primitives everything else is built on ------------------
-void drawBox(float x, float y, int sizex, int sizey, float r, float g, float b) {}
-void drawString(float x, float y, float z, char* str, float scale) {}
-void placeMark(float x, float y, int size, const char* modelName) {}
-void placeMark(float x, float y, int sizex, int sizey, const char* modelName) {}
-void placeMark(float x, float y, int sizex, int sizey, unsigned int texture) {}
-void preloadCityTexture(const char* name, const char* filename, int red, int green, int blue) {}
-void preloadUnitTexture(const char* name, const char* filename, int red, int green, int blue) {}
-
-// -- cityscreenui.cpp / commerceui.cpp: whole screens -------------------------------------
-void drawCityScreen(int cla, int clo, City *city) {}
-void openCommerceScreen() {}
-void initCoreResources() {}
+// The graphics/sound boundary, as in bunmei: symbols the engine references but only a screen
+// or speakers can implement are defined here as empty LINK-TIME stubs (no virtual interface,
+// so neither build pays for them).
+// ---------------------------------------------------------------------------------------
 
 // -- sounds.cpp: one anthem per faction (FactionDefinition::song) --------------------------
 void vikings() {}   void romans() {}      void greeks() {}     void chinese() {}
@@ -134,55 +77,28 @@ void egyptians() {} void babylonians() {} void english() {}    void mongols() {}
 void russians() {}  void zulus() {}       void germans() {}    void french() {}
 void aztec() {}     void americans() {}   void indians() {}    void incan() {}
 void japanese() {}  void spanish() {}
+void win() {}  void lose() {}  void march() {}   // The combat sounds (engine.cpp:attack/captureCity).
+void built() {}     // The "city has built something" sound (engine.cpp:endOfYear).
+void blocked() {}   // The "cannot move there" sound (engine.cpp:moveForward/moveUnit).
+void peace() {}     void war() {}         // The diplomacy sounds (engine.cpp: first contact, SetDiplomacyOrder).
 
-// -- globals the windowed build owns (bunmei.cpp) -----------------------------------------
-// The window has no size here; nothing headless reads these, but gamekernel.cpp's faction
-// setup and map.cpp's projection both reference them.
-int REAL_SCREEN_WIDTH  = 0;
-int REAL_SCREEN_HEIGHT = 0;
-
-// How many civilizations to create, and which one a human would be playing. The simulator
-// makes every faction an autoPlayer after initFactions() regardless (see main), so
-// selectedFaction stays -1: nobody is at a keyboard.
-int numCivs = 0;
-int selectedFaction = -1;
-
-// openglutils.cpp: text laid out on the tile grid.
-void placeWord(float x, float y, int sizex, int sizey, const char* word, int yoffset) {}
-
-void blocked()
-{}
-
-void war()
-{}
-
-void peace()
-{}
-
-void win()
-{}
-
-void march()
-{}
-
-void lose()
-{}
-
-// endOfYear() lives in gamekernel.cpp now, shared with the game. The copy that used to sit
-// here had drifted badly -- no unit salaries, first contact commented out, no TRADE_SURPLUS
-// or SCIENCE_SURPLUS perks, and no operateCityBuildings() -- so the simulator was modelling a
-// materially different economy from the one it was supposed to be simulating.
-
+// The turn.  Same place as bunmei's simulate.cpp:update(), without drawing.
 void update(int value)
 {
+    // @NOTE: bunmei2 only.  Nothing draws here, and Unit::animate() is called by the renderer: a
+    //   unit killed in battle never ended its death animation, was never deleted and kept its
+    //   faction's turn open forever (the AI stalled at -3998).  One animation step per tick.
+    for (auto& [k,u] : units)
+        u->animate();
+
     cleanUnits();
 
     reSetCities();
 
     processGoTo();
 
-    processWork(); 
-    
+    processWork();
+
     // Autoplayer
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
@@ -240,36 +156,44 @@ void update(int value)
     }
 }
 
-
-int main(int argc, char *argv[]) {
-
-
-    if (isPresentCommandLineParameter(argc,argv,"-seed"))
+int main(int argc, char *argv[])
+{
+    if (isPresentCommandLineParameter(argc, argv, "-seed"))
     {
-        int seed = getDefaultedIntCommandLineParameter(argc,argv,"-seed",0);
-        srand( seed );
+        int seed = getDefaultedIntCommandLineParameter(argc, argv, "-seed", 0);
+        srand(seed);
         srand48(seed);
         setRandomSeed(seed);        // getRandomInteger uses its own <random> generator.
     }
     else
     {
-        srand (time(NULL));
+        srand(time(NULL));
         srand48(time(NULL));
     }
 
-    mapsize = getDefaultedIntCommandLineParameter(argc,argv,"-mapsize",DEFAULT_MAPSIZE);
+    mapsize = getDefaultedIntCommandLineParameter(argc, argv, "-mapsize", DEFAULT_MAPSIZE);
 
+    // @NOTE: bunmei's simulator hardcodes numCivs = 0 (clamped to 2); here -civs works as in the game.
+    numCivs = getDefaultedIntCommandLineParameter(argc, argv, "-civs", -1);
+
+    // -loadmap [file]: start on a saved map (bunmei: always saved_map.dat).  -loadgame <file>:
+    // restore a savegame and its paired <file>.map.  -record: log every CommandOrder to saves/match.log.
     preloadmap = false;
     if (isPresentCommandLineParameter(argc,argv,"-loadmap"))
     {
         preloadmap = true;
+        // @NOTE: bunmei2 only: an optional file after -loadmap (what /savemap writes, saves/<name>.map).
+        char *m = getCommandLineParameter(argc,argv,"-loadmap");
+        if (m != NULL && m[0] != '-' && m[0] != '\0')
+            snprintf(mapfile, sizeof(mapfile), "%s", m);
     }
 
     loadgame = false;
     if (isPresentCommandLineParameter(argc,argv,"-loadgame"))
     {
         loadgame = true;
-        strcpy(filegame, getCommandLineParameter(argc,argv,"-loadgame"));
+        char *g = getCommandLineParameter(argc,argv,"-loadgame");
+        snprintf(filegame, sizeof(filegame), "%s", g ? g : "");
         struct stat buffer;
         if (stat(filegame, &buffer) != 0) {
             std::cerr << "Error: The file " << filegame << " does not exist." << std::endl;
@@ -277,33 +201,21 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 0;
-
-    
-
-    initTiles(tiles);
-    initProductionRates(productionrates);
-    initCommodities(commodityxresource);
-    initPrices(prices);
-    initMovementCosts(movementcosts);
-    initImprovementEffort(improvementeffort);
-    initImprovementResources(improvementresources);
-    initImprovementBiomaRestrictions(improvementbiomarestrictions);
-    initImprovements(improvements);
-    initNaming(citynames);
-
-    MapDimension dimension = getMapDimension(mapsize);
-    map.init(dimension.halfheight,dimension.halfwidth);
+    record = isPresentCommandLineParameter(argc, argv, "-record");
 
     initMap();
 
     printf("Map minlat %d maxlat %d minlon %d maxlon %d\n", map.minlat, map.maxlat, map.minlon, map.maxlon);
 
-    assignProductionRates(map);
+    if (loadgame)
+        loadWorldModelling();
+    else
+        initWorldModelling();
 
-    initFactions();
+    // Whatever the starting units can see (bunmei's simulate.cpp: after initUnits()).
+    updateFogOfWar();
 
+    // As bunmei: the simulator makes every faction an autoPlayer.
     for (Faction* faction : factions)
     {
         printf("Faction name %s Autoplayer %s\n", faction->name, faction->autoPlayer ? "true" : "false");
@@ -311,68 +223,45 @@ int main(int argc, char *argv[]) {
             faction->autoPlayer = true;
     }
 
-    initDiplomacy(diplomacy, factions.size());
-
-    // Tech graph: one per faction, everybody starting at the root (Language). Shared with
-    // gamekernel.cpp through initTechnologies() so the game and the simulator set it up the
-    // same way (gamekernel.cpp is not linked into the simulator).
-    initTechnologies(techtree, factions.size(), dee);
-
-    initUnits();
-
-    setUpFaction();
-
-    // Whatever the starting units can see. Here, where the world has just been built -- not
-    // in the per-turn path, where endOfYear() already does it.
-    updateFogOfWar();
-
     // @NOTE: The world as this run starts it, before any command: saves/initmatch.sav plus the
     // commands in saves/match.log (also started over every run) replay the whole match.
     savegame("initmatch.sav");
 
-    // At this point everything is set up.
-
-
-    for (auto& unit : units)
-    {
-        printf("Unit %d - %s at (%d,%d) for faction %d\n", unit.second->id, unit.second->name, unit.second->latitude, unit.second->longitude, unit.second->faction);
-    }
-
-    //exit(22);
-
-
-
-    // Now the logic goes like this.
-    // 1. Iterate through all the factions.
-    // 2. For each faction, and activate each unit.
-    // 3. For each unit, decide what to do.
-    
-    year = -4000;
+    // At this point everything is set up.  Run years until 2000 AD, as bunmei does.
     bool wincondition = false;
     int ticks = 0;
-    // Safety valve: nothing here ever calls Faction::done() unless a unit runs out of
-    // moves (switchUnitIfNoMovesLeft), so with no starting units/cities the turn never
-    // ends and year is stuck forever -- this loop would otherwise spin at full CPU,
-    // printing "Year -4000" indefinitely (found the hard way: filled the disk when
-    // redirected to a file).
+    int lastYear = year - 1;
+
+    // Safety valve from bunmei: only endOfYear() advances the year, and until factions end their
+    // turns it never runs, so without this the loop would spin forever.
+    // @NOTE: bunmei2: ticks WITHOUT A NEW YEAR, as the message says (bunmei counted every tick of
+    //   the run).  With the AI playing a year takes ~80 ticks or more, and 200000 in total ran
+    //   out around year -1500 on some seeds, which looked like a stall.
     const int MAX_TICKS = 200000;
+    int stalled = 0;
     while (!wincondition)
     {
-        if (++ticks > MAX_TICKS)
+        ++ticks;
+        if (year != lastYear) stalled = 0;
+        if (++stalled > MAX_TICKS)
         {
             printf("Safety stop: %d ticks elapsed with year stuck at %d -- the game loop is not progressing (no units/cities to end a turn).\n", MAX_TICKS, year);
             break;
         }
 
-        printf("Year %d\n",year);
-        //update(year,map, factions,cities, units,resources,coordinator, citynames);
+        // @NOTE: bunmei prints the year on every tick; with no turn yet that would be 200000
+        //   identical lines, so here it is printed only when it changes.
+        if (year != lastYear)
+        {
+            printf("Year %d\n", year);
+            lastYear = year;
+        }
+
         update(ticks);
 
         if (year == 2000)
             break;
     }
 
-
     return 0;
-
 }

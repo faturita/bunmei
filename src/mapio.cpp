@@ -1,9 +1,10 @@
 #include <fstream>
 #include <filesystem>
 
-#include "map.h"
+#include "mapmodel.h"
+#include "mapgen.h"
 #include "mapio.h"
-#include "engine.h"    // assignProductionRates: a loaded map gets its rates rebuilt, never read from the file
+// assignProductionRates (mapgen.h): a loaded map gets its rates rebuilt, never read from the file.
 
 extern Map map;
 
