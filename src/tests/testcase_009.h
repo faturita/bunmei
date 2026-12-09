@@ -1,39 +1,21 @@
 #ifndef TESTCASE_009_H
 #define TESTCASE_009_H
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-
 #include "testcase.h"
 
+// The teletype ('t'): typed keys go to the line, not to the game; Backspace edits it; Enter
+// posts it as a message and closes it.  bunmei's commands are there but commented out.
 class TestCase_009 : public TestCase
 {
-protected:
-    bool isdone=false;
-    bool haspassed=false;
-    std::string message;
 public:
     TestCase_009();
     virtual ~TestCase_009();
 
-    // This method is called when the test is initialized.  It should create islands and all the other entities.
     virtual void init();
-
-    // This method is called at each simulation step.  The method should check the completion of the code and returns a return value (0 error).
     virtual int check(int year);
 
-    // Title and number of the testcase.
     virtual std::string title();
     virtual int number();
-
-    virtual bool done();
-    virtual bool passed();
-    virtual std::string failedMessage();
 };
-
-
 
 #endif // TESTCASE_009_H

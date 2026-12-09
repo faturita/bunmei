@@ -1,35 +1,34 @@
-//  TestCase_004.cpp
-//  bunmei
+//  testcase_004.cpp
+//  bunmei2
 //
-//  Created by Rodrigo Ramele on 07/09/2021
-//
+//  Fog of war, land ownership and the per-faction map offset, through the game's real path:
+//  init() builds a world as initUnits() does, then the game main's setupWorldModelling() runs
+//  updateFogOfWar() (and the renderer draws with it); the game loop puts the watching faction's
+//  Faction::mapoffset into the map every frame (setMapCenter()).
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
+#include <vector>
+#include <set>
+#include <unordered_map>
 
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Settler.h"
-#include "../units/Archer.h"
-#include "../units/Chariot.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
+#include "testcase_004.h"
+#include "../mapgen.h"
 #include "../tiles.h"
+#include "../engine.h"
+#include "../automation.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../units/Unit.h"
+#include "../units/Scout.h"
 
-#include "TestCase_004.h"
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern Coordinator coordinator;
+extern std::unordered_map<int, Unit*> units;
+
+#define TC004_CIVS 4
+#define TC004_OFFSET 7
 
 TestCase_004::TestCase_004()
 {
@@ -43,226 +42,126 @@ TestCase_004::~TestCase_004()
 
 int TestCase_004::number()
 {
-    return 004;
+    return 4;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
-
-extern int mapzoom;
-
-extern Coordinator coordinator;
+std::string TestCase_004::title()
+{
+    return std::string("Fog of war, land ownership of the start tiles, per-faction map offset");
+}
 
 void TestCase_004::init()
 {
+    generateMap(1);
 
-    map.init();
+    for (int d = 0; d < TC004_CIVS; d++)
+        factions.push_back(createFaction(d));
+    initDiplomacy(diplomacy, factions.size());     // As initWorldModelling(): every pair at NO_CONTACT.
 
-    initTiles(tiles);
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    for (int lat=-10;lat<=10;lat++)
+    // Same loop as gamekernel.cpp:initUnits().
+    std::vector<coordinate> starts = pickFactionStartTiles((int)factions.size());
+    int fi = 0;
+    for (auto& f: factions)
     {
-        for (int lon=-10;lon<=10;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
+        coordinate c = fi < (int)starts.size() ? starts[fi] : coordinate(0,0);
+        fi++;
+        placeFactionUnits(f, c);
     }
 
-     // Pick a random number and use it to seed the land masses.
-    /**int r=getRandomInteger(2,15);
+    coordinator.a_f_id = factions.first();
+    coordinator.v_f_id = factions.first();
+    coordinator.a_u_id = nextUnitId(coordinator.a_f_id);
 
-    for(int i=0;i<r;i++)
-    {
-        int lat = getRandomInteger(map.minlat,map.maxlat-1);
-        int lon = getRandomInteger(map.minlon,map.maxlon-1);
-
-        while (getRandomInteger(0,100)>2)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-            int dir=getRandomInteger(0,3);
-            if (dir==0) lat-=1;
-            if (dir==1) lat+=1;
-            if (dir==2) lon+=1;
-            if (dir==3) lon-=1;
-
-        }
-    }
-
-    // Fill in randomly the land masses with land.
-    int energy = 100000;
-    for(int rep=0;rep<5000;rep++)
-    {
-        int lat = getRandomInteger(map.minlat,map.maxlat-1);
-        int lon = getRandomInteger(map.minlon,map.maxlon-1);
-
-        int north,south,east,west;
-        north = map(lat-1,lon).code;
-        south = map(lat+1,lon).code;
-        east  = map(lat,lon+1).code;
-        west  = map(lat,lon-1).code;
-
-        if (energy>0) if ((south+north+east+west)>=1)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-            energy--;
-        }
-    }   **/
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = true;
-    
-    factions.push_back(faction);
-
-    faction = new Faction();
-    faction->id = 1;
-    strcpy(faction->name,"Romans");
-    faction->red = 255;
-    faction->green = 255;
-    faction->blue = 0;
-    faction->autoPlayer = true;
-    
-    factions.push_back(faction);
-
-    {
-        coordinate c(0,0);
-
-        Settler *s = new Settler();
-        s->longitude = c.lon;
-        s->latitude = c.lat;
-        s->id = getNextUnitId();
-        s->faction = 0;
-        s->availablemoves = s->getUnitMoves();
-
-        units[s->id] = s;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-        s = new Settler();
-        s->longitude = c.lon;
-        s->latitude = c.lat;
-        s->id = getNextUnitId();
-        s->faction = 0;
-        s->availablemoves = s->getUnitMoves();
-
-        units[s->id] = s;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-    }
-
-    {
-        coordinate c(5,5);
-
-        Archer *archer = new Archer();
-        archer->longitude = c.lon;
-        archer->latitude = c.lat;
-        archer->id = getNextUnitId();
-        archer->faction = 1;
-        archer->availablemoves = archer->getUnitMoves();
-
-        units[archer->id] = archer;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-
-    }
-
-    citynames[0] = std::queue<std::string>();       // Vikings
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-        citynames[0].push("Trondheim");
-        citynames[0].push("Bergen");
-        citynames[0].push("Stavanger");
-        citynames[0].push("Kristiansand");
-        citynames[0].push("Oslo");
-        citynames[0].push("Stockholm");
-        citynames[0].push("Copenhagen");
-        citynames[0].push("Helsinki");
-        citynames[0].push("Reykjavik");
-    }
-
-    citynames[1] = std::queue<std::string>();      
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[1].push("Kattegate");
-        citynames[1].push("Jorvik");
-        citynames[1].push("Hedeby");
-        citynames[1].push("Trondheim");
-        citynames[1].push("Bergen");
-        citynames[1].push("Stavanger");
-        citynames[1].push("Kristiansand");
-        citynames[1].push("Oslo");
-        citynames[1].push("Stockholm");
-        citynames[1].push("Copenhagen");
-        citynames[1].push("Helsinki");
-        citynames[1].push("Reykjavik");
-    }
-
-    mapzoom = 2;
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    // The watching faction's own offset: the game must show the map shifted by it.
+    factions[coordinator.v_f_id]->mapoffset = TC004_OFFSET;
 }
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; return 0; }
 
 int TestCase_004::check(int year)
 {
+    if (year < 10)
+        return 0;
 
-    ticks++;
-    return 0;
-}
-std::string TestCase_004::title()
-{
-    return std::string("Selecting terrain spot to build new cities.");
+    isdone = true;
 
-}
+    // ---- 1) Fog of war after setupWorldModelling(): each faction sees the 3x3 around its start ----
+    for (auto& f: factions)
+    {
+        Unit *u = units[nextUnitId(f->id)];
+        for (int dlat=-1; dlat<=1; dlat++)
+            for (int dlon=-1; dlon<=1; dlon++)
+                REQUIRE(map.peek(u->latitude+dlat, u->longitude+dlon).isVisible(f->id), "a faction must see the tiles around its starting units");
+        REQUIRE(!map.peek(u->latitude+3, u->longitude).isVisible(f->id) || !map.peek(u->latitude, u->longitude+3).isVisible(f->id) ||
+                !map.peek(u->latitude-3, u->longitude).isVisible(f->id), "a faction must not see far from its units at the start");
+    }
 
-bool TestCase_004::done()
-{
-    return isdone;
-}
-bool TestCase_004::passed()
-{
-    return haspassed;
-}
-std::string TestCase_004::failedMessage()
-{
-    return message;
+    // Exactly the 3x3 around the start is explored (no -nofog in a testcase).  Compared as cells,
+    // so a start at the map edge wraps the same way revealAround() does.
+    Unit *vu = units[nextUnitId(coordinator.v_f_id)];
+    std::set<mapcell*> around;
+    for (int dlat=-1; dlat<=1; dlat++)
+        for (int dlon=-1; dlon<=1; dlon++)
+            around.insert(&map.peek(vu->latitude+dlat, vu->longitude+dlon));
+    int explored = 0;
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+        {
+            bool sees = map.peek(lat,lon).isVisible(coordinator.v_f_id);
+            explored += sees;
+            REQUIRE(sees == (around.count(&map.peek(lat,lon)) == 1), "the watching faction must have explored exactly the 3x3 around its start");
+        }
+    REQUIRE(explored == 9, "the watching faction must start with 9 explored tiles");
+    REQUIRE(!map.peek(0,0).isVisible(-1) && !map.peek(0,0).isVisible(TC004_CIVS+5), "unknown factions see nothing");
+
+    // revealAround uses the unit's vision range: a Scout sees 2 tiles away.
+    Scout *scout = new Scout();
+    scout->latitude = 0; scout->longitude = 0; scout->faction = TC004_CIVS+1;
+    revealAround(scout);
+    int seen = 0;
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+            seen += map.peek(lat,lon).isVisible(scout->faction);
+    REQUIRE(seen == 25 && map.peek(2,-2).isVisible(scout->faction) && !map.peek(3,0).isVisible(scout->faction), "a Scout reveals the 5x5 around it");
+
+    // ---- 2) Land ownership: each start tile is owned by its faction, by its 3 units ----
+    for (auto& f: factions)
+    {
+        Unit *u = units[nextUnitId(f->id)];
+        mapcell &cell = map.peek(u->latitude, u->longitude);
+        REQUIRE(cell.isOwnedBy(f->id) && !cell.isFreeLand() && cell.owners == 3, "the start tile is owned by its faction, once per unit on it");
+        REQUIRE(map.peek(u->latitude+1, u->longitude+1).getOwnedBy() != f->id || map.peek(u->latitude+1, u->longitude+1).owners > 0, "only tiles with units are owned");
+    }
+    int owned = 0;
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
+            owned += !map.peek(lat,lon).isFreeLand();
+    REQUIRE(owned == TC004_CIVS, "only the start tiles are owned at the start");
+
+    // A unit leaving releases its share; the tile frees itself when the last one leaves (bunmei's moveForward()).
+    Unit *u0 = units[nextUnitId(coordinator.v_f_id)];
+    mapcell &start = map.peek(u0->latitude, u0->longitude);
+    start.releaseOwner(); start.releaseOwner();
+    REQUIRE(start.isOwnedBy(coordinator.v_f_id) && start.owners == 1, "the tile stays owned while one unit remains");
+    start.releaseOwner();
+    REQUIRE(start.isFreeLand(), "the tile is free land when its last unit leaves");
+    start.setOwnedBy(coordinator.v_f_id); start.setOwnedBy(coordinator.v_f_id); start.setOwnedBy(coordinator.v_f_id);
+
+    // ---- 3) The map offset is the watching faction's, applied by the game every frame ----
+    REQUIRE(map.offsetlon == TC004_OFFSET && map.offsetlat == 0, "the game must put the watching faction's mapoffset into the map");
+    for (auto& f: factions)
+        if (f->id != coordinator.v_f_id)
+            REQUIRE(f->mapoffset == 0, "the other factions keep their own map offset");
+    // SCREEN vs REAL with the offset on: map(lat,lon) is the cell at real lon+offset.
+    REQUIRE(&map(3, 5) == &map.peek(3, 5+TC004_OFFSET), "map(lat,lon) must be real (lat, lon+mapoffset)");
+    coordinate sc = map.to_screen(3, 5+TC004_OFFSET);
+    REQUIRE(sc.lat == 3 && sc.lon == 5, "to_screen must undo the faction's offset");
+
+    printf("TC004: fog (9 tiles explored by %s, Scout 25), %d owned start tiles, map offset %d.\n",
+           factions[coordinator.v_f_id]->name, owned, map.offsetlon);
+    haspassed = true;
+    return 1;
 }
 
 TestCase *pickTestCase(int testcase)

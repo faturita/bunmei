@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Horseman.h"
@@ -40,6 +38,8 @@ HorsemanFactory::HorsemanFactory()
     id = BUILDABLE_HORSEMAN;
     strncpy(this->name,"Horseman",256);
     addDependencyCode(TECH_HORSEBACK_RIDING);
+    addRequiredAmount(SHIELDS, 40);
+    addRequiredAmount(horses, 25);
 }
 
 std::vector<int> HorsemanFactory::getRequiredResources()
@@ -54,11 +54,11 @@ std::vector<Resource*> HorsemanFactory::fullfillment(std::unordered_map<int, Res
 {
     std::vector<Resource*> consumedResources;
     
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40 &&
-        availableResources[horses] && availableResources[horses]->amount >= 25)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[horses] && availableResources[horses]->amount >= getRequiredAmount(horses))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
-        consumedResources.push_back(new Resource{horses, 25});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{horses, getRequiredAmount(horses)});
     }
     return consumedResources;
 }

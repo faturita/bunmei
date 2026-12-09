@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Warelephant.h"
@@ -40,6 +38,8 @@ WarelephantFactory::WarelephantFactory()
     id = BUILDABLE_WARELEPHANT;
     strncpy(this->name,"Warelephant",256);
     addDependencyCode(TECH_ANIMAL_HUSBANDRY);
+    addRequiredAmount(SHIELDS, 200);
+    addRequiredAmount(elephants, 25);
 }
 
 std::vector<int> WarelephantFactory::getRequiredResources()
@@ -53,11 +53,11 @@ std::vector<int> WarelephantFactory::getRequiredResources()
 std::vector<Resource*> WarelephantFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 200 &&
-        availableResources[elephants] && availableResources[elephants]->amount >= 25)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[elephants] && availableResources[elephants]->amount >= getRequiredAmount(elephants))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 200});
-        consumedResources.push_back(new Resource{elephants, 25});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{elephants, getRequiredAmount(elephants)});
     }
     return consumedResources;
 }

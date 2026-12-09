@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Horsearcher.h"
@@ -42,6 +40,8 @@ HorsearcherFactory::HorsearcherFactory()
     strncpy(this->name,"Horsearcher",256);
     addDependencyCode(TECH_ANIMAL_HUSBANDRY);
     addDependencyCode(TECH_HORSEBACK_RIDING);
+    addRequiredAmount(SHIELDS, 200);
+    addRequiredAmount(horses, 25);
 }
 
 std::vector<int> HorsearcherFactory::getRequiredResources()
@@ -55,11 +55,11 @@ std::vector<int> HorsearcherFactory::getRequiredResources()
 std::vector<Resource*> HorsearcherFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 200 &&
-        availableResources[horses] && availableResources[horses]->amount >= 25)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[horses] && availableResources[horses]->amount >= getRequiredAmount(horses))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 200});
-        consumedResources.push_back(new Resource{horses, 25});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{horses, getRequiredAmount(horses)});
     }
     return consumedResources;
 }

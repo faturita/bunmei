@@ -19,6 +19,7 @@ CollosseumFactory::CollosseumFactory()
     id = BUILDABLE_COLLOSSEUM;
     strncpy(this->name,"Collosseum",256);
     addDependencyCode(TECH_WRITING);
+    addRequiredAmount(SHIELDS, 50);
 }
 
 Buildable* CollosseumFactory::create()
@@ -37,9 +38,9 @@ std::vector<int> CollosseumFactory::getRequiredResources()
 std::vector<Resource*> CollosseumFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 50)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 50});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

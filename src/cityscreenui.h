@@ -44,19 +44,21 @@ void getFoodStorageLayout(int pop, bool granary, int &itemsPerRow, float &colsep
 // Grid position (column, row) of food icon i in that layout.
 void getFoodIconSlot(int i, int pop, int itemsPerRow, int granaryRow, int &col, int &row);
 
-// Same idea as getFoodStorageLayout but for the bottom-right "Change" box where produced
-// shields accumulate: the grid holds the SHIELDS the queued buildable NEEDS (requiredShields,
-// from factoryRequirement()), one after the other, squeezed only when they would not fit.
-void getProductionStorageLayout(int requiredShields, int &itemsPerRow, float &colsepar);
+// Same idea as getFoodStorageLayout but for the bottom-right "Change" box where the queued
+// buildable's resources accumulate. The box is split in `sections` bands, one per resource
+// the buildable needs (getRequiredResources(); an OR recipe shows every alternative). Each
+// band has `rows` rows and holds the `required` amount of its resource (factoryRequirement()),
+// one after the other, squeezed only when they would not fit.
+#define PRODUCTION_SECTION_GAP 2
+void getProductionStorageLayout(int required, int sections, int &rows, int &itemsPerRow, float &colsepar);
 
 // Treasure box layout (right column, between the buildings and the Change box): one coin icon
 // per coin in city->resources[COINS]. Rows are filled at the natural 7 px spacing while they
 // fit, then squeezed down to 1 px; `shown` is how many icons fit (the rest are not drawn).
 void getTreasureLayout(int coins, int &shown, int &itemsPerRow, float &colsepar);
 
-// How much of `resourceId` a buildable's recipe consumes, independent of what the city has
-// in stock: hands fullfillment() an abundance of every id getRequiredResources() lists and
-// reads the deduction back. 0 if the recipe never consumes that id.
+// How much of `resourceId` a buildable needs, independent of what the city has in stock
+// (BuildableFactory::getRequiredAmount()). 0 if the recipe never uses that id.
 int factoryRequirement(class BuildableFactory* bf, int resourceId);
 
 // Units currently standing on city's tile, in a stable order shared by drawCityScreen (to

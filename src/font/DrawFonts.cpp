@@ -1,248 +1,228 @@
-#include <iostream>
-#include <stdlib.h>
+/* DrawFonts.cpp -- HUD text and marks (bunmei's font/DrawFonts.cpp, see DrawFonts.h).
+ *
+ * @NOTE: Both are batched per frame and drawn in screen pixels of a 1200x800 HUD with y DOWN,
+ *   converted from bunmei's HUD coordinates on the way in.  Marks are sprites of a texture
+ *   array (loadTextureArray()); text is triangles built from GLUT's stroke font data.
+ */
 #include <stdio.h>
-#include <string.h>
-
-
 #include <math.h>
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
+#include "../glheaders.h"
+#include "../shaderutils.h"
+#include "../openglutils.h"
+#include "DrawFonts.h"
 
-#ifdef __APPLE__
-#include <OpenGL/OpenGL.h>
-#include <GLUT/glut.h>
-#else
-#include <GL/glut.h>
-#endif
+// GLUT's stroke font tables, in the classic glutstroke.h layout (checked against Apple's
+// GLUT.framework: name "Roman", 128 chars, top 119.05, bottom -33.33).
+typedef struct { float x, y; } CoordRec;
+typedef struct { int num_coords; const CoordRec *coord; } StrokeRec;
+typedef struct { int num_strokes; const StrokeRec *stroke; float center; float right; } StrokeCharRec;
+typedef struct { const char *name; int num_chars; const StrokeCharRec *ch; float top; float bottom; } StrokeFontRec;
+extern "C" void *glutStrokeRoman;   // GLUT_STROKE_ROMAN is &glutStrokeRoman.
 
+#define HUD_WIDTH  1200
+#define HUD_HEIGHT 800
+#define HUD_LAYER  32       // Texture array layer size for the marks (7x7, 8x8, the market's 20x20 border).
+#define STROKE_WIDTH 1.0f   // HUD units: one pixel of bunmei's 1200x800 window, as GLUT's default line.
 
-
-typedef enum {
-   MODE_BITMAP,
-   MODE_STROKE
-} mode_type;
-
-static mode_type mode;
-static int font_index;
-
-void
-print_bitmap_string(void* font, char* s)
+// x,y = top-left corner and w,h, in screen pixels (y down).
+struct ScreenSprite
 {
-   if (s && strlen(s)) {
-      while (*s) {
-         glutBitmapCharacter(font, *s);
-         s++;
-      }
-   }
+    float x, y, w, h;
+    float layer, su, sv;
+};
+
+struct TextVertex
+{
+    float x, y;
+    float red, green, blue;
+};
+
+static GLuint spriteProgram = 0, spriteVao = 0, spriteVbo = 0, textureArray = 0;
+static GLint spriteVpID, spriteSamplerID;
+static GLuint textProgram = 0, textVao = 0, textVbo = 0;
+static GLint textVpID;
+
+static std::unordered_map<std::string, int> layers;
+static std::vector<std::string> layerFiles;
+static std::vector<float> uscale, vscale;
+static int layersLoaded = 0;
+static std::vector<ScreenSprite> sprites;
+static std::vector<TextVertex> text;
+static std::vector<TextVertex> boxes;     // placeScreenBox(): drawn before the marks.
+
+static int layerOf(const std::string &file)
+{
+    auto it = layers.find(file);
+    if (it != layers.end()) return it->second;
+    layers[file] = (int)layerFiles.size();
+    layerFiles.push_back(file);
+    return (int)layerFiles.size()-1;
 }
 
-void
-print_stroke_string(void* font, char* s)
+// One stroke segment as a thin quad (two triangles), screen pixels.
+static void segment(float x0, float y0, float x1, float y1, float r, float g, float b)
 {
-   if (s && strlen(s)) {
-      while (*s) {
-         glutStrokeCharacter(font, *s);
-         s++;
-      }
-   }
-}
-void
-my_init()
-{
-   mode = MODE_STROKE;
-   font_index = 0;
+    float dx = x1-x0, dy = y1-y0;
+    float len = sqrtf(dx*dx + dy*dy);
+    if (len == 0) return;
+    float nx = -dy/len*STROKE_WIDTH/2, ny = dx/len*STROKE_WIDTH/2;
+
+    TextVertex a = {x0+nx, y0+ny, r, g, b}, bq = {x0-nx, y0-ny, r, g, b};
+    TextVertex c = {x1+nx, y1+ny, r, g, b}, d = {x1-nx, y1-ny, r, g, b};
+    text.push_back(a); text.push_back(bq); text.push_back(c);
+    text.push_back(c); text.push_back(bq); text.push_back(d);
 }
 
-/**
-void
-draw_stuff()
+// bunmei: glTranslatef(x,y,z); glScalef(s,s,s); glutStrokeCharacter() for every char.
+void drawString(float x, float y, float z, char *string, float stroke_scale, float r, float g, float b)
 {
-   char string[8][256];
-   unsigned int i, j;
-   unsigned int count;
-   void* bitmap_fonts[7] = {
-      GLUT_BITMAP_9_BY_15,
-      GLUT_BITMAP_8_BY_13,
-      GLUT_BITMAP_TIMES_ROMAN_10,
-      GLUT_BITMAP_TIMES_ROMAN_24,
-      GLUT_BITMAP_HELVETICA_10,
-      GLUT_BITMAP_HELVETICA_12,
-      GLUT_BITMAP_HELVETICA_18
-   };
+    const StrokeFontRec *font = (const StrokeFontRec*)&glutStrokeRoman;
 
-   char* bitmap_font_names[7] = {
-      "GLUT_BITMAP_9_BY_15",
-      "GLUT_BITMAP_8_BY_13",
-      "GLUT_BITMAP_TIMES_ROMAN_10",
-      "GLUT_BITMAP_TIMES_ROMAN_24",
-      "GLUT_BITMAP_HELVETICA_10",
-      "GLUT_BITMAP_HELVETICA_12",
-      "GLUT_BITMAP_HELVETICA_18"
-   };
+    float pen = 0;          // Font units: glutStrokeCharacter() advances by the char's 'right'.
+    for (int i = 0; string[i]; i++)
+    {
+        int c = (unsigned char)string[i];
+        if (c >= font->num_chars) continue;
+        const StrokeCharRec &ch = font->ch[c];
 
-   void* stroke_fonts[2] = {
-      GLUT_STROKE_ROMAN,
-      GLUT_STROKE_MONO_ROMAN
-   };
-
-   char* stroke_font_names[2] = {
-      "GLUT_STROKE_ROMAN",
-      "GLUT_STROKE_MONO_ROMAN"
-   };
-
-   GLfloat x, y, ystep, yild, stroke_scale;
-
-   // Set up some strings with the characters to draw.
-   count = 0;
-   for (i=1; i < 32; i++) { // Skip zero - it's the null terminator!
-      string[0][count] = i;
-      count++;
-   }
-   string[0][count] = '\0';
-
-   count = 0;
-   for (i=32; i < 64; i++) {
-      string[1][count] = i;
-      count++;
-   }
-   string[1][count] = '\0';
-
-   count = 0;
-   for (i=64; i < 96; i++) {
-      string[2][count] = i;
-      count++;
-   }
-   string[2][count] = '\0';
-
-   count = 0;
-   for (i=96; i < 128; i++) {
-      string[3][count] = i;
-      count++;
-   }
-   string[3][count] = '\0';
-
-   count = 0;
-   for (i=128; i < 160; i++) {
-      string[4][count] = i;
-      count++;
-   }
-   string[4][count] = '\0';
-
-   count = 0;
-   for (i=160; i < 192; i++) {
-      string[5][count] = i;
-      count++;
-   }
-   string[5][count] = '\0';
-
-   count = 0;
-   for (i=192; i < 224; i++) {
-      string[6][count] = i;
-      count++;
-   }
-   string[6][count] = '\0';
-
-   count = 0;
-   for (i=224; i < 256; i++) {
-      string[7][count] = i;
-      count++;
-   }
-   string[7][count] = '\0';
-
-
-   // Draw the strings, according to the current mode and font.
-   glColor4f(0.0, 1.0, 0.0, 0.0);
-   x = -225.0;
-   y = 70.0;
-   ystep  = 100.0;
-   yild   = 20.0;
-   if (mode == MODE_BITMAP) {
-      glRasterPos2f(-150, y+1.25*yild);
-      print_bitmap_string(
-         bitmap_fonts[font_index], bitmap_font_names[font_index]);
-      for (j=0; j<7; j++) {
-         glRasterPos2f(x, y);
-         print_bitmap_string(bitmap_fonts[font_index], string[j]);
-         y -= yild;
-      }
-   }
-   else {
-      stroke_scale = 0.1f;
-      glMatrixMode(GL_MODELVIEW);
-      glPushMatrix(); {
-         glTranslatef(x, y+1.25*yild, 0.0);
-         glScalef(stroke_scale, stroke_scale, stroke_scale);
-         print_stroke_string(
-            stroke_fonts[font_index], stroke_font_names[font_index]);
-      } glPopMatrix();
-      glPushMatrix(); {
-         glTranslatef(x, y, 0.0);
-         for (j=0; j<4; j++) {
-            glPushMatrix(); {
-               glScalef(stroke_scale, stroke_scale, stroke_scale);
-               print_stroke_string(stroke_fonts[font_index], string[j]);
-            } glPopMatrix();
-            glTranslatef(0.0, -yild, 0.0);
-         }
-         glTranslatef(0.0, -ystep, 0.0);
-      } glPopMatrix();
-   }
-}**/
-
-
-void drawString(GLfloat x, GLfloat y, GLfloat z, char *string, GLfloat stroke_scale, GLfloat r, GLfloat g, GLfloat b)
-{
-	/**
-	void* bitmap_fonts[7] = {
-	  GLUT_BITMAP_9_BY_15,
-	  GLUT_BITMAP_8_BY_13,
-	  GLUT_BITMAP_TIMES_ROMAN_10,
-	  GLUT_BITMAP_TIMES_ROMAN_24,
-	  GLUT_BITMAP_HELVETICA_10,
-	  GLUT_BITMAP_HELVETICA_12,
-	  GLUT_BITMAP_HELVETICA_18
-	};
-
-	char* bitmap_font_names[7] = {
-	  "GLUT_BITMAP_9_BY_15",
-	  "GLUT_BITMAP_8_BY_13",
-	  "GLUT_BITMAP_TIMES_ROMAN_10",
-	  "GLUT_BITMAP_TIMES_ROMAN_24",
-	  "GLUT_BITMAP_HELVETICA_10",
-	  "GLUT_BITMAP_HELVETICA_12",
-	  "GLUT_BITMAP_HELVETICA_18"
-	};
-
-	char* stroke_font_names[2] = {
-	  "GLUT_STROKE_ROMAN",
-	  "GLUT_STROKE_MONO_ROMAN"
-	};
-	**/
-	void* stroke_fonts[2] = {
-	  GLUT_STROKE_ROMAN,
-	  GLUT_STROKE_MONO_ROMAN
-	};
-
-
-
-	my_init();
-
-	glMatrixMode(GL_MODELVIEW);
-	glPushMatrix(); {
-		glTranslatef(x, y, z);
-
-        glColor3f(r,g,b);
-		glScalef(stroke_scale, stroke_scale, stroke_scale);
-		print_stroke_string(
-		  stroke_fonts[0], string);
-        glColor3f(1.0f,1.0f,1.0f);
-	} glPopMatrix();
-
+        for (int s = 0; s < ch.num_strokes; s++)
+        {
+            const StrokeRec &st = ch.stroke[s];
+            for (int k = 0; k+1 < st.num_coords; k++)
+            {
+                // Font y grows up; the HUD screen's y grows down from bunmei's baseline -y.
+                segment(x + (pen + st.coord[k].x)*stroke_scale,   -(y + st.coord[k].y*stroke_scale),
+                        x + (pen + st.coord[k+1].x)*stroke_scale, -(y + st.coord[k+1].y*stroke_scale), r, g, b);
+            }
+        }
+        pen += ch.right;
+    }
 }
 
-
-void drawString(GLfloat x, GLfloat y, GLfloat z, char *string, GLfloat stroke_scale)
+void drawString(float x, float y, float z, char *string, float stroke_scale)
 {
     drawString(x,y,z,string,stroke_scale,1.0f,1.0f,1.0f);
 }
 
+// glutStrokeLength(GLUT_STROKE_ROMAN, string): the width of string in font units.
+float strokeLength(const char *string)
+{
+    const StrokeFontRec *font = (const StrokeFontRec*)&glutStrokeRoman;
+    float length = 0;
+    for (int i = 0; string[i]; i++)
+        if ((unsigned char)string[i] < font->num_chars)
+            length += font->ch[(unsigned char)string[i]].right;
+    return length;
+}
 
+void placeScreenRect(float x0, float y0, float x1, float y1, float r, float g, float b)
+{
+    TextVertex a = {x0, -y0, r, g, b}, bq = {x1, -y0, r, g, b}, c = {x0, -y1, r, g, b}, d = {x1, -y1, r, g, b};
+    text.push_back(a); text.push_back(bq); text.push_back(c);
+    text.push_back(c); text.push_back(bq); text.push_back(d);
+}
+
+void placeScreenBox(float x, float y, int sizex, int sizey, float r, float g, float b)
+{
+    float x0 = x - sizex/2.0f, x1 = x + sizex/2.0f, y0 = -y - sizey/2.0f, y1 = -y + sizey/2.0f;
+    TextVertex a = {x0, y0, r, g, b}, bq = {x1, y0, r, g, b}, c = {x0, y1, r, g, b}, d = {x1, y1, r, g, b};
+    boxes.push_back(a); boxes.push_back(bq); boxes.push_back(c);
+    boxes.push_back(c); boxes.push_back(bq); boxes.push_back(d);
+}
+
+void placeScreenMark(float x, float y, int size, const char* file)
+{
+    sprites.push_back({x - size/2.0f, -y - size/2.0f, (float)size, (float)size, (float)layerOf(file), 1.0f, 1.0f});
+}
+
+static void init()
+{
+    spriteProgram = LoadShaders("shaders/hud_vertex.glsl", "shaders/hud_fragment.glsl");
+    spriteVpID = glGetUniformLocation(spriteProgram, "VP");
+    spriteSamplerID = glGetUniformLocation(spriteProgram, "hudSampler");
+
+    glGenVertexArrays(1, &spriteVao);
+    glGenBuffers(1, &spriteVbo);
+    glBindVertexArray(spriteVao);
+    glBindBuffer(GL_ARRAY_BUFFER, spriteVbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(ScreenSprite), (void*)0);
+    glVertexAttribDivisor(0, 1);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(ScreenSprite), (void*)(4*sizeof(float)));
+    glVertexAttribDivisor(1, 1);
+
+    textProgram = LoadShaders("shaders/text_vertex.glsl", "shaders/text_fragment.glsl");
+    textVpID = glGetUniformLocation(textProgram, "VP");
+
+    glGenVertexArrays(1, &textVao);
+    glGenBuffers(1, &textVbo);
+    glBindVertexArray(textVao);
+    glBindBuffer(GL_ARRAY_BUFFER, textVbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(TextVertex), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(TextVertex), (void*)(2*sizeof(float)));
+}
+
+void flushScreenSprites()
+{
+    if (!spriteProgram) init();
+
+    glm::mat4 vp = glm::ortho(0.0f, (float)HUD_WIDTH, (float)HUD_HEIGHT, 0.0f, -1.0f, 1.0f);
+
+    if (!boxes.empty())
+    {
+        glBindBuffer(GL_ARRAY_BUFFER, textVbo);
+        glBufferData(GL_ARRAY_BUFFER, boxes.size()*sizeof(TextVertex), boxes.data(), GL_STREAM_DRAW);
+        glUseProgram(textProgram);
+        glUniformMatrix4fv(textVpID, 1, GL_FALSE, &vp[0][0]);
+        glBindVertexArray(textVao);
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)boxes.size());
+        boxes.clear();
+    }
+
+    if (!sprites.empty())
+    {
+        // A file seen for the first time: reload the whole (small) texture array.
+        if ((int)layerFiles.size() != layersLoaded)
+        {
+            if (textureArray) glDeleteTextures(1, &textureArray);
+            textureArray = loadTextureArray(layerFiles, HUD_LAYER, uscale, vscale);
+            layersLoaded = (int)layerFiles.size();
+        }
+        for (ScreenSprite &s : sprites)
+        {
+            s.su = uscale[(int)s.layer];
+            s.sv = vscale[(int)s.layer];
+        }
+
+        glBindBuffer(GL_ARRAY_BUFFER, spriteVbo);
+        glBufferData(GL_ARRAY_BUFFER, sprites.size()*sizeof(ScreenSprite), sprites.data(), GL_STREAM_DRAW);
+        glUseProgram(spriteProgram);
+        glUniformMatrix4fv(spriteVpID, 1, GL_FALSE, &vp[0][0]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, textureArray);
+        glUniform1i(spriteSamplerID, 0);
+        glBindVertexArray(spriteVao);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)sprites.size());
+        sprites.clear();
+    }
+
+    if (!text.empty())
+    {
+        glBindBuffer(GL_ARRAY_BUFFER, textVbo);
+        glBufferData(GL_ARRAY_BUFFER, text.size()*sizeof(TextVertex), text.data(), GL_STREAM_DRAW);
+        glUseProgram(textProgram);
+        glUniformMatrix4fv(textVpID, 1, GL_FALSE, &vp[0][0]);
+        glBindVertexArray(textVao);
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)text.size());
+        text.clear();
+    }
+}

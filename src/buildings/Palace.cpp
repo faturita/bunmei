@@ -22,6 +22,7 @@ PalaceFactory::PalaceFactory()
 {
     id = BUILDABLE_PALACE;
     strncpy(this->name,"Palace",256);
+    addRequiredAmount(SHIELDS, 10000);
 }
 
 std::vector<int> PalaceFactory::getRequiredResources()
@@ -34,9 +35,9 @@ std::vector<int> PalaceFactory::getRequiredResources()
 std::vector<Resource*> PalaceFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 10000)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 10000});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

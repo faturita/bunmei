@@ -1,6 +1,8 @@
 #ifndef AUTOMATION_H
 #define AUTOMATION_H
 
+// The automatic player and the path search (bunmei's automation.h, verbatim).  Engine (SCS).
+
 #include <vector>
 
 #include "units/Unit.h"

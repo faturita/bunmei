@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Chariot.h"
@@ -40,6 +38,8 @@ ChariotFactory::ChariotFactory()
     id = BUILDABLE_CHARIOT;
     strncpy(this->name,"Chariot",256);
     addDependencyCode(TECH_THE_WHEEL);
+    addRequiredAmount(SHIELDS, 50);
+    addRequiredAmount(horses, 25);
 }
 
 std::vector<int> ChariotFactory::getRequiredResources()
@@ -54,11 +54,11 @@ std::vector<Resource*> ChariotFactory::fullfillment(std::unordered_map<int, Reso
 {
     std::vector<Resource*> consumedResources;
 
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 50 &&
-        availableResources[horses] && availableResources[horses]->amount >= 25)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[horses] && availableResources[horses]->amount >= getRequiredAmount(horses))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 50});
-        consumedResources.push_back(new Resource{horses, 25});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{horses, getRequiredAmount(horses)});
     }
     return consumedResources;
 }

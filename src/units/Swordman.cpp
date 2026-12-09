@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Swordman.h"
@@ -40,6 +38,9 @@ SwordmanFactory::SwordmanFactory()
     id = BUILDABLE_SWORDMAN;
     strncpy(this->name,"Swordman",256);
     addDependencyCode(TECH_IRON_WORKING);
+    addRequiredAmount(SHIELDS, 40);
+    addRequiredAmount(iron, 25);
+    addRequiredAmount(copper, 25);
 }
 
 // Swordman requires 40 shields, plus 25 iron OR 25 copper.
@@ -58,17 +59,17 @@ std::vector<Resource*> SwordmanFactory::fullfillment(std::unordered_map<int, Res
 {
     std::vector<Resource*> fulfilledResources;
 
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        if (availableResources[iron] && availableResources[iron]->amount >= 25)
+        if (availableResources[iron] && availableResources[iron]->amount >= getRequiredAmount(iron))
         {
-            fulfilledResources.push_back(new Resource{SHIELDS, 40});
-            fulfilledResources.push_back(new Resource{iron, 25});
+            fulfilledResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+            fulfilledResources.push_back(new Resource{iron, getRequiredAmount(iron)});
         }
-        else if (availableResources[copper] && availableResources[copper]->amount >= 25)
+        else if (availableResources[copper] && availableResources[copper]->amount >= getRequiredAmount(copper))
         {
-            fulfilledResources.push_back(new Resource{SHIELDS, 40});
-            fulfilledResources.push_back(new Resource{copper, 25});
+            fulfilledResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+            fulfilledResources.push_back(new Resource{copper, getRequiredAmount(copper)});
         }
     }
 

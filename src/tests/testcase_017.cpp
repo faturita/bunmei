@@ -1,55 +1,47 @@
-//  TestCase_017.cpp
-//  bunmei
+//  testcase_017.cpp
+//  bunmei2
 //
-//  Created by Claude on 16/07/2026
-//
+//  GoTo and the path search (automation.cpp, verbatim from bunmei: Boost Graph Dijkstra).
+//  An island (lat,lon -8..8) with a wall of water at lon 2 from lat -8 to 6: from (0,0) to (0,4)
+//  a land unit has to go round through lat 7..8.
+//    A: determineLandMass() counts the island's tiles; goTo() gives a first step that heads
+//       south, round the wall, never into it.
+//    B: 'G' then a click on (0,4) sends the Warrior (SetUnitDestinationOrder); processGoTo()
+//       walks it there over several turns, only on land, and the GoTo ends on arrival.
+//    C: a target in the sea is unreachable for a land unit: the GoTo is dropped, no move.
+//    D: a Trireme's path to a coast tile: through the sea, one step at a time.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
-#include "../ai.h"
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_017.h"
-
-// Dijkstra pathfinding uses the terrain movement costs (initMovementCosts) as edge
-// weights, adjusted by roads (ROAD_MOVEMENT_COST) and railroads (RAILROAD_MOVEMENT_COST).
-// A warrior at (0,0) paths to (0,2) with a MOUNTAINS tile (cost 3) at (0,1):
-//   - without roads the path goes AROUND the mountain (grass 1+1 < mountain 3+1),
-//   - with a road over the mountain the path goes THROUGH it (1/3+1/3),
-//   - with a railroad detour the path prefers the railroad (1/9+1/9 < 1/3+1/3).
+#include "../glheaders.h"
+#include "../mapmodel.h"
+#include "../mapcamera.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../automation.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+#include "../units/Trireme.h"
 
 extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
+extern std::unordered_map<int, std::string> tiles;
 extern Factions factions;
-extern Tiles tiles;
-extern std::unordered_map<int, Improvement*> improvements;
-extern MovementCost movementcosts;
-
-extern float mapzoom;
-
+extern DiplomacyTable diplomacy;
 extern Coordinator coordinator;
+extern Controller controller;
+extern std::unordered_map<int, Unit*> units;
 
-#define TEST_MAPSIZE 1
+static int vikings = -1, warrior = -1, trireme = -1;
+static bool wet = false;                // The Warrior ever stood on water.
+static int mark = 0;                    // >0: the tick the GoTo was given; <0: minus the tick of phase C.
 
 TestCase_017::TestCase_017()
 {
@@ -66,160 +58,134 @@ int TestCase_017::number()
     return 17;
 }
 
+std::string TestCase_017::title()
+{
+    return std::string("GoTo: path search round water, 'G' + click, processGoTo over turns, unreachable target, naval path");
+}
+
+template <class T> static int placeUnit(int faction, int lat, int lon)
+{
+    T *u = new T();
+    u->latitude = lat;
+    u->longitude = lon;
+    u->id = getNextUnitId();
+    u->faction = faction;
+    u->availablemoves = u->getUnitMoves();
+    units[u->id] = u;
+    map.set(lat,lon).setOwnedBy(faction);
+    return u->id;
+}
+
 void TestCase_017::init()
 {
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
     initTiles(tiles);
-    initImprovements(improvements);     // The road/railroad sprites: drawMap dereferences improvements[] entries.
     initMovementCosts(movementcosts);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
             map.set(lat,lon) = mapcell(OCEAN);
+            map.set(lat,lon).setVisible(0);
         }
-
-    // A grassland island around the map center, with one mountain east of the warrior.
-    for (int lat=-8;lat<=8;lat++)
-    {
-        for (int lon=-8;lon<=8;lon++)
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
         {
             map.set(lat,lon) = mapcell(LAND);
             map.set(lat,lon).bioma = GRASSLAND;
+            map.set(lat,lon).setVisible(0);
         }
-    }
-
-    map.set(0,1).bioma = MOUNTAINS;
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
-
-    factions.push_back(faction);
-
+    for (int lat = -8; lat <= 6; lat++)
     {
-        coordinate c(0,0);
-
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
+        map.set(lat,2) = mapcell(OCEAN);
+        map.set(lat,2).setVisible(0);
     }
 
-    citynames[0] = std::queue<std::string>();
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    vikings = factions.first();
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    initDiplomacy(diplomacy, factions.size());
 
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-    }
+    warrior = placeUnit<Warrior>(vikings, 0, 0);
+    trireme = placeUnit<Trireme>(vikings, 0, 12);
 
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = warrior;
 }
 
-int TestCase_017::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+int TestCase_017::check(int tick)
 {
+    Unit *w = units[warrior];
+    if (map.peek(w->latitude, w->longitude).code != LAND) wet = true;
 
-    ticks++;
-
-    if (ticks == 300)
+    if (tick == 50)
     {
-        Unit *u = units[1];
+        // ---- A ----
+        REQUIRE(determineLandMass(coordinate(0,0)) == 17*17 - 15, "the island has 17x17 tiles minus the 15 of the water wall");
         bool ok = false;
+        coordinate next = goTo(w, ok, 0, 4);
+        REQUIRE(ok && next.lat == 1 && (next.lon == 0 || next.lon == 1), "the first step heads south, round the wall");
 
-        // Case A: no roads.  Around the mountain (1+1) beats through it (3+1):
-        // the first step must NOT be the mountain (0,1).
-        coordinate c = goTo(u, ok, 0, 2);
-        if (!ok || (c.lat == 0 && c.lon == 1))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Terrain cost: first step is (%d,%d) (ok=%d); the path should avoid the mountain (0,1).",c.lat,c.lon,ok);
-            message = std::string(msg);
-            return 0;
-        }
-
-        // Case B: a road through the mountain (1/3+1/3) beats going around (1+1):
-        // the first step must now be the mountain (0,1).
-        map.set(0,0).buildRoad();
-        map.set(0,1).buildRoad();
-        map.set(0,2).buildRoad();
-
-        c = goTo(u, ok, 0, 2);
-        if (!ok || !(c.lat == 0 && c.lon == 1))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Road cost: first step is (%d,%d) (ok=%d); the path should take the road over the mountain (0,1).",c.lat,c.lon,ok);
-            message = std::string(msg);
-            return 0;
-        }
-
-        // Case C: a railroad detour (1/9+1/9) beats the road over the mountain (1/3+1/3):
-        // the first step must be the railroad tile (1,1).
-        map.set(0,0).buildRailroad();
-        map.set(1,1).buildRailroad();
-        map.set(0,2).buildRailroad();
-
-        c = goTo(u, ok, 0, 2);
-        isdone = true;
-        haspassed = (ok && c.lat == 1 && c.lon == 1);
-        if (!haspassed)
-        {
-            char msg[256];
-            sprintf(msg,"Railroad cost: first step is (%d,%d) (ok=%d); the path should take the railroad through (1,1).",c.lat,c.lon,ok);
-            message = std::string(msg);
-        }
+        // ---- B ----
+        resetzoom();
+        centermapinmap(0, 4);
+        coordinator.a_u_id = warrior;
+        handleKeypress('G', 0, 0);
+        // The Trireme sleeps meanwhile: only the Warrior moves, and its turn ends when it is done.
+        units[trireme]->sentry();
     }
+    if (tick == 55)
+    {
+        int ww, wh;
+        glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+        processMouse(GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0, ww/2, wh/2);
+    }
+    if (tick == 60)
+    {
+        REQUIRE(w->isAuto() || w->latitude != 0 || w->longitude != 0, "'G' + click sends the unit (SetUnitDestinationOrder)");
+        mark = tick;
+    }
+    if (mark > 0 && tick > mark && !isdone && !w->isAuto() && w->latitude == 0 && w->longitude == 4)
+    {
+        REQUIRE(!wet, "the GoTo walks on land only");
+        REQUIRE(tick - mark > 1, "the way round takes several steps");
 
+        // ---- C ----
+        CommandOrder co;
+        co.command = Command::SetUnitDestinationOrder;
+        co.parameters.spawnid = warrior;
+        co.parameters.factionid = vikings;
+        co.parameters.latitude = 0;
+        co.parameters.longitude = 20;
+        coordinator.push(co);
+        w->availablemoves = w->getUnitMoves();
+        mark = -tick;
+    }
+    if (mark < 0 && tick == -mark + 10)
+    {
+        REQUIRE(!w->isAuto() && w->latitude == 0 && w->longitude == 4, "an unreachable target is dropped and the unit stays");
+
+        // ---- D ----
+        bool ok = false;
+        coordinate next = goTo(units[trireme], ok, 0, 8);
+        REQUIRE(ok && next.lon == 11 && next.lat >= -1 && next.lat <= 1 && map.peek(next.lat,next.lon).code == OCEAN, "the Trireme's path to the coast goes through the sea, one tile closer (ties: any of the three)");
+
+        printf("TC017: land mass, path round water, 'G' + click walked over turns, unreachable target dropped, naval path.\n");
+        haspassed = true;
+        isdone = true;
+        return 1;
+    }
+    if (tick > 3000 && !isdone)
+    {
+        REQUIRE(false, "the GoTo never arrived");
+    }
     return 0;
-}
-std::string TestCase_017::title()
-{
-    return std::string("Pathfinding weighs terrain movement costs, roads (1/3) and railroads (1/9).");
-
-}
-
-bool TestCase_017::done()
-{
-    return isdone;
-}
-bool TestCase_017::passed()
-{
-    return haspassed;
-}
-std::string TestCase_017::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

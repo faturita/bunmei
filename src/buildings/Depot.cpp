@@ -20,6 +20,8 @@ DepotFactory::DepotFactory()
     id = BUILDABLE_DEPOT;
     strncpy(this->name,"Depot",256);
     addDependencyCode(TECH_POTTERY);
+    addRequiredAmount(SHIELDS, 100);
+    addRequiredAmount(tools, 100);
 }
 
 Buildable* DepotFactory::create()
@@ -40,11 +42,11 @@ std::vector<Resource*> DepotFactory::fullfillment(std::unordered_map<int, Resour
 {
     // Depot requires 100 shields AND 100 tools.
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 100 &&
-        availableResources[tools]   && availableResources[tools]->amount   >= 100)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS) &&
+        availableResources[tools]   && availableResources[tools]->amount   >= getRequiredAmount(tools))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 100});
-        consumedResources.push_back(new Resource{tools, 100});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+        consumedResources.push_back(new Resource{tools, getRequiredAmount(tools)});
     }
     return consumedResources;
 }

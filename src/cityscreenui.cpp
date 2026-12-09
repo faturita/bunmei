@@ -1,12 +1,19 @@
+/* cityscreenui.cpp -- the city screen (bunmei's cityscreenui.cpp).
+ *
+ * @NOTE: Same layout, same rules, same clicks as bunmei.  What changed is only how it is drawn:
+ *   bunmei's place()/placeTile()/placeWord()/placeColorBar() (immediate GL quads in the map's
+ *   coordinates) are the static helpers below, which queue the same sprites in map space for
+ *   maprenderer.cpp (drawMapScreen()).  The screen is laid around the city's REAL lat,lon
+ *   (bunmei used its screen lat,lon; the renderer applies the map offset to every sprite).
+ */
+#include <math.h>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
-#include "openglutils.h"
 #include "math/yamathutil.h"
-#include "lodepng.h"
-#include "font/FontsBitmap.h"
-#include "font/DrawFonts.h"
-#include "map.h"
+#include "maprenderer.h"
+#include "mapmodel.h"
 #include "resources.h"
 #include "buildable.h"
 #include "City.h"
@@ -20,9 +27,6 @@
 #include "cityscreenui.h"
 #include "dee.h"
 
-extern float cx;
-extern float cy;
-
 extern Map map;
 extern Tiles tiles;
 extern std::unordered_map<int, Unit*> units;
@@ -31,6 +35,38 @@ extern Factions factions;
 extern Controller controller;
 extern Coordinator coordinator;
 extern DependencyEvaluationEngine dee;
+
+// bunmei's map.cpp/FontsBitmap.cpp drawing calls, in map space (maprenderer.h).
+static void place(int x, int y, int sizex, int sizey, const char* modelName)
+{
+    placeOnMap(x, y, sizex, sizey, modelName);
+}
+
+static void placeTile(int x, int y, const char* modelName)
+{
+    place(x*16, y*16, 16, 16, modelName);
+}
+
+static void placeTile(int x, int y, int size, const char* modelName)
+{
+    place(x*16, y*16, size, size, modelName);
+}
+
+// Tinted to the faction colour (bunmei: preloadUnitTexture()).  Note the (lat, lon) order.
+static void placeTile(int lat, int lon, int size, const char* modelName, int red, int green, int blue)
+{
+    placeOnMap(lon*16, lat*16, size, size, modelName, red, green, blue);
+}
+
+static void placeWord(float x, float y, int sizex, int sizey, const char* word, int yoffset = 0)
+{
+    placeWordOnMap(x, y, sizex, sizey, word, yoffset);
+}
+
+static void placeColorBar(int x, int y, int sizex, int sizey, float r, float g, float b)
+{
+    placeColorBarOnMap(x, y, sizex, sizey, r, g, b);
+}
 
 std::unordered_map<int, std::string> coreresources;
 
@@ -292,7 +328,6 @@ void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
             }
         }
     }
-
 }
 
 // Storage icons (food, shields) go one after the other, STORAGE_ICON_PITCH apart (a 7 px icon
@@ -355,29 +390,23 @@ void getFoodIconSlot(int i, int pop, int itemsPerRow, int granaryRow, int &col, 
 
 int factoryRequirement(BuildableFactory* bf, int resourceId)
 {
-    std::unordered_map<int, Resource*> available;
-    for (int id : bf->getRequiredResources())
-        available[id] = new Resource{id, 1<<30};        // pretend the city has plenty of everything
-
-    std::vector<Resource*> consumed = bf->fullfillment(available);
-
-    int amount = 0;
-    for (Resource* r : consumed) { if (r->id == resourceId) amount = r->amount; delete r; }
-    for (auto& kv : available) delete kv.second;
-    return amount;
+    return bf->getRequiredAmount(resourceId);
 }
 
-void getProductionStorageLayout(int requiredShields, int &itemsPerRow, float &colsepar)
+void getProductionStorageLayout(int required, int sections, int &rows, int &itemsPerRow, float &colsepar)
 {
-    // The shields grid lives in the bottom-right "Change" box (cols 4..9). Rows run from the
-    // one below the "Change"/buildable-name row down to the bottom border -- plus 7 px of
-    // slack above that first row this box has spare. Packed like the food (packStorageLayout).
-    const int prodStorageWidth = ((9)-(4))*16;             // 80 px
-    const int prodStorageRows  = (((9)-(5))*16 + 7)/7;     // rows 5..9, plus the 7 px of slack
+    // The grid lives in the bottom-right "Change" box (cols 4..9). Rows run from the one below
+    // the "Change"/buildable-name row down to the bottom border -- plus 7 px of slack above that
+    // first row this box has spare. With several sections the rows are shared out evenly, with
+    // PRODUCTION_SECTION_GAP px between sections. Packed like the food (packStorageLayout).
+    const int prodStorageWidth  = ((9)-(4))*16;             // 80 px
+    const int prodStorageHeight = ((9)-(5))*16 + 7;         // rows 5..9, plus the 7 px of slack
 
-    if (requiredShields < 1) requiredShields = 1;
+    assert(sections >= 1);
+    rows = ((prodStorageHeight - PRODUCTION_SECTION_GAP*(sections-1))/7)/sections;
+    if (required < 1) required = 1;
 
-    packStorageLayout(requiredShields, prodStorageWidth, prodStorageRows, itemsPerRow, colsepar);
+    packStorageLayout(required, prodStorageWidth, rows, itemsPerRow, colsepar);
 }
 
 void getTreasureLayout(int coins, int &shown, int &itemsPerRow, float &colsepar)
@@ -595,6 +624,13 @@ void drawCityScreen(int cla, int clo, City *city)
         
         place((clo + (-10))*16+4*i,(cla + (-9))*16,8,16,(asset).c_str());
     }
+
+    // Show Subsistant (st) and Affluence (at) at the right of the top population panel.
+    char subsistant[32], affluence[32];
+    snprintf(subsistant, sizeof(subsistant), "Subsistant: %.2f", city->st);
+    snprintf(affluence,  sizeof(affluence),  "Affluence:  %.2f", city->at);
+    placeWord(clo - 0.5f, cla + (-9), 4, 8, subsistant, -4);
+    placeWord(clo - 0.5f, cla + (-9), 4, 8, affluence,   4);
     
     
     {
@@ -855,22 +891,46 @@ void drawCityScreen(int cla, int clo, City *city)
     }
     else
     {
-        // Accumulated shields, laid out like the Food Storage box: the grid is sized to how
-        // many shields the QUEUED buildable needs (factoryRequirement), spread across every
-        // row the box has so it fills the box's width AND height -- a full grid == ready to
-        // build. The row starts 7 px above the old fixed y (spare vertical room in this box).
-        int requiredShields = 0;
+        // Accumulated resources, laid out like the Food Storage box: one band per resource the
+        // QUEUED buildable needs (shields alone fill the whole box), each band's grid sized to
+        // that resource's requirement so a full band == that resource is ready.  Bands are
+        // stacked top to bottom with a thin line between them.
+        std::vector<int> req;
         if (city->productionQueue.size()>0)
-            requiredShields = factoryRequirement(city->productionQueue.front(), SHIELDS);
+            req = city->productionQueue.front()->getRequiredResources();
+        if (req.empty())
+            req.push_back(SHIELDS);
 
-        int prodItemsPerRow; float prodColsepar;
-        getProductionStorageLayout(requiredShields, prodItemsPerRow, prodColsepar);
-
-        for(int i=0;i<city->resources[SHIELDS];i++)
+        int sections = (int)req.size();
+        int y0 = (cla+(5))*16 - 7;          // 7 px above the old fixed y (spare room in this box)
+        for (int k=0; k<sections; k++)
         {
-            place((clo+(4))*16 + (int)round(prodColsepar*(i%prodItemsPerRow))  ,
-                  (cla+(5))*16 - 7 + 7*(i/prodItemsPerRow)  ,
-                  7,7,"assets/assets/city/production.png");
+            int id = req[k];
+            int required = (city->productionQueue.size()>0) ? factoryRequirement(city->productionQueue.front(), id) : 0;
+
+            int rows, prodItemsPerRow; float prodColsepar;
+            getProductionStorageLayout(required, sections, rows, prodItemsPerRow, prodColsepar);
+
+            int top = y0 + k*(rows*7 + PRODUCTION_SECTION_GAP);
+            if (k>0)
+            {
+                // Sprites are centred on (x,y): the line goes mid-box, in the gap above this band.
+                const int w = ((9)-(4))*16 + 7;
+                placeColorBar((clo+(4))*16 - 4 + w/2, top - 4 - PRODUCTION_SECTION_GAP/2, w, 1, 0.4, 0.4, 0.4);
+            }
+
+            // What the city has stocked, capped at the requirement so a band never spills
+            // (with nothing queued the shields are shown as they are, as before).
+            int have = city->resources[id];
+            if (city->productionQueue.size()>0 && have > required) have = required;
+
+            const char* icon = (id < 0x100) ? coreresources[id].c_str() : tiles[id].c_str();
+            for(int i=0;i<have;i++)
+            {
+                place((clo+(4))*16 + (int)round(prodColsepar*(i%prodItemsPerRow))  ,
+                      top + 7*(i/prodItemsPerRow)  ,
+                      7,7,icon);
+            }
         }
     }
 
@@ -915,7 +975,7 @@ void drawCityScreen(int cla, int clo, City *city)
 
                 for(int i=0;i<sizeof(ALL_CORE_RESOURCES)/sizeof(int);i++)
                 {
-                    float resourceProductionRate = map(la,lo).getResourceProductionRate(i);
+                    float resourceProductionRate = map.peek(la,lo).getResourceProductionRate(i);   // REAL coordinates here.
 
                     std::vector<int> resourceProductionRateVector;
 

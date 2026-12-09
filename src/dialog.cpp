@@ -1,20 +1,19 @@
 #include <sstream>
 #include <algorithm>
 
-#include "openglutils.h"
+/* dialog.cpp -- the modal question box (bunmei's dialog.cpp).
+ *
+ * @NOTE: Same layout, text and hit-testing as bunmei.  Only the drawing calls change: GLUT's
+ *   glutStrokeLength() is strokeLength() and the GL_QUADS border is placeScreenRect() (font/DrawFonts.h).
+ */
+#include <math.h>
+#include "glheaders.h"
 #include "font/DrawFonts.h"
-#include "map.h"
 #include "dialog.h"
 
-#ifdef __linux
-#include <GL/glut.h>
-#elif __APPLE__
-#define GL_SILENCE_DEPRECATION
-#include <GLUT/glut.h>
-#endif
-
-extern int REAL_SCREEN_WIDTH;
-extern int REAL_SCREEN_HEIGHT;
+// bunmei's map.h: the HUD is a 1200x800 screen stretched over the window.
+#define SCREEN_WIDTH 1200
+#define SCREEN_HEIGHT 800
 
 // Defined in hud.cpp: draws a size x size textured quad in HUD screen space (same texture
 // cache as map.cpp's placeMark).  Reused here so the dialog box tiles like the rest of the HUD.
@@ -28,7 +27,7 @@ static const int TILE = 16;
 
 static float measureWidth(const std::string &s, float scale)
 {
-    return (float)glutStrokeLength(GLUT_STROKE_ROMAN, (const unsigned char*)s.c_str()) * scale;
+    return strokeLength(s.c_str()) * scale;
 }
 
 // Greedy word-wrap: keeps adding words to the current line while it still fits maxwidth.
@@ -111,24 +110,10 @@ static void drawDialogBorder(DialogLayout &L)
     float x0 = L.boxX, y0 = L.boxTop, x1 = L.boxX+L.boxWidth, y1 = L.boxTop+L.boxHeight;
     const float THICKNESS = 3.0f;
 
-    glDisable(GL_TEXTURE_2D);
-    glColor3f(0.0f, 0.0f, 0.0f);
-
-    glBegin(GL_QUADS);
-        glVertex3f(x0, -y0, 0);                glVertex3f(x1, -y0, 0);
-        glVertex3f(x1, -(y0+THICKNESS), 0);    glVertex3f(x0, -(y0+THICKNESS), 0);
-
-        glVertex3f(x0, -(y1-THICKNESS), 0);    glVertex3f(x1, -(y1-THICKNESS), 0);
-        glVertex3f(x1, -y1, 0);                glVertex3f(x0, -y1, 0);
-
-        glVertex3f(x0, -y0, 0);                glVertex3f(x0+THICKNESS, -y0, 0);
-        glVertex3f(x0+THICKNESS, -y1, 0);      glVertex3f(x0, -y1, 0);
-
-        glVertex3f(x1-THICKNESS, -y0, 0);      glVertex3f(x1, -y0, 0);
-        glVertex3f(x1, -y1, 0);                glVertex3f(x1-THICKNESS, -y1, 0);
-    glEnd();
-
-    glColor3f(1.0f, 1.0f, 1.0f);
+    placeScreenRect(x0, -y0, x1, -(y0+THICKNESS), 0, 0, 0);            // Top.
+    placeScreenRect(x0, -(y1-THICKNESS), x1, -y1, 0, 0, 0);            // Bottom.
+    placeScreenRect(x0, -y0, x0+THICKNESS, -y1, 0, 0, 0);              // Left.
+    placeScreenRect(x1-THICKNESS, -y0, x1, -y1, 0, 0, 0);              // Right.
 }
 
 void drawDialog(querydialog &query)
@@ -138,17 +123,10 @@ void drawDialog(querydialog &query)
 
     DialogLayout L = computeLayout(query);
 
-    // texture_1 has an alpha channel: drawHUD does not itself enable blending, so without
-    // this the tiled background would draw as opaque garbage/nothing.
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
     // The whole box in one pass, tiled from boxTop so every row lands on the TILE grid --
     // splitting this at optionsTop (not itself a multiple of TILE) used to leave the last row
     // of the second tileArea() call overshooting past the box's actual bottom edge.
     tileArea(L.boxX, L.boxTop, L.boxX+L.boxWidth, L.boxTop+L.boxHeight, "assets/assets/general/texture_1.png");
-
-    glDisable(GL_BLEND);
 
     drawDialogBorder(L);
 
@@ -175,8 +153,11 @@ void clickOnDialog(querydialog &query, int x, int y)
 
     DialogLayout L = computeLayout(query);
 
-    float fx = x / (REAL_SCREEN_WIDTH*1.0f)  * SCREEN_WIDTH;
-    float fy = y / (REAL_SCREEN_HEIGHT*1.0f) * SCREEN_HEIGHT;
+    // x,y are window pixels (glfwGetCursorPos), the window shows the whole 1200x800 HUD.
+    int ww, wh;
+    glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+    float fx = x / (ww*1.0f) * SCREEN_WIDTH;
+    float fy = y / (wh*1.0f) * SCREEN_HEIGHT;
 
     if (fx < L.boxX || fx > L.boxX+L.boxWidth || fy < L.boxTop || fy > L.boxTop+L.boxHeight)
         return;

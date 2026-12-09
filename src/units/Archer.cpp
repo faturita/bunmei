@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Archer.h"
@@ -39,6 +37,7 @@ ArcherFactory::ArcherFactory()
     id = BUILDABLE_ARCHER;
     strncpy(this->name,"Archer",256);
     addDependencyCode(TECH_ARCHERY);
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> ArcherFactory::getRequiredResources()
@@ -51,9 +50,9 @@ std::vector<int> ArcherFactory::getRequiredResources()
 std::vector<Resource*> ArcherFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

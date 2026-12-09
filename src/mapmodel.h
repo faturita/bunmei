@@ -57,6 +57,11 @@ struct mapcell
 
     int owners = 0;
 
+    // @NOTE: bunmei2 only.  Bumped by every fog of war / ownership / improvement change below, so the renderer
+    //   copies them out only when they changed (maprenderer.cpp:refreshMapOverlays()).  improvements is public too.
+    //   @FIXME: f_id_owner and owners are public: a direct write bypasses it.  Use the setters.
+    inline static unsigned long revision = 0;
+
     mapcell(int code)
     {
         this->code = code;
@@ -83,6 +88,7 @@ struct mapcell
     {
         if (f_id < 0) return;
         if (f_id >= (int)visible.size()) visible.resize(f_id+1, false);
+        if (!visible[f_id]) revision++;
         visible[f_id] = true;
     }
 
@@ -168,6 +174,7 @@ struct mapcell
 
     void releaseOwner()
     {
+        revision++;
         if (owners==1) 
         {
             f_id_owner = FREE_LAND;
@@ -189,6 +196,7 @@ struct mapcell
 
     void setOwnedBy(int f_id)
     {
+        revision++;
         if (f_id_owner == f_id) 
         {
             owners++;
@@ -202,6 +210,7 @@ struct mapcell
 
     void buildIrrigation()
     {
+        revision++;
         improvements |= 0x01;
     }
 
@@ -212,6 +221,7 @@ struct mapcell
 
     void buildMine()
     {
+        revision++;
         improvements |= 0x02;
     }
 
@@ -222,6 +232,7 @@ struct mapcell
 
     void buildRoad()
     {
+        revision++;
         improvements |= 0x04;
     }
 
@@ -237,11 +248,13 @@ struct mapcell
 
     void buildRailroad()
     {
+        revision++;
         improvements |= 0x08;
     }
 
     void buildQuarry()
     {
+        revision++;
         improvements |= 0x10;
     }
 
@@ -252,6 +265,7 @@ struct mapcell
 
     void buildCamp()
     {
+        revision++;
         improvements |= 0x20;
     }
 
@@ -262,6 +276,7 @@ struct mapcell
 
     void buildDerrick()
     {
+        revision++;
         improvements |= 0x40;
     }
 
@@ -272,6 +287,7 @@ struct mapcell
 
     void buildPlantation()
     {
+        revision++;
         improvements |= 0x80;
     }
 

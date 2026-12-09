@@ -1,0 +1,521 @@
+/* mapgen.cpp -- world generation, ported from bunmei's gamekernel.cpp:initMap().
+ *
+ * @NOTE: The generation body is copied unchanged from bunmei (landmasses, fill, biomas,
+ *   rivers, resources, neighbour bioma variants, estuaries, lakes). Left out on purpose:
+ *   the loadgame/preloadmap branches (no mapio yet), the per-resource printf, and the
+ *   determineLandMass() log loop (it lives in bunmei's automation.cpp).
+ */
+#include <stdio.h>
+#include <math.h>
+#include <set>
+#include <queue>
+#include <array>
+#include <vector>
+#include <unordered_map>
+
+#include "mapgen.h"
+#include "tiles.h"
+
+// @NOTE: map and tiles are defined in the main module's SHARED GLOBALS block (bunmei2.cpp / simulate.cpp).
+std::unordered_map<int, std::vector<int>> resourcesxbioma;
+extern ImprovementEffort improvementeffort;                       // tiles.cpp
+extern ImprovementResources improvementresources;
+extern ImprovementBiomaRestrictions improvementbiomarestrictions;
+extern std::unordered_map<int, int> commodityxresource;
+extern std::unordered_map<int, int> prices;
+
+// Same BFS as bunmei: every connected body of `code` cells (LAND or OCEAN), 4-neighbour.
+static std::vector<std::vector<coordinate>> findBodies(int code) {
+    std::set<std::pair<int, int>> visited;
+    std::vector<std::vector<coordinate>> bodies;
+
+    Map &m = map;
+
+    for (int lat = m.minlat; lat < m.maxlat; ++lat) {
+        for (int lon = m.minlon; lon < m.maxlon; ++lon) {
+            if (m(lat, lon).code == code && visited.count({lat, lon}) == 0) {
+                std::vector<coordinate> body;
+                std::queue<coordinate> q;
+                q.push(coordinate(lat, lon));
+                visited.insert({lat, lon});
+
+                while (!q.empty()) {
+                    coordinate c = q.front(); q.pop();
+                    body.push_back(c);
+
+                    int dlat[] = {-1, 1, 0, 0};
+                    int dlon[] = {0, 0, 1, -1};
+                    for (int d = 0; d < 4; ++d)
+                    {
+                        coordinate co = m.displacement(c.lat,c.lon,dlat[d],dlon[d]);
+                        int nlat = co.lat;
+                        int nlon = co.lon;
+                        if (nlat >= m.minlat && nlat < m.maxlat &&
+                            nlon >= m.minlon && nlon < m.maxlon &&
+                            m(nlat, nlon).code == code &&
+                            visited.count({nlat, nlon}) == 0) {
+                            q.push(coordinate(nlat, nlon));
+                            visited.insert({nlat, nlon});
+                        }
+                    }
+                }
+                bodies.push_back(body);
+            }
+        }
+    }
+    return bodies;
+}
+
+// A connected ocean body at or under this many tiles counts as "landlocked" (a lake).
+#define LANDLOCKED_OCEAN_MAX_SIZE 30
+
+// Copied from bunmei's engine.cpp: tag a landlocked ocean body with the LAKE bioma.
+int tagLakeCells(const std::vector<coordinate>& body)
+{
+    int tagged = 0;
+    for (const coordinate& c : body)
+    {
+        int bioma = map.peek(c.lat,c.lon).bioma;
+        if (bioma == 0 || bioma == OCEANBIOMA)
+        {
+            map.set(c.lat,c.lon).bioma = LAKE;
+            tagged++;
+        }
+    }
+    return tagged;
+}
+
+// Copied from bunmei's engine.cpp: fill every tile's own base production rates.
+void assignProductionRates(Map &mmp)
+{
+    for(int lat=mmp.minlat;lat<mmp.maxlat;lat++)
+        for (int lon=mmp.minlon;lon<mmp.maxlon;lon++)
+        {
+            mapcell &cell = mmp.set(lat,lon);
+
+            std::array<int,CORE_RESOURCE_COUNT> rates = tileBaseProductionRates(productionrates, cell.code, cell.bioma, cell.resource);
+
+            while (cell.getResourceProductionRateSize() < (int)rates.size())
+                cell.addResourceProductionRate(0);
+
+            for (size_t i = 0; i < rates.size(); i++)
+                cell.setResourceProductionRate((int)i, rates[i]);
+        }
+}
+
+void initMapModel(int mapsize)
+{
+    initTiles(tiles);
+
+    initProductionRates(productionrates);
+
+    initResources(resourcesxbioma);
+
+    initMovementCosts(movementcosts);
+
+    initImprovementEffort(improvementeffort);
+
+    initImprovementResources(improvementresources);
+
+    initImprovementBiomaRestrictions(improvementbiomarestrictions);
+
+    initCommodities(commodityxresource);
+
+    initPrices(prices);
+
+    MapDimension dimension = getMapDimension(mapsize);
+    map.init(dimension.halfheight,dimension.halfwidth);
+
+    printf("Map size %d: %dx%d, covers the screen at mapzoom %f\n",mapsize,dimension.halfwidth*2,dimension.halfheight*2,dimension.defaultzoom);
+}
+
+void generateMap(int mapsize)
+{
+    initMapModel(mapsize);
+
+    {
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                map.set(lat,lon) = mapcell(OCEAN);
+            }
+
+        // for(int lat=-3;lat<=3;lat++)
+        //     for (int lon=-3;lon<=3;lon++)
+        //     {
+        //         map.set(lat,lon) = mapcell(1);
+        //     }
+
+        // map.set(0,-4).bioma = 0xa0;
+        // map.set(0,-3).bioma = 0xa0;
+        // map.set(0,-2).bioma = 0xa0;
+        // map.set(0,-1).bioma = 0xa0;
+
+        // map.set(0,4).bioma = 0xa0;
+        // map.set(0,3).bioma = 0xa0;
+        // map.set(0,2).bioma = 0xa0;
+        // map.set(0,1).bioma = 0xa0;
+
+        // map.set(-4,0).bioma = 0xa0;
+        // map.set(-3,0).bioma = 0xa0;
+        // map.set(-2,0).bioma = 0xa0;
+        // map.set(-1,0).bioma = 0xa0;
+
+
+        // map.set(4,0).bioma = 0xa0;
+        // map.set(3,0).bioma = 0xa0;
+        // map.set(2,0).bioma = 0xa0;
+        // map.set(1,0).bioma = 0xa0;
+
+        // map.set(0,0).bioma = 0xa0;
+
+
+        // The world generation constants below (landmass seeds, fill repetitions, biomas,
+        // rivers, resources) were tuned for the size-1 map (72x48).  Scale them with the
+        // map area so every mapsize generates a world with the same land density and the
+        // same look as size 1 (size 2 has 4 times the area, so it gets 4 times of everything).
+        int areascale = ((map.maxlat-map.minlat)*(map.maxlon-map.minlon)) /
+                        ((MAPDIMENSIONS[0].halfheight*2)*(MAPDIMENSIONS[0].halfwidth*2));
+        if (areascale<1) areascale = 1;
+
+        // Pick a random number and use it to seed the land masses.
+        // The NUMBER of landmasses does not scale with the map: a bigger map gets the same
+        // 2..15 continents, but each seed walks areascale times longer so the continents
+        // grow with the map area (a random walk of 4x the steps spans 2x the diameter,
+        // exactly the linear scale of the size-2 map).
+        int r=getRandomInteger(2,15);
+
+        for(int i=0;i<r;i++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            for(int stretch=0;stretch<areascale;stretch++)
+            while (getRandomInteger(0,100)>2)
+            {
+                map.set(lat,lon) = mapcell(LAND);
+                int dir=getRandomInteger(0,3);
+                if (dir==0) lat-=1;
+                if (dir==1) lat+=1;
+                if (dir==2) lon+=1;
+                if (dir==3) lon-=1;
+            }
+            //landmassseeds.push_back(coordinate(lat,lon));
+        }
+
+        // Fill in randomly the land masses with land.
+        // The fill only succeeds next to existing land, and a continent 4 times bigger has
+        // only 2 times the coastline, so the attempts must scale with areascale^1.5 (not
+        // just the area) to grow the continents proportionally.
+        int fillreps = (int)(5000.0*areascale*sqrt((double)areascale));
+        int energy = 100000*areascale;
+        for(int rep=0;rep<fillreps;rep++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            int north,south,east,west;
+            north = map(lat-1,lon).code;
+            south = map(lat+1,lon).code;
+            east  = map(lat,lon+1).code;
+            west  = map(lat,lon-1).code;
+
+            if (energy>0) if ((south+north+east+west)>=1)
+            {
+                map.set(lat,lon) = mapcell(LAND);
+                energy--;
+            }
+        }
+
+        // Now go through all the spots and fill in with more land to fill the gaps.
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                int north,south,east,west;
+                north = map(lat-1,lon).code;
+                south = map(lat+1,lon).code;
+                east  = map(lat,lon+1).code;
+                west  = map(lat,lon-1).code;
+
+                if (energy>0) if ((south+north+east+west)>=3)
+                {
+                    map.set(lat,lon) = mapcell(LAND);
+                }
+            }
+
+        // Pick the land biomas.
+        for(int i=0;i<1000*areascale;i++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            // @FIXME: Pick this dynamically from the BIOMAS enum or something better
+            int biomalist[] = {ARCTIC,DESERT,FOREST,GRASSLAND,HILLS,JUNGLE,MOUNTAINS,PLAINS,SWAMP,TUNDRA};
+
+            int bioma = biomalist[getRandomInteger(0,9)];
+
+            while (getRandomInteger(0,100)>2)
+            {
+                if (map(lat,lon).code==LAND)
+                {
+                    map.set(lat,lon).bioma = bioma;
+                    int dir=getRandomInteger(0,3);
+                    if (dir==0) lat-=1;
+                    if (dir==1) lat+=1;
+                    if (dir==2) lon+=1;
+                    if (dir==3) lon-=1;
+                }
+
+            }
+        }
+
+        // Set the single water bioma.
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                if (map(lat,lon).code==OCEAN)
+                {
+                    map.set(lat,lon).bioma = OCEANBIOMA;
+                }
+            }
+
+        // Pick the river sources.
+        std::vector<coordinate> riversources;
+
+        for(int i=0;i<100*areascale;i++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            if (map(lat,lon).code==LAND)
+            {
+                riversources.push_back(coordinate(lat,lon));
+            }
+        }
+
+
+        // Follow the sources and paint the rivers until they reach the ocean.
+        for(auto &river:riversources)
+        {
+            int lat = river.lat;
+            int lon = river.lon;
+            //printf("River upstream %d,%d\n",lat,lon) ;
+
+            int bioma = RIVER;
+
+            int dir=0;
+
+            int counter = 0;
+
+            // Rivers that start deep inside a big continent can wander for an extremely long
+            // time before touching the ocean (each step retries up to 100 candidates), which
+            // froze the generation on mapsize 2+.  Give the walk a budget that grows with the
+            // linear size of the map; a river that runs out of budget simply ends inland.
+            int rivermaxsteps = (int)(1000.0*sqrt((double)areascale));
+
+            while (map(lat,lon).code==LAND)
+            {
+                if (counter++ >= rivermaxsteps) break;
+
+                map.set(lat,lon).bioma = bioma;
+
+                if (map.north(lat,lon).code==OCEAN)
+                {
+                    dir=0;
+                } else if (map.south(lat,lon).code==OCEAN)
+                {
+                    dir=1;
+                } else if (map.east(lat,lon).code==OCEAN)
+                {
+                    dir=2;
+                } else if (map.west(lat,lon).code==OCEAN)
+                {
+                    dir=3;
+                } else {
+                    int north,south,east,west;
+                    int c=100;
+                    do 
+                    {
+                        int llat = lat; int llon = lon;
+                        dir=getRandomInteger(0,3);
+                        if (dir==0) llat-=1;
+                        if (dir==1) llat+=1;
+                        if (dir==2) llon+=1;
+                        if (dir==3) llon-=1;
+                        
+                        // RIVER is 0xa0
+                        int west = (map.west(llat,llon).bioma & 0xf0 ^ 0xa0)>0;west=west?0:1;
+                        int south = (map.south(llat,llon).bioma & 0xf0 ^ 0xa0)>0;south=south?0:1;
+                        int east = (map.east(llat,llon).bioma & 0xf0 ^ 0xa0)>0;east=east?0:1;
+                        int north = (map.north(llat,llon).bioma & 0xf0 ^ 0xa0)>0;north=north?0:1;
+
+                        //printf("Neighbours %d\n",north+south+east+west) ;
+
+                        if ((north+south+east+west)<=2 || c--==0)
+                        {
+                            break;
+                        }
+
+                    } while (true);
+
+                }
+                //if (!keepsearching) break;
+                if (dir==0) lat-=1;
+                if (dir==1) lat+=1;
+                if (dir==2) lon+=1;
+                if (dir==3) lon-=1;
+                //if (counter++==4) break;
+
+                if (map(lat,lon).code==OCEAN) 
+                {
+                    map.set(lat,lon).bioma = RIVER;
+                }
+            }
+        }
+
+        // For all the land, set the default bioma to LANDBIOMA (0x01) which is the green base land.
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                if (map(lat,lon).code==LAND && map(lat,lon).bioma==0)       // Skip all the first biomas which are river mouths
+                {
+                    map.set(lat,lon).bioma = LANDBIOMA;
+                }
+            }
+            
+        // @NOTE: ---- At this point all the BIOMAS from all the cells have been decided. @FIXME add asserts to check this.
+
+        // Now, pick several places where to put special resources.
+        std::vector<coordinate> resourcelocations;
+
+        for(int i=0;i<300*areascale;i++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            if (map(lat,lon).code==LAND)
+            {
+                resourcelocations.push_back(coordinate(lat,lon));
+                
+            }
+        }
+
+        // Pick water spots where to put some resources.
+        for(int i=0;i<50*areascale;i++)
+        {
+            int lat = getRandomInteger(map.minlat,map.maxlat-1);
+            int lon = getRandomInteger(map.minlon,map.maxlon-1);
+
+            if (map(lat,lon).code==OCEAN)
+            {
+                resourcelocations.push_back(coordinate(lat,lon));
+                
+            }
+        }
+
+        // Now go through all the resource locations and pick a resource for each one.
+        for(auto &resource:resourcelocations)
+            {
+                int lat = resource.lat;
+                int lon = resource.lon;
+
+                std::vector<int> available_resources = resourcesxbioma[map(lat,lon).bioma];
+
+                if (available_resources.size()>0)
+                {
+                    int res = available_resources[getRandomInteger(0,available_resources.size()-1)];
+
+                    map.set(lat,lon).resource = res;
+                }
+            }
+
+
+        //map.set(-8,-4).code = 0;
+        //map.set(-8,-4).bioma = 0xa0;
+
+        //map.set(4,4).resource = 0x106;
+
+
+
+        // Takes all the biomas and calculate the bioma values according to their neighbours.
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                if (map(lat,lon).code==LAND && map(lat,lon).bioma>5)       // Skip all the first biomas which are river mouths
+                {
+                    int bioma = map(lat,lon).bioma;
+
+                    int biom = bioma & 0xf0;
+
+                    int b1 = (map.west(lat,lon).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
+                    int b2 = (map.south(lat,lon).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
+                    int b3 = (map.east(lat,lon).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
+                    int b4 = (map.north(lat,lon).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
+
+                    //printf(" %x %x %x %x: %x\n",b4,b3,b2,b1, b4<<3 | b3<<2 | b2<<1 | b1);
+
+                    bioma += (b4<<3 | b3<<2 | b2<<1 | b1);
+
+                    //printf("Lat %d Lon %d Bioma: %x\n",lat,lon,bioma);
+
+                    map.set(lat,lon).bioma = bioma;
+
+                }
+            }
+
+
+        // Adjust the estuaries (oceans with rivers that flow into them)
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+            {
+                if (map(lat,lon).code==OCEAN && map(lat,lon).bioma==RIVER)
+                {
+                    int biom = 0xa0;  // 0xa0 is RIVER
+                    int b1 = (map.west(lat,lon).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
+                    int b2 = (map.south(lat,lon).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
+                    int b3 = (map.east(lat,lon).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
+                    int b4 = (map.north(lat,lon).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
+
+                    //printf(" %x %x %x %x: %x\n",b4,b3,b2,b1, b4<<3 | b3<<2 | b2<<1 | b1);
+
+                    int val = (b4<<3 | b3<<2 | b2<<1 | b1);
+
+                    if (b1) map.set(lat,lon).bioma = RIVER_MOUTH_W;
+                    if (b2) map.set(lat,lon).bioma = RIVER_MOUTH_S;
+                    if (b3) map.set(lat,lon).bioma = RIVER_MOUTH_E;
+                    if (b4) map.set(lat,lon).bioma = RIVER_MOUTH_N;
+
+                }
+            }
+    }
+
+
+    // Summary of the world: how much of it is land.
+    {
+        int landcount = 0;
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+                if (map(lat,lon).code==LAND) landcount++;
+        int totalcells = (map.maxlat-map.minlat)*(map.maxlon-map.minlon);
+        printf("Generated world: %d land cells of %d (%d%%)\n",landcount,totalcells,landcount*100/totalcells);
+    }
+
+    printf("Detected %d landmasses\n",(int)findBodies(LAND).size());
+
+    // Landlocked oceans become the LAKE bioma (same rule as bunmei).
+    std::vector<std::vector<coordinate>> oceanbodies = findBodies(OCEAN);
+    int lakecount = 0;
+    int lakecells = 0;
+    for (auto &body : oceanbodies)
+    {
+        if ((int)body.size() <= LANDLOCKED_OCEAN_MAX_SIZE)
+        {
+            lakecells += tagLakeCells(body);
+            lakecount++;
+        }
+    }
+    printf("Detected %d lake(s) from landlocked oceans (%d tiles tagged)\n", lakecount, lakecells);
+
+    assignProductionRates(map);
+    fflush(stdout);
+}

@@ -1,10 +1,19 @@
 #ifndef ENGINE_H
 #define ENGINE_H
 
+// The game rules (bunmei's engine.h).  Only the civilizations section is ported so far.
+// Part of the engine (SCS): no graphics, no sound headers.
+
+#include <vector>
+
 #include "Faction.h"
-#include "City.h"
-#include "units/Unit.h"
-#include "units/Ship.h"
+#include "coordinate.h"
+#include "mapmodel.h"
+
+class Unit;
+class City;
+class BuildableFactory;
+class Ship;
 
 // Whether a unit of faction f_id may step onto cell, and whether doing so seizes it.  Free
 // land and the mover's own land are always ENTER_AND_CLAIM (claiming your own land again just
@@ -14,40 +23,38 @@
 // the mover in but leaves the tile with its original owner, and neither blocks the move.
 enum class LandEntry { BLOCKED, ENTER, ENTER_AND_CLAIM };
 
-// Fills every tile's base production rates from the productionrates tables (tiles.h). Call it
-// on a freshly generated map and again after loading one -- loadMap() does the latter itself.
-// Idempotent. See the note on the definition.
-// One turn of the world: every unit refreshed, every city grown/fed/producing, trade
-// converted, research advanced, fog updated, then every faction made ready again. Lives here
-// because engine.cpp is the one file all three builds link (game, simulator, testcases) --
-// there is exactly one endOfYear now, where the game and the simulator used to keep copies
-// that had drifted apart.
+// ---- The turn (bunmei's engine.cpp; update() itself is in each main, as bunmei) ----
+// One turn of the world (bunmei's endOfYear()): units (moves, pending moves, first contact,
+// salaries), cities (production, growth, building, abandonment), culture, prosperity, research.
 void endOfYear();
-
 // First contact: a unit meeting a human faction's units offers peace through the selector.
 // A no-op when the other side is an autoPlayer, which is every faction in the simulator.
 void checkUnitMeetings(Unit* u);
+bool noMoreMovementsLeft(int fid);
+void setUpFaction();
+bool endOfTurnForAllFactions();
+// Runs every queued CommandOrder (coordinator.h): every order bunmei has, each re-checking its inputs.
+void processCommandOrders();
+// The active unit, if it is working on a land improvement, spends its turn on it; when the
+// effort is done the finalize command (BuildRoad...) is pushed for its tile.
+void processWork();
 
-void assignProductionRates(Map &mmp);
+// ---- Research (bunmei's engine.cpp; the graph itself is technologies.h) ----
+// Ask faction `factionId` what to research next. autoPlayer factions roll a random Frontier
+// technology; a human one gets the controller.query selector. By default it only asks when the
+// faction needs asking (no target yet, or the one it had left the Frontier); `force` asks even
+// when the current target is still valid, which is what endOfYear() does after a discovery --
+// the Frontier just widened, so the choice is worth revisiting.  Also called when a faction
+// founds its first city.
+void chooseResearch(int factionId, bool force = false);
 
-// Fog of war (mapcell::visible, per faction, saved with the map): reveal what one unit can
-// see, or what every unit can see. Call the second after setting up or loading a world and
-// once per turn; the movement path calls the first itself. See the note on the definition --
-// this used to be done by the renderer.
-void revealAround(Unit* unit);
-void updateFogOfWar();
-
-// Culture (README.md Culture section): every year each city's CULTURE heats the land around it,
-// Q / (CULTURE_K * (d+1)^2) with d the unit-movement path over land, and a faction whose share
-// of a tile's heat passes CULTURE_ALLEGIANCE takes the tile the way an army would. Spends every
-// city's CULTURE. Called from endOfYear(). The two tuning constants are a first guess.
-#define CULTURE_K           1.0f
-#define CULTURE_THRESHOLD   0.25f
-#define CULTURE_ALLEGIANCE  0.5f
-void spreadCulture();
-
-int getNextCityId();
-int getNextUnitId();
+// ---- Land improvements (bunmei's engine.cpp) ----
+// Irrigation needs a water source on one of the four orthogonal neighbours of (lat,lon): a
+// RIVER tile (any variant, estuaries included), a LAKE, an OASIS resource, or a tile that is
+// already irrigated (irrigation extends as a network). lat/lon are REAL map coordinates --
+// the neighbours are read with map.peek(), never the screen-space map.north/south/east/west,
+// which would add the viewing faction's map offset.
+bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon);
 
 // ---- Civilizations: the table factions are made from, and how they arise and are lost ----
 // How many civilizations the table defines.
@@ -65,28 +72,90 @@ int findFactionDefinition(const char* name);
 std::vector<int> pickStartingCivilizations(int count, int selected);
 // A faction's starting units (Settler, Warrior, Settler) on tile c, REAL coordinates.
 void placeFactionUnits(Faction* f, coordinate c);
-// The welcome every faction gets when it starts the game or arises later: the message, and
-// its song when a human plays it.
+// The welcome message for the faction, and its song if a human plays it.
 void welcomeFaction(Faction* f);
 // True when faction f_id has no cities and no units left.
 bool factionIsLost(int f_id);
 // Pushes a RemoveFactionOrder when f_id has just lost its last city and unit. Called wherever
 // a unit is deleted or a city is abandoned or changes hands.
 void checkFactionLost(int f_id);
-int nextUnitId(int faction);
+
+// ---- Fog of war ----
+// Marks visible, for the unit's faction, every tile within its vision range. REAL coordinates.
+void revealAround(Unit* unit);
+// Every unit reveals its surroundings (world setup, and once per turn in bunmei's endOfYear()).
+void updateFogOfWar();
+
+// ---- Units ----
+// Makes u the active unit (coordinator.a_u_id) and wakes it: unfortified, unsentried, and a
+// working unit stops working.  Shared by the map-view unit click (usercontrols.cpp).
+void activateUnit(Unit* u);
+// The next unit of f_id that can still move this turn (round robin), CONTROLLING_NONE if none.
 int nextMovableUnitId(int f_id);
+// Cost in movement points of moving from a tile onto an adjacent one (real coordinates).
+float travelCost(int fromlat, int fromlon, int tolat, int tolon);
+LandEntry evaluateLandEntry(int f_id, mapcell &cell);
+void completePendingMove(Unit* unit);
+void switchUnitIfNoMovesLeft();
+// Lat, lon are expressed in real map units.
+void moveUnit(Unit* unit, int lat, int lon);
 
-City* findCityAt(int lat, int lon);
-
+// ---- Combat (bunmei's engine.cpp) ----
+// The unit of another faction on lat,lon that defends it (the last one found), and how many
+// there are.
+Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id);
+// Moving onto a hostile (landSeizure) owned tile with a unit on it is an attack: the higher of
+// attack vs defense wins, a tie is a coin flip.  The loser is destroyed (its animation, then
+// cleanUnits()); a winning attacker takes the tile, or steps back when a city or more defenders
+// remain there.  Returns true when the move was a battle.  forceBreak: stop the move (a unit
+// with no attack power).
+bool attack(Unit* attacker, int lat, int lon, bool &forceBreak);
+// A land unit moving into an undefended hostile city takes it, with every unit caught inside.
+bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak);
+// ---- Commerce and naval moves (bunmei's engine.cpp) ----
 // The city a faction's trade coins come from / go to (its capital, else its first city,
 // else nullptr) -- the engine has no persistent per-faction coin pot.
 City* factionTreasury(int faction_id);
+// A human Transport stepping onto a foreign city's tile at PEACE or better opens the
+// commerce screen (controller.view = 4) instead of moving; returns true when it handled it.
+bool engageTrade(Unit* unit, int lat, int lon);
+// The last naval unit on lat,lon, nullptr if none.
+Ship* findNavalUnit(int lat, int lon);
+// A land unit boards the ship on lat,lon (sentried, moves 0), if it is Shippable and there is room.
+bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon);
+// The ACTIVE ship moving onto free land unloads one passenger unit there (cargo stays aboard).
+bool land(Unit* navalunit, int lat, int lon);
+// A ship entering a city of its own faction docks there and every passenger unit gets off.
+bool dockInCity(Unit* navalunit, int lat, int lon);
+
+// Deletes the units whose destroy animation ended (Unit::isMarkedForDeletion()); a faction
+// left with nothing is lost.  Every tick, from update().
+void cleanUnits();
+bool moveForward(Unit* unit, int lat, int lon);
+// One more than the highest unit id in `units` (ids are never reused while a unit lives).
+int getNextUnitId();
+// The id of the first unit of `faction` found in `units`, 0 when it has none.
+int nextUnitId(int faction);
+// The faction of the nearest unit of ANOTHER faction within radius tiles of unitId, -1 if none.
+int findNearbyEnemyFactionId(int unitId, int radius);
+
+// ---- Cities (bunmei's engine.cpp) ----
+// Culture (README.md Culture section): every year each city's CULTURE heats the land around it,
+// Q / (CULTURE_K * (d+1)^2) with d the unit-movement path over land, and a faction whose share
+// of a tile's heat passes CULTURE_ALLEGIANCE takes the tile the way an army would. Spends every
+// city's CULTURE. Called from endOfYear(). The two tuning constants are a first guess.
+#define CULTURE_K           1.0f
+#define CULTURE_THRESHOLD   0.25f
+#define CULTURE_ALLEGIANCE  0.5f
+void spreadCulture();
+
+int getNextCityId();
+City* findCityAt(int lat, int lon);
 
 // What a city gains this turn of COINS / SCIENCE / CULTURE by converting its TRADE at the
 // faction's fundamental rates (0 for any other resource). Add it to getProductionRate() --
 // it is the bulk of those three but not all of it -- see the note on the definition.
 int cityTradeConversionRate(City* city, int r_id);
-Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id);
 
 // The factory for one BuildableId (buildable.h), or nullptr if no such buildable exists.
 // The registry it looks in is the single list of what the game can build; a factory is
@@ -101,70 +170,19 @@ std::vector<BuildableFactory*> allBuildableFactories();
 // list (e.g. Command::PopulateBuildableOrder) must clear() before calling.
 void populateCityBuildables(City* city);
 
-// Ask faction `factionId` what to research next. autoPlayer factions roll a random Frontier
-// technology; a human one gets the controller.query selector. By default it only asks when the
-// faction needs asking (no target yet, or the one it had left the Frontier); `force` asks even
-// when the current target is still valid, which is what endOfYear() does after a discovery --
-// the Frontier just widened, so the choice is worth revisiting. Also called when a faction
-// founds its first city.
-void chooseResearch(int factionId, bool force = false);
-
 // Runs every Building in the city once for the year: a building that consumes commodities
 // (Building::getConsumptionRate > 0 over ALL_COMMODITIES) and produces mfg goods
 // (Building::getProductionRate > 0 over ALL_MFG_GOODS) -- e.g. a Factory turning iron into
 // tools -- deducts its inputs from city->resources and adds its outputs to city->resources,
 // but only if the city stocks enough of every input; a building short even one input
-// produces and consumes nothing that year.  Called from bunmei.cpp's endOfYear().
+// produces and consumes nothing that year.  Called from endOfYear().
 void operateCityBuildings(City* c);
 
-// Irrigation needs a water source on one of the four orthogonal neighbours of (lat,lon): a
-// RIVER tile (any variant, estuaries included), a LAKE, an OASIS resource, or a tile that is
-// already irrigated (irrigation extends as a network). lat/lon are REAL map coordinates --
-// the neighbours are read with map.peek(), never the screen-space map.north/south/east/west,
-// which would add the viewing faction's map offset.
-bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon);
-
-// Tags one landlocked ocean body (gamekernel.cpp's findOceanBodies) as LAKE, so irrigation can
-// use it. Plain open water only -- bioma 0 or OCEANBIOMA; a river mouth is left alone.
-// Returns the number of cells changed.
-int tagLakeCells(const std::vector<coordinate>& body);
-
-int findNearbyEnemyFactionId(int unitId, int radius);
-
-// Makes u the active/selectable unit (coordinator.a_u_id) and wakes it out of whatever
-// passive state it was in: a fortified/sentried unit packs up/wakes up, a working one
-// (isWorking()) has its improvement interrupted (Unit::completed(), no finalize command --
-// a later order starts the effort over from scratch).  Shared by the map-view unit click
-// (usercontrols.cpp) and the city screen's stationed-unit icons (cityscreenui.cpp).
-void activateUnit(Unit* u);
-
-bool noMoreMovementsLeft(int fid);
+// Every turn (setUpFaction(), update()): faction pop and coins recomputed from the cities, each
+// city's defended flag, its centre tile and its working-tile allowance.
 void reSetCities();
-void setUpFaction();
-bool endOfTurnForAllFactions();
 
-LandEntry evaluateLandEntry(int f_id, mapcell &cell);
-void completePendingMove(Unit* unit);
-
-void cleanUnits();
-
-void processCommandOrders();
-void processWork();
-
-void switchUnitIfNoMovesLeft();
-void moveUnit(Unit* unit, int lat, int lon);
-Ship* findNavalUnit(int lat, int lon);
-bool dockInCity(Unit* navalunit, int lat, int lon);
-bool land(Unit* navalunit, int lat, int lon);
-bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon);
-bool moveForward(Unit* unit, int lat, int lon);
-bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak);
-bool attack(Unit* attacker, int lat, int lon, bool &forceBreak);
-
-// A human Transport stepping onto a foreign city's tile at PEACE or better opens the
-// commerce screen (controller.view = 4) instead of moving; returns true when it handled it.
-bool engageTrade(Unit* unit, int lat, int lon);
-
+// Commodities and manufactured goods are capped per city (300, more with storage perks).
 void capResources(City* c);
 
 #endif // ENGINE_H

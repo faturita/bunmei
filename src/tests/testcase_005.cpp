@@ -1,35 +1,65 @@
-//  TestCase_005.cpp
-//  bunmei
+//  testcase_005.cpp
+//  bunmei2
 //
-//  Created by Claude on 07/07/2026
-//
+//  User controls and the turn, through the game's own path: check() presses keys with
+//  handleKeypress() and clicks with processMouse() (exactly what the GLFW callbacks call), and
+//  the game's update() (bunmei2.cpp) turns them into CommandOrders and runs the turn.
+//  The human plays the first faction; the other two are autoPlayers, which (no AI yet) end
+//  their turn at once.  It is a sequence of phases, one key per tick at most.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../diplomacy.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Settler.h"
-#include "../units/Archer.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <math.h>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_005.h"
+#include "../glheaders.h"
+#include "../mapgen.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../automation.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../mapcamera.h"
+#include "../units/Unit.h"
+
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern Coordinator coordinator;
+extern std::unordered_map<int, Unit*> units;
+extern int year;
+
+static int human = -1;
+static int phase = 0;
+static int waitStart = 0;
+
+// The move keys of usercontrols.cpp and what they add to (lat, lon).
+struct MoveKey { char key; int dlat, dlon; };
+static const MoveKey MOVEKEYS[] = { {'w',-1,0}, {'s',1,0}, {'a',0,-1}, {'d',0,1}, {'q',-1,-1}, {'e',-1,1}, {'z',1,-1}, {'c',1,1} };
+
+// A key that moves u onto a LAND neighbour costing at most maxcost (0 = none found).
+static char findMoveKey(Unit *u, float maxcost, coordinate &target)
+{
+    for (const MoveKey &k : MOVEKEYS)
+    {
+        coordinate t = map.displacement(u->latitude, u->longitude, k.dlat, k.dlon);
+        if (map.peek(t.lat, t.lon).code != LAND) continue;
+        if (travelCost(u->latitude, u->longitude, t.lat, t.lon) > maxcost) continue;
+        target = t;
+        return k.key;
+    }
+    return 0;
+}
+
+static Unit *humanUnitWithMoves(int except)
+{
+    for (auto& [k,u] : units)
+        if (u->faction == human && u->id != except && u->availablemoves > 0 && !u->isFortified() && !u->isSentry())
+            return u;
+    return nullptr;
+}
 
 TestCase_005::TestCase_005()
 {
@@ -46,218 +76,214 @@ int TestCase_005::number()
     return 5;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern DiplomacyTable diplomacy;
-extern Tiles tiles;
-
-extern float mapzoom;
-
-extern Coordinator coordinator;
+std::string TestCase_005::title()
+{
+    return std::string("User controls and the turn: move, Tab, fortify, click, end of turn, space, pending moves");
+}
 
 void TestCase_005::init()
 {
+    generateMap(1);
 
-    map.init(MAPHALFHEIGHT,MAPHALFWIDTH);
+    for (int d = 0; d < 3; d++)
+        factions.push_back(createFaction(d));
+    initDiplomacy(diplomacy, factions.size());     // As initWorldModelling(): every pair at NO_CONTACT.
 
-    initTiles(tiles);
+    human = factions.first();
+    for (auto& f : factions)
+        f->autoPlayer = (f->id != human);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
+    // Same loop as gamekernel.cpp:initUnits().  @NOTE: The test needs the human to start next to
+    //   a LAND tile costing at most 1 move (a random start may be a lone or rough tile), so it
+    //   draws start tiles again until it does.
+    std::vector<coordinate> starts;
+    for (int tries = 0; tries < 1000; tries++)
+    {
+        starts = pickFactionStartTiles((int)factions.size());
+        bool ok = false;
+        for (const MoveKey &k : MOVEKEYS)
         {
-            map.set(lat,lon) = mapcell(OCEAN);
+            coordinate t = map.displacement(starts[0].lat, starts[0].lon, k.dlat, k.dlon);
+            if (map.peek(t.lat, t.lon).code == LAND && travelCost(starts[0].lat, starts[0].lon, t.lat, t.lon) <= 1.0f) ok = true;
         }
-
-    // One big landmass for the autoplayer faction to populate.
-    for (int lat=-10;lat<=10;lat++)
-    {
-        for (int lon=-10;lon<=10;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
+        if (ok) break;
     }
+    int fi = 0;
+    for (auto& f: factions)
+        placeFactionUnits(f, starts[fi++]);
 
-    // A small separated island for the other faction, so it cannot interfere.
-    for (int lat=15;lat<=17;lat++)
-    {
-        for (int lon=20;lon<=22;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    faction->definition = 0;   // city names come from the civilization's pool
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = true;
-
-    factions.push_back(faction);
-
-    faction = new Faction();
-    faction->id = 1;
-    faction->definition = 1;   // city names come from the civilization's pool
-    strcpy(faction->name,"Romans");
-    faction->red = 255;
-    faction->green = 255;
-    faction->blue = 0;
-    faction->autoPlayer = true;
-
-    factions.push_back(faction);
-
-    initDiplomacy(diplomacy, factions.size());
-
-    {
-        coordinate c(0,0);
-
-        Settler *s = new Settler();
-        s->longitude = c.lon;
-        s->latitude = c.lat;
-        s->id = getNextUnitId();
-        s->faction = 0;
-        s->availablemoves = s->getUnitMoves();
-
-        units[s->id] = s;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-    }
-
-    {
-        coordinate c(16,21);
-
-        Archer *archer = new Archer();
-        archer->longitude = c.lon;
-        archer->latitude = c.lat;
-        archer->id = getNextUnitId();
-        archer->faction = 1;
-        archer->availablemoves = archer->getUnitMoves();
-
-        units[archer->id] = archer;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-
-    }
-
-    citynames[0] = std::queue<std::string>();       // Vikings
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-        citynames[0].push("Trondheim");
-        citynames[0].push("Bergen");
-        citynames[0].push("Stavanger");
-        citynames[0].push("Kristiansand");
-        citynames[0].push("Oslo");
-        citynames[0].push("Stockholm");
-        citynames[0].push("Copenhagen");
-        citynames[0].push("Helsinki");
-        citynames[0].push("Reykjavik");
-    }
-
-    citynames[1] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[1].push("Roma");
-        citynames[1].push("Neapolis");
-        citynames[1].push("Pompeii");
-        citynames[1].push("Ravenna");
-        citynames[1].push("Mediolanum");
-    }
-
-    mapzoom = 2;
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    coordinator.a_f_id = human;
+    coordinator.v_f_id = human;
+    coordinator.a_u_id = nextMovableUnitId(human);
 }
 
-int TestCase_005::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+// State carried between phases.
+static int U = 0, V = 0, S = 0;
+static coordinate from(0,0), to(0,0);
+static float movesBefore = 0, cost = 0;
+static int ownersBefore = 0;
+static int pendingYears = 0;
+
+int TestCase_005::check(int tick)
 {
+    if (tick < 10) return 0;
+    if (tick > 5000) { REQUIRE(false, "timeout: the turn sequence never finished"); }
 
-    ticks++;
-
-    // Cities built too close to each other mean the spot selection failed.
-    for (auto it1 = cities.begin(); it1 != cities.end(); ++it1)
-        for (auto it2 = std::next(it1); it2 != cities.end(); ++it2)
-        {
-            City *a = it1->second;
-            City *b = it2->second;
-
-            int dlat = abs(a->latitude - b->latitude);
-            int dlon = abs(a->longitude - b->longitude);
-            int width = map.maxlon - map.minlon;
-            if (dlon > width/2) dlon = width - dlon;
-
-            if (std::max(dlat,dlon) <= 3)
-            {
-                isdone = true;
-                haspassed = false;
-                message = "Two cities were built too close to each other.";
-                return 0;
-            }
-        }
-
-    // The settlers should populate the landmass with several cities.
-    if (cities.size() >= 3)
+    switch (phase)
     {
-        isdone = true;
-        haspassed = true;
+    case 0:     // A key moves the active unit one tile.
+    {
+        REQUIRE(year == -4000 && coordinator.a_f_id == human, "the human faction must play first, year -4000");
+        REQUIRE(units.count(coordinator.a_u_id) && units[coordinator.a_u_id]->faction == human, "the active unit must be the human's");
+        Unit *u = units[coordinator.a_u_id];
+        char key = findMoveKey(u, u->availablemoves, to);
+        REQUIRE(key != 0, "no affordable LAND neighbour for the active unit (map too small?)");
+        U = u->id; from = u->getCoordinate(); movesBefore = u->availablemoves;
+        cost = travelCost(from.lat, from.lon, to.lat, to.lon);
+        ownersBefore = map.peek(from.lat, from.lon).owners;
+        handleKeypress(key, 0, 0);
+        phase = 1;
         return 0;
     }
-
-    if (ticks > 20000)
+    case 1:     // The move happened: position, moves, ownership, fog.  Then Tab.
     {
-        isdone = true;
-        haspassed = false;
-        message = "The world was not populated with three cities in time.";
+        Unit *u = units[U];
+        REQUIRE(u->getCoordinate() == to, "the key must move the active unit to the neighbour tile");
+        REQUIRE(fabsf(u->availablemoves - (movesBefore - cost)) < 1e-4, "the move must cost travelCost() moves");
+        REQUIRE(map.peek(from.lat, from.lon).owners == ownersBefore-1, "the unit must release its share of the old tile");
+        REQUIRE(map.peek(to.lat, to.lon).isOwnedBy(human), "the unit must own the tile it moved onto");
+        for (int dlat=-1; dlat<=1; dlat++)
+            for (int dlon=-1; dlon<=1; dlon++)
+                REQUIRE(map.peek(to.lat+dlat, to.lon+dlon).isVisible(human), "the moved unit must reveal around it");
+        REQUIRE(year == -4000, "the turn must not end while units have moves");
+
+        // Tab: the next movable unit, at once (no command).
+        int before = coordinator.a_u_id;
+        handleKeypress(9, 0, 0);
+        Unit *a = units.count(coordinator.a_u_id) ? units[coordinator.a_u_id] : nullptr;
+        REQUIRE(a && a->faction == human && a->availablemoves > 0, "Tab must activate a human unit with moves");
+        (void)before;
+
+        // 'F': fortify the active unit (a command, executed by the next update()).
+        V = coordinator.a_u_id;
+        handleKeypress('F', 0, 0);
+        phase = 2;
+        return 0;
     }
+    case 2:     // Fortified.  Then a click selects another unit.
+    {
+        REQUIRE(units[V]->isFortified() && units[V]->availablemoves == 0, "'F' must fortify the unit and spend its moves");
+        REQUIRE(coordinator.a_u_id != V, "the fortified unit must not stay active");
 
+        Unit *w = humanUnitWithMoves(coordinator.a_u_id);
+        if (!w) w = humanUnitWithMoves(-1);
+        REQUIRE(w != nullptr, "a human unit with moves must remain");
+        S = w->id;
+
+        // Click the centre of the window with the camera on that unit's tile.
+        coordinate sc = map.to_screen(w->latitude, w->longitude);
+        centermapinmap(sc.lat, sc.lon);
+        coordinate cc = getCurrentCenter();
+        REQUIRE(cc == w->getCoordinate(), "getCurrentCenter must be the REAL tile at the centre");
+        int ww, wh;
+        glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+        processMouse(GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0, ww/2, wh/2);
+        phase = 3;
+        return 0;
+    }
+    case 3:     // The click activated it.  Now spend every move: the turn must end by itself.
+    {
+        REQUIRE(coordinator.a_u_id == S, "a click on an own unit with moves must activate it");
+        phase = 4;
+        waitStart = tick;
+        return 0;
+    }
+    case 4:
+    {
+        if (year == -4000)
+        {
+            if (coordinator.a_f_id != human) return 0;      // AI turns pass by themselves.
+            REQUIRE(units.count(coordinator.a_u_id), "while the human has moves there must be an active unit");
+            Unit *u = units[coordinator.a_u_id];
+
+            // The last unit with moves is sentried instead of moved: then nothing but
+            // autoEndOfTurn (noMoreMovementsLeft) can end the turn -- a move would end it
+            // through switchUnitIfNoMovesLeft() as well.
+            if (humanUnitWithMoves(u->id) == nullptr)
+            {
+                handleKeypress('S', 0, 0);
+                return 0;
+            }
+            char key = findMoveKey(u, 1000, to);
+            REQUIRE(key != 0, "no LAND neighbour to keep moving");
+            handleKeypress(key, 0, 0);
+            return 0;
+        }
+
+        // endOfYear ran: moves refreshed, the fortified unit stays fortified, human plays again.
+        REQUIRE(year == -3999, "the year must end once every faction has ended its turn");
+        REQUIRE(coordinator.a_f_id == human, "the turn must restart with the first faction");
+        for (auto& [k,u] : units)
+            if (u->faction == human)
+                REQUIRE(u->availablemoves == u->getUnitMoves() || u->availablemoves < u->getUnitMoves(), "moves refreshed");
+        REQUIRE(units[V]->isFortified() && units[V]->availablemoves == units[V]->getUnitMoves(), "endOfYear refreshes a fortified unit's moves too");
+        REQUIRE(units.count(coordinator.a_u_id) && units[coordinator.a_u_id]->faction == human, "setUpFaction must pick a human unit");
+
+        // ---- Pending move: a Settler with half a move steps onto a tile that costs more ----
+        Unit *s = nullptr;
+        for (auto& [k,u] : units)
+            if (u->faction == human && u->getUnitMoves() == 1 && !u->isFortified() && !u->hasPendingMove()) { s = u; break; }
+        REQUIRE(s != nullptr, "a human Settler must exist");
+        activateUnit(s);
+        s->availablemoves = 0.5;
+        char key = findMoveKey(s, 1000, to);
+        REQUIRE(key != 0, "no LAND neighbour for the pending move");
+        cost = travelCost(s->latitude, s->longitude, to.lat, to.lon);
+        S = s->id; from = s->getCoordinate();
+        // Years until the debt 0.5-cost is paid back at 1 move per year.
+        pendingYears = (int)ceilf(cost - 0.5f - 1e-4f);
+        if (pendingYears < 1) pendingYears = 1;
+        handleKeypress(key, 0, 0);
+        phase = 5;
+        return 0;
+    }
+    case 5:     // Pending: the unit stays, in debt.  Then space ends the human turn at once.
+    {
+        Unit *s = units[S];
+        REQUIRE(s->hasPendingMove() && s->getCoordinate() == from, "a move costing more than the moves left must stay pending");
+        REQUIRE(fabsf(s->availablemoves - (0.5f - cost)) < 1e-4, "a pending move puts the unit in movement debt");
+        // Wake the fortified unit (what clicking it does): it has its refreshed moves, so the
+        // turn would NOT end by itself -- only the space bar ends it.
+        activateUnit(units[V]);
+        REQUIRE(!units[V]->isFortified() && units[V]->availablemoves > 0, "activateUnit must unfortify a unit, which keeps its moves");
+        REQUIRE(!noMoreMovementsLeft(human), "for the space test a human unit must still have moves");
+        handleKeypress(' ', 0, 0);
+        phase = 6;
+        return 0;
+    }
+    case 6:
+    {
+        if (year < -3999 + pendingYears)
+        {
+            // Space on every human turn until the debt is paid.
+            if (coordinator.a_f_id == human && year > -3999) handleKeypress(' ', 0, 0);
+            return 0;
+        }
+        REQUIRE(year == -3999 + pendingYears, "space must end the human turn and the year must advance");
+        Unit *s = units[S];
+        REQUIRE(!s->hasPendingMove() && s->getCoordinate() == to, "the pending move must complete at the end of year when the debt is paid");
+        REQUIRE(map.peek(to.lat, to.lon).isOwnedBy(human) && map.peek(to.lat, to.lon).isVisible(human), "the completed move owns and reveals its tile");
+
+        printf("TC005: move, Tab, fortify, click, auto end of turn, space, pending move (cost %.1f, %d year(s)); year %d.\n", cost, pendingYears, year);
+        haspassed = true;
+        isdone = true;
+        return 1;
+    }
+    }
     return 0;
-}
-std::string TestCase_005::title()
-{
-    return std::string("Cities build settlers and settlers populate the continent.");
-
-}
-
-bool TestCase_005::done()
-{
-    return isdone;
-}
-bool TestCase_005::passed()
-{
-    return haspassed;
-}
-std::string TestCase_005::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

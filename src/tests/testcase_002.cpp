@@ -1,34 +1,25 @@
-//  TestCase_002.cpp
-//  bunmei
+//  testcase_002.cpp
+//  bunmei2
 //
-//  Created by Rodrigo Ramele on 07/09/2021
-//
+//  Factions, as initFactions() (gamekernel.cpp) builds them: pickStartingCivilizations() gives
+//  `count` distinct rows and always includes the -faction row; createFaction() copies the table
+//  row; Factions ids are continuous and never reused; initNaming() names cities for every row.
+//  initFactions() itself is not linked in the testcase build (as in bunmei): live runs cover it.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <set>
+#include <queue>
+#include <string>
+#include <unordered_map>
 
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Settler.h"
-#include "../units/Archer.h"
-#include "../units/Chariot.h"
-#include "../engine.h"
+#include "testcase_002.h"
+#include "../mapgen.h"
 #include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
 
-#include "TestCase_002.h"
+extern std::unordered_map<int,std::queue<std::string>> citynames;
 
 TestCase_002::TestCase_002()
 {
@@ -42,262 +33,74 @@ TestCase_002::~TestCase_002()
 
 int TestCase_002::number()
 {
-    return 002;
+    return 2;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
-
-extern int mapzoom;
-
-extern Coordinator coordinator;
+std::string TestCase_002::title()
+{
+    return std::string("Factions: civilization table, -civs/-faction start set, ids, city names");
+}
 
 void TestCase_002::init()
 {
-
-    map.init();
-
-    initTiles(tiles);
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    for (int lat=-10;lat<=10;lat++)
-    {
-        for (int lon=-10;lon<=10;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-     // Pick a random number and use it to seed the land masses.
-    /**int r=getRandomInteger(2,15);
-
-    for(int i=0;i<r;i++)
-    {
-        int lat = getRandomInteger(map.minlat,map.maxlat-1);
-        int lon = getRandomInteger(map.minlon,map.maxlon-1);
-
-        while (getRandomInteger(0,100)>2)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-            int dir=getRandomInteger(0,3);
-            if (dir==0) lat-=1;
-            if (dir==1) lat+=1;
-            if (dir==2) lon+=1;
-            if (dir==3) lon-=1;
-
-        }
-    }
-
-    // Fill in randomly the land masses with land.
-    int energy = 100000;
-    for(int rep=0;rep<5000;rep++)
-    {
-        int lat = getRandomInteger(map.minlat,map.maxlat-1);
-        int lon = getRandomInteger(map.minlon,map.maxlon-1);
-
-        int north,south,east,west;
-        north = map(lat-1,lon).code;
-        south = map(lat+1,lon).code;
-        east  = map(lat,lon+1).code;
-        west  = map(lat,lon-1).code;
-
-        if (energy>0) if ((south+north+east+west)>=1)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-            energy--;
-        }
-    }   **/
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
-
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
-    
-    factions.push_back(faction);
-
-    faction = new Faction();
-    faction->id = 1;
-    strcpy(faction->name,"Romans");
-    faction->red = 255;
-    faction->green = 255;
-    faction->blue = 0;
-    faction->autoPlayer = false;
-    
-    factions.push_back(faction);
-
-    {
-        coordinate c(0,0);
-
-        Chariot *chariot = new Chariot();
-        chariot->longitude = c.lon;
-        chariot->latitude = c.lat;
-        chariot->id = getNextUnitId();
-        chariot->faction = 0;
-        chariot->availablemoves = chariot->getUnitMoves();
-
-        units[chariot->id] = chariot;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-        c = coordinate(-3,-3);
-        chariot = new Chariot();
-        chariot->longitude = c.lon;
-        chariot->latitude = c.lat;
-        chariot->id = getNextUnitId();
-        chariot->faction = 0;
-        chariot->availablemoves = chariot->getUnitMoves();
-
-        units[chariot->id] = chariot;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-
-    }
-
-    {
-        coordinate c(1,1);
-
-        Archer *archer = new Archer();
-        archer->longitude = c.lon;
-        archer->latitude = c.lat;
-        archer->id = getNextUnitId();
-        archer->faction = 1;
-        archer->availablemoves = archer->getUnitMoves();
-
-        units[archer->id] = archer;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-
-        archer = new Archer();
-        archer->longitude = c.lon;
-        archer->latitude = c.lat;
-        archer->id = getNextUnitId();
-        archer->faction = 1;
-        archer->availablemoves = archer->getUnitMoves();
-
-        units[archer->id] = archer;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-
-        Settler *settler = new Settler();
-        settler->longitude = c.lon;
-        settler->latitude = c.lat;
-        settler->id = getNextUnitId();
-        settler->faction = 1;
-        settler->availablemoves = settler->getUnitMoves();
-
-        units[settler->id] = settler;
-        map.set(c.lat,c.lon).setOwnedBy(1);
-
-    }
-
-    citynames[0] = std::queue<std::string>();       // Vikings
-
-    citynames[0].push("Kattegate");
-    citynames[0].push("Jorvik");
-    citynames[0].push("Hedeby");
-    citynames[0].push("Trondheim");
-    citynames[0].push("Bergen");
-    citynames[0].push("Stavanger");
-    citynames[0].push("Kristiansand");
-    citynames[0].push("Oslo");
-    citynames[0].push("Stockholm");
-    citynames[0].push("Copenhagen");
-    citynames[0].push("Helsinki");
-    citynames[0].push("Reykjavik");
-
-    citynames[1] = std::queue<std::string>();      
-
-    citynames[1].push("Kattegate");
-    citynames[1].push("Jorvik");
-    citynames[1].push("Hedeby");
-    citynames[1].push("Trondheim");
-    citynames[1].push("Bergen");
-    citynames[1].push("Stavanger");
-    citynames[1].push("Kristiansand");
-    citynames[1].push("Oslo");
-    citynames[1].push("Stockholm");
-    citynames[1].push("Copenhagen");
-    citynames[1].push("Helsinki");
-    citynames[1].push("Reykjavik");
-
-    mapzoom = 2;
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    generateMap(1);     // The game main needs a map to draw.
 }
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; return 0; }
 
 int TestCase_002::check(int year)
 {
+    if (year < 10)
+        return 0;
 
-    if (ticks==300)
+    isdone = true;
+
+    int rows = numberOfFactionDefinitions();
+    REQUIRE(rows == 18, "the table must define 18 civilizations");
+
+    // -faction: case-insensitive lookup, unknown names are -1.
+    int zulus = findFactionDefinition("zULus");
+    REQUIRE(zulus >= 0 && strcmp(factionDefinitionName(zulus), "Zulus") == 0, "findFactionDefinition must be case-insensitive");
+    REQUIRE(findFactionDefinition("Atlanteans") == -1, "an unknown civilization must be -1");
+
+    // -civs: count distinct rows, and the player's row always plays (many random draws).
+    for (int trial = 0; trial < 500; trial++)
     {
-        units[1]->goTo(1,1);
+        std::vector<int> start = pickStartingCivilizations(5, zulus);
+        std::set<int> distinct(start.begin(), start.end());
+        REQUIRE(start.size() == 5 && distinct.size() == 5, "pickStartingCivilizations must give 5 distinct rows");
+        REQUIRE(distinct.count(zulus) == 1, "the -faction civilization must always be in the starting set");
     }
+    REQUIRE(pickStartingCivilizations(40, -1).size() == (size_t)rows, "asking for more than the table caps at the table");
 
-    if (ticks==500)
-    {
-        units[1]->goTo(1,1);
-    }
+    // createFaction copies its table row.
+    int romans = findFactionDefinition("Romans");
+    Faction *f = createFaction(romans);
+    REQUIRE(strcmp(f->name, "Romans") == 0 && f->definition == romans, "createFaction must copy the name and the row");
+    REQUIRE(f->red == 255 && f->green == 255 && f->blue == 255 && f->song != nullptr, "createFaction must copy colour and song");
 
-    if (ticks==700)
-    {
-        units[1]->goTo(1,1);
-    }
+    // Factions: continuous ids in turn order, never reused after a faction is lost.
+    Factions fs;
+    int a = fs.push_back(createFaction(0)), b = fs.push_back(createFaction(1)), c = fs.push_back(createFaction(2));
+    REQUIRE(a == 0 && b == 1 && c == 2 && fs.first() == 0 && fs.next(0) == 1 && fs.next(2) == -1, "ids must be 0,1,2 in turn order");
+    Faction *lost = fs[1];
+    fs.erase(1);
+    delete lost;
+    REQUIRE(fs.next(0) == 2 && fs.size() == 2 && fs[1] == nullptr, "erase must drop the faction from the turn order");
+    REQUIRE(fs.push_back(createFaction(1)) == 3, "a returning civilization must get a new id");
+    fs.clear();
+    delete f;
 
-    if (ticks==900)
-    {
-        if (units.find(1)!=units.end() && units[1]->latitude==1 && units[1]->longitude==1)
-        {
-            isdone=true;
-            message = std::string("Unit won and moved into the 1,1 tile.");
-            haspassed = true;
-        }
-        else
-        {
-            isdone=true;
-            message = std::string("Unit did not succeed and move into the 1,1 tile (and it should have done so).");
-            haspassed = false;
-        }
-    }
+    // City names for every civilization of the table.
+    initNaming(citynames);
+    for (int d = 0; d < rows; d++)
+        REQUIRE(citynames.count(d) && !citynames[d].empty(), "every civilization must have city names");
 
-    ticks++;
-    return 0;
-}
-std::string TestCase_002::title()
-{
-    return std::string("Check attacking enemy unit.");
-
-}
-
-bool TestCase_002::done()
-{
-    return isdone;
-}
-bool TestCase_002::passed()
-{
-    return haspassed;
-}
-std::string TestCase_002::failedMessage()
-{
-    return message;
+    printf("TC002: 18 civilizations, start sets, ids and city names (%s founds %s first).\n",
+           factionDefinitionName(zulus), citynames[zulus].front().c_str());
+    haspassed = true;
+    return 1;
 }
 
 TestCase *pickTestCase(int testcase)

@@ -1,3 +1,9 @@
+/* automation.cpp -- the automatic player and the path search (bunmei's automation.cpp, verbatim).
+ *
+ * @NOTE: Boost Graph (adjacency_list, dijkstra_shortest_paths) from ../boost, as bunmei.  The
+ *   only changes: map.h -> mapmodel.h, and pickFactionStartTiles()'s comment (bunmei2's
+ *   simulator links gamekernel.cpp, so there is one caller).
+ */
 #include "automation.h"
 
 #include "boost/mpl/and.hpp"
@@ -36,12 +42,12 @@ using boost::phoenix::arg_names::arg1;
 
 #include <iostream>
 
-#include "map.h"
+#include "mapmodel.h"
 #include "units/Unit.h"
 #include "City.h"
 #include "Faction.h"
 #include "resources.h"
-#include "map.h"
+#include "mapmodel.h"
 #include "units/Settler.h"
 #include "engine.h"
 #include "tiles.h"
@@ -866,8 +872,8 @@ void processGoTo()
 
 // `count` DISTINCT random LAND tiles, one per faction start, so two civilizations never
 // begin on the same tile.  Returns fewer than `count` only when the map has fewer land
-// tiles than that (degenerate: far more civs than land).  Shared by gamekernel.cpp and
-// simulate.cpp's initUnits() (they hand-duplicate the init sequence).
+// tiles than that (degenerate: far more civs than land).  Used by gamekernel.cpp's
+// initUnits() (bunmei2's simulator links gamekernel.cpp, so there is one copy only).
 std::vector<coordinate> pickFactionStartTiles(int count)
 {
     std::vector<coordinate> land;

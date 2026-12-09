@@ -1,55 +1,57 @@
-CC = g++
-CFLAGS = -O3 -std=c++17 -w -g -Wall -I/usr/include -I/usr/include/GL -I/System/Library/Frameworks/OpenGL.framework/Headers -I../stk/include -I../boost  -fpermissive
-PROG = bunmei
+CXX = g++
+# Same as bunmei: -O3, -w (no warnings) and -fpermissive.  GLM headers as in keigaiwakusei; GLFW from Homebrew; OpenGL core from the macOS framework (no GLEW).
+# GLUT is linked only for its stroke font data (font/DrawFonts.cpp reads glutStrokeRoman; no GLUT call is made).
+# Sound as in bunmei: STK headers from ../stk/include, libstk installed in /usr/local/lib, CoreAudio.
+CXXFLAGS = -O3 -std=c++17 -w -Wall -fpermissive -MMD -MP -I/Users/rramele/work/glm/ -I/opt/homebrew/include -Isrc -I../stk/include -I../boost
+LDFLAGS = -L/opt/homebrew/lib -lglfw -framework OpenGL -framework GLUT -framework Cocoa -framework IOKit -lstk -lpthread -framework CoreAudio -framework CoreMIDI -framework CoreFoundation
+TARGET = bunmei
 
-SCS = src/savegame.cpp src/md5.cpp src/mapio.cpp src/tiles.cpp src/improvements.cpp src/diplomacy.cpp src/commandorder.cpp src/dialog.cpp src/messages.cpp src/City.cpp src/lodepng.cpp src/openglutils.cpp src/sounds/soundtexture.cpp src/sounds/sounds.cpp src/imageloader.cpp src/commandline.cpp src/profiling.cpp src/camera.cpp src/math/yamathutil.cpp src/math/vec3f.cpp src/font/FontsBitmap.cpp src/font/DrawFonts.cpp src/cityscreenui.cpp src/infoui.cpp src/commerceui.cpp src/marketui.cpp src/hud.cpp src/map.cpp src/usercontrols.cpp src/engine.cpp src/automation.cpp src/dee.cpp src/technologies.cpp $(shell ls src/units/*.cpp) $(shell ls src/buildings/*.cpp)
+# Three builds, as in bunmei:
+#   make                      the game:       engine + graphics/sound + gamekernel.cpp + bunmei.cpp
+#   make testcase TC=001      one testcase:   engine + graphics/sound + bunmei.cpp + tests/tester.cpp + tests/testcase_TC.cpp
+#   make simulate             headless:       engine + gamekernel.cpp + simulate.cpp (no OpenGL, GLFW or STK)
+# SCS is the engine: it must never include graphics or sound, or the simulator stops linking.
+SCS = src/mapgen.cpp src/engine.cpp src/City.cpp $(shell ls src/buildings/*.cpp) src/dee.cpp src/technologies.cpp src/savegame.cpp src/mapio.cpp src/md5.cpp src/commandorder.cpp src/messages.cpp src/diplomacy.cpp src/automation.cpp src/tiles.cpp src/commandline.cpp src/profiling.cpp src/math/yamathutil.cpp src/math/vec3f.cpp $(shell ls src/units/*.cpp)
+GFX = src/maprenderer.cpp src/cityscreenui.cpp src/commerceui.cpp src/marketui.cpp src/infoui.cpp src/improvements.cpp src/usercontrols.cpp src/hud.cpp src/dialog.cpp src/font/DrawFonts.cpp src/intro.cpp src/shaderutils.cpp src/openglutils.cpp src/sounds/soundtexture.cpp src/sounds/sounds.cpp
 
-SSRC = $(SCS) src/gamekernel.cpp src/bunmei.cpp
-OBJS = $(SSRC:.cpp=.o)
+SRC = $(SCS) $(GFX) src/gamekernel.cpp src/bunmei.cpp
+OBJ = $(SRC:.cpp=.o)
 
-TCSRCS = $(SCS) src/bunmei.cpp src/tests/tester.cpp src/tests/testcase.cpp src/tests/testcase_$(TC).cpp
+TCSRCS = $(SCS) $(GFX) src/bunmei.cpp src/tests/tester.cpp src/tests/testcase.cpp src/tests/testcase_$(TC).cpp
 TCOBJS = $(TCSRCS:.cpp=.o)
 
-SSM =  src/gamekernel.cpp src/savegame.cpp src/mapio.cpp src/map.cpp src/md5.cpp src/automation.cpp src/messages.cpp src/improvements.cpp src/commandline.cpp src/diplomacy.cpp src/commandorder.cpp src/math/vec3f.cpp src/math/yamathutil.cpp src/tiles.cpp src/engine.cpp src/City.cpp src/dee.cpp src/technologies.cpp $(shell ls src/units/*.cpp) $(shell ls src/buildings/*.cpp)  src/simulate.cpp
+SSM = $(SCS) src/gamekernel.cpp src/simulate.cpp
 OSSM = $(SSM:.cpp=.o)
 
-ifeq ($(shell uname),Darwin)
-	LIBS = -lstk -lpthread -framework CoreAudio -framework CoreMIDI -framework CoreFoundation -framework OpenGL -framework GLUT
-else
-	LIBS = -L/usr/local/lib -I/usr/local/include -L/usr/lib/x86_64-linux-gnu/ -lGL -lGLU -lglut -pthread -lbsd -lstk -lasound 
-endif
+all: $(TARGET)
 
-all: $(PROG)
+$(TARGET): $(OBJ)
+	$(CXX) -o $(TARGET) $(OBJ) $(LDFLAGS)
 
-$(PROG):	$(OBJS)
-	@echo "Object files are $(OBJS)"
-	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
+# @NOTE: As in bunmei, touch the testcase .cpp when only TC= changes, or make may relink a stale binary.
+testcase: $(TCOBJS)
+	@echo "Building test cases"
+	$(CXX) -o $@ $^ $(LDFLAGS)
 
-# Compile with automatic header dependency tracking: -MMD writes a .d file next to
-# each .o listing every project header it includes, so touching a .h recompiles exactly
-# the .cpp files that use it (no more make clean after a header change).  -MP adds
-# phony targets so deleting a header does not break the build.
+simulate: $(OSSM)
+	@echo "Building simulation"
+	$(CXX) -o $@ $^
+
 %.o: %.cpp
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-DEPS = $(OBJS:.o=.d) $(TCOBJS:.o=.d) $(OSSM:.o=.d)
+DEPS = $(OBJ:.o=.d) $(TCOBJS:.o=.d) $(OSSM:.o=.d)
 -include $(DEPS)
 
+# Same as bunmei's clean.  @NOTE: Also removes the simulator's objects (bunmei's misses simulate.o)
+#   and empties tmp/ (disposable by convention).  Mira never runs it (no rm): faturita does.
 clean:
-	rm -f $(PROG)
-	rm -f $(OBJS)
-	rm -f $(TOBJS)
+	rm -f $(TARGET)
+	rm -f $(OBJ)
 	rm -f $(TCOBJS)
+	rm -f $(OSSM)
 	rm -f testcase
 	rm -f simulate
 	rm -f $(DEPS)
 	rm -f src/tests/testcase_*.d src/tests/testcase_*.o
 	rm -fr tmp/*
-
-testcase:	$(TCOBJS)
-	@echo "Building test cases"
-	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)
-
-simulate:	$(OSSM)
-	@echo "Building simulation"
-	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)

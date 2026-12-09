@@ -41,6 +41,7 @@ FactoryFactory::FactoryFactory()
     id = BUILDABLE_FACTORY;
     strncpy(this->name,"Factory",256);
     addDependencyCode(TECH_INDUSTRIALIZATION);
+    addRequiredAmount(SHIELDS, 200);
 }
 
 Buildable* FactoryFactory::create()
@@ -59,9 +60,9 @@ std::vector<int> FactoryFactory::getRequiredResources()
 std::vector<Resource*> FactoryFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 200)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 200});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

@@ -1,58 +1,52 @@
-//  TestCase_008.cpp
-//  bunmei
+//  testcase_008.cpp
+//  bunmei2
 //
-//  Created by Claude on 08/07/2026
-//
+//  Worker land improvements, from bunmei's TC022 (road over several turns), TC038 (irrigation
+//  rules), TC027 (resource-gated quarry), TC039 (already built) and TC024/TC071 (selecting a
+//  working unit interrupts it).  The orders go in through the keys (handleKeypress()), as a player.
+//    A: 'r' road on grassland, 'I' irrigation beside a river, 'U' quarry on marble: accepted, and
+//       nothing is built at once.  'I' with no water, 'I' on hills (river beside), 'U' without
+//       marble: refused with bunmei's messages.  'r' on a Warrior: ignored (not a Worker).
+//    B: when the workers are idle again (5 years later) the three improvements are on their tiles;
+//       the new irrigation is a water source for its neighbour.
+//    C: 'r' again on the road: "already built".  'M' then ActivateUnitOrder (the unit click):
+//       the work stops and no mine is ever built.
+//  One human faction: the turn ends when every awake unit has spent its moves (autoEndOfTurn).
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_008.h"
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../units/Unit.h"
+#include "../units/Worker.h"
+#include "../units/Warrior.h"
 
-// Read the middle row of the rendered frame and measure the black margins left and right
-// of the map.  Regression check for the far-plane clipping bug: quads placed at negative x
-// (the west half of maps larger than 72 tiles) were silently clipped, leaving a huge black
-// band on the left while the map stayed glued to the right edge.
-static void measureMapMargins(int &leftmargin, int &rightmargin, int &screenwidth)
-{
-    GLint viewport[4];
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    int w = viewport[2], h = viewport[3];
-    std::vector<unsigned char> row(w*4);
-    glReadBuffer(GL_FRONT);
-    glReadPixels(0, h/2, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, row.data());
-    int first=-1, last=-1;
-    for(int x=0;x<w;x++)
-    {
-        if (row[x*4] || row[x*4+1] || row[x*4+2])
-        {
-            if (first<0) first=x;
-            last=x;
-        }
-    }
-    screenwidth = w;
-    leftmargin  = (first<0) ? w : first;
-    rightmargin = (last<0)  ? w : w-1-last;
-}
+extern Map map;
+extern std::unordered_map<int, std::string> tiles;
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern Coordinator coordinator;
+extern std::unordered_map<int, Unit*> units;
+extern std::vector<Message> messages;
+extern ImprovementEffort improvementeffort;
+extern ImprovementResources improvementresources;
+extern ImprovementBiomaRestrictions improvementbiomarestrictions;
+extern int year;
+
+static int vikings = -1;
+static int roadW = -1, riverW = -1, quarryW = -1, dryW = -1, hillsW = -1, noMarbleW = -1, warrior = -1;
+static int startYear = 0;
+static int phase = 0, mark = 0;      // Phases B/C and the tick they started.
 
 TestCase_008::TestCase_008()
 {
@@ -69,223 +63,168 @@ int TestCase_008::number()
     return 8;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
+std::string TestCase_008::title()
+{
+    return std::string("Worker land improvements: Build orders, rules, several turns of work, already built, interrupt");
+}
 
-extern float mapzoom;
-
-extern Coordinator coordinator;
-
-// The test runs on mapsize 2 (144x96), which covers the screen at mapzoom 0.5 (defaultzoom).
-#define TEST_MAPSIZE 2
-
-// The unit is placed far away from the map center.
-#define UNIT_LAT 30
-#define UNIT_LON 55
+template <class T> static Unit* placeUnit(int lat, int lon)
+{
+    T *u = new T();
+    u->latitude = lat;
+    u->longitude = lon;
+    u->id = getNextUnitId();
+    u->faction = vikings;
+    u->availablemoves = u->getUnitMoves();
+    units[u->id] = u;
+    map.set(lat,lon).setOwnedBy(vikings);
+    return u;
+}
 
 void TestCase_008::init()
 {
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
     initTiles(tiles);
+    initMovementCosts(movementcosts);
+    initImprovementEffort(improvementeffort);
+    initImprovementResources(improvementresources);
+    initImprovementBiomaRestrictions(improvementbiomarestrictions);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
+    // A grassland island around the map centre.
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
             map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // A small island far away from the map center.
-    for (int lat=UNIT_LAT-3;lat<=UNIT_LAT+3;lat++)
-    {
-        for (int lon=UNIT_LON-3;lon<=UNIT_LON+3;lon++)
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
         {
             map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    // Reveal the whole map for faction 0: this test verifies map COVERAGE at full zoom out,
-    // not the (per-faction) fog of war, which would leave unexplored tiles black.
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon).setVisible(0);
+            map.set(lat,lon).bioma = GRASSLAND;
         }
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
+    // (-3,0) hills with a river west; (-2,0) grassland with a river west; (4,0) marble.
+    map.set(-3,0).bioma = HILLS;
+    map.set(-3,-1).bioma = RIVER;
+    map.set(-2,-1).bioma = RIVER;
+    map.set(4,0).resource = MARBLE;
 
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    vikings = factions.first();
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    initDiplomacy(diplomacy, factions.size());
 
-    factions.push_back(faction);
+    roadW     = placeUnit<Worker>(0,0)->id;
+    dryW      = placeUnit<Worker>(-5,4)->id;
+    hillsW    = placeUnit<Worker>(-3,0)->id;
+    riverW    = placeUnit<Worker>(-2,0)->id;
+    noMarbleW = placeUnit<Worker>(2,0)->id;
+    quarryW   = placeUnit<Worker>(4,0)->id;
+    warrior   = placeUnit<Warrior>(6,0)->id;
 
-    {
-        coordinate c(UNIT_LAT,UNIT_LON);
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
+            map.set(lat,lon).setVisible(vikings);
 
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-    }
-
-    citynames[0] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-    }
-
-    // Replicate the game start: initMap sets mapzoom=1 and initWorldModelling zooms in
-    // to the standard game zoom (mapzoom 2), the same for every mapsize.
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(UNIT_LAT,UNIT_LON);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = roadW;
 }
 
-int TestCase_008::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+// The player selects unit `id` and presses `key`.
+static void order(int id, char key)
 {
+    coordinator.a_u_id = id;
+    handleKeypress(key, 0, 0);
+}
 
-    ticks++;
+static bool posted(const char *msg)
+{
+    for (auto &m : messages)
+        if (m.msg == msg) return true;
+    return false;
+}
 
-    // The game must start at the standard zoom, independently of the mapsize.
-    if (ticks == 1)
+int TestCase_008::check(int tick)
+{
+    if (tick == 50)
     {
-        if (mapzoom != 2.0f)
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"The game did not start at the standard zoom: mapzoom is %f instead of 2.",mapzoom);
-            message = std::string(msg);
-            return 0;
-        }
+        order(roadW, 'r');
+        order(riverW, 'I');
+        order(quarryW, 'U');
+        order(dryW, 'I');
+        order(hillsW, 'I');
+        order(noMarbleW, 'U');
+        order(warrior, 'r');
     }
-
-    // Phase 1: at the standard zoom the camera is centered on the unit.  Zoom out once.
-    if (ticks == 300)
+    if (tick == 60)
     {
-        coordinate c = getCurrentCenter();
-        if (!(c.lat == UNIT_LAT && c.lon == UNIT_LON))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Standard zoom: center is (%d,%d) instead of the unit (%d,%d).",c.lat,c.lon,UNIT_LAT,UNIT_LON);
-            message = std::string(msg);
-            return 0;
-        }
-        zoommapout();
+        // ---- A ----
+        REQUIRE(units[roadW]->isRoading(), "'r' must put the worker to build a road");
+        REQUIRE(units[riverW]->isIrrigating(), "'I' beside a river must be accepted");
+        REQUIRE(units[quarryW]->isQuarrying(), "'U' on marble must be accepted");
+        REQUIRE(!map.set(0,0).hasRoad() && !map.set(-2,0).hasIrrigation() && !map.set(4,0).hasQuarry(), "improvements take several turns, not one order");
+
+        REQUIRE(!units[dryW]->isWorking() && posted("Cannot build an irrigation here: no river, oasis, lake or irrigated tile nearby."), "irrigation with no water nearby must be refused");
+        REQUIRE(!units[hillsW]->isWorking() && posted("Cannot build an irrigation here: unsuitable terrain."), "irrigation on hills must be refused, river or not");
+        REQUIRE(!units[noMarbleW]->isWorking() && posted("Cannot build a quarry here: no marble."), "a quarry without marble must be refused");
+        REQUIRE(!units[warrior]->isWorking(), "only a Worker builds improvements");
+
+        // The idle units sleep, so the turn ends when the workers have spent their moves.
+        for (int id : {dryW, hillsW, noMarbleW, warrior})
+            units[id]->fortify();
+        startYear = year;
     }
-
-    // Phase 2: one zoom out (mapzoom 1): the map still does not fit, the camera stays on the unit.  Zoom out again.
-    if (ticks == 600)
+    if (phase == 0 && tick > 60 && !units[roadW]->isWorking() && !units[riverW]->isWorking() && !units[quarryW]->isWorking())
     {
-        coordinate c = getCurrentCenter();
-        if (mapzoom != 1.0f || !(c.lat == UNIT_LAT && c.lon == UNIT_LON))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"First zoom out: mapzoom %f, center (%d,%d); expected mapzoom 1 centered on the unit (%d,%d).",mapzoom,c.lat,c.lon,UNIT_LAT,UNIT_LON);
-            message = std::string(msg);
-            return 0;
-        }
-        zoommapout();
+        // ---- B: effort 9 (quarry too), a Worker spends 2 moves a year: 5 years of work ----
+        REQUIRE(year - startYear >= 5, "the improvements must take several turns of work");
+        REQUIRE(map.set(0,0).hasRoad() && !units[roadW]->isWorking(), "the road must be built after enough turns, and the worker idle");
+        REQUIRE(map.set(-2,0).hasIrrigation() && !units[riverW]->isWorking(), "the irrigation must be built after enough turns");
+        REQUIRE(map.set(4,0).hasQuarry() && !units[quarryW]->isWorking(), "the quarry must be built after enough turns");
+        REQUIRE(map.set(0,0).improvements == ROAD && map.set(4,0).improvements == QUARRY, "each finalizer builds only its own improvement");
+        REQUIRE(tileHasWaterOasisOrIrrigationNearby(-2,1) && !tileHasWaterOasisOrIrrigationNearby(-5,4), "irrigation extends from an irrigated tile, not from dry land");
+
+        // ---- C ----
+        units[riverW]->fortify();
+        units[quarryW]->fortify();
+        order(roadW, 'r');
+        phase = 1; mark = tick;
     }
-
-    // Phase 3: two zoom outs reach the defaultzoom: the whole map covers the screen and the camera locks centered.
-    if (ticks == 900)
+    if (phase == 1 && tick == mark + 2)
     {
-        coordinate c = getCurrentCenter();
-        if (mapzoom != getMapDimension(TEST_MAPSIZE).defaultzoom || !(c.lat == 0 && c.lon == 0))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Second zoom out: mapzoom %f, center (%d,%d); expected mapzoom %f centered on the map (0,0).",mapzoom,c.lat,c.lon,getMapDimension(TEST_MAPSIZE).defaultzoom);
-            message = std::string(msg);
-            return 0;
-        }
-
-        // The RENDERED map must really cover the screen: small and similar black margins on
-        // both sides (the far-plane clipping bug blacked out the whole west half of the map).
-        int leftmargin, rightmargin, screenwidth;
-        measureMapMargins(leftmargin, rightmargin, screenwidth);
-        if (leftmargin > screenwidth/20 || rightmargin > screenwidth/20)
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Full map view does not cover the screen: black margins left=%dpx right=%dpx of %dpx.",leftmargin,rightmargin,screenwidth);
-            message = std::string(msg);
-            return 0;
-        }
-
-        // Try to zoom out beyond the full map view: it must be clamped.
-        zoommapout();
+        REQUIRE(posted("Cannot build a road here: already built.") && !units[roadW]->isWorking(), "an existing road must not be built again");
+        order(roadW, 'M');
+        phase = 2; mark = tick;
     }
-
-    // Phase 4: zooming out further is clamped and the camera stays locked to the map center.
-    if (ticks == 1200)
+    if (phase == 2 && tick == mark + 2)
     {
-        coordinate c = getCurrentCenter();
+        REQUIRE(units[roadW]->isMining(), "'M' must put the worker to build a mine");
+
+        // The unit click (ActivateUnitOrder) on the working worker.
+        CommandOrder co;
+        co.command = Command::ActivateUnitOrder;
+        co.parameters.spawnid = roadW;
+        co.parameters.factionid = vikings;
+        coordinator.push(co);
+        phase = 3; mark = tick;
+    }
+    if (phase == 3 && tick == mark + 2)
+    {
+        REQUIRE(!units[roadW]->isWorking() && !map.set(0,0).hasMine(), "selecting a working unit must interrupt it, with no mine built");
+        printf("TC008: 3 improvements built over several turns, 3 refusals + warrior ignored, already built, interrupt.\n");
+        haspassed = true;
         isdone = true;
-        haspassed = (mapzoom == getMapDimension(TEST_MAPSIZE).defaultzoom && c.lat == 0 && c.lon == 0);
-        if (!haspassed)
-        {
-            char msg[256];
-            sprintf(msg,"Zoom out beyond the full map: mapzoom %f, center (%d,%d); expected clamped at %f and centered (0,0).",mapzoom,c.lat,c.lon,getMapDimension(TEST_MAPSIZE).defaultzoom);
-            message = std::string(msg);
-        }
+        return 1;
     }
-
+    if (tick >= 2000)
+    {
+        REQUIRE(false, "timed out waiting for the workers");
+    }
     return 0;
-}
-std::string TestCase_008::title()
-{
-    return std::string("The game starts at the standard zoom and zooming out N times centers the full mapsize N map.");
-
-}
-
-bool TestCase_008::done()
-{
-    return isdone;
-}
-bool TestCase_008::passed()
-{
-    return haspassed;
-}
-std::string TestCase_008::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

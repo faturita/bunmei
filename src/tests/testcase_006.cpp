@@ -1,32 +1,40 @@
-//  TestCase_006.cpp
-//  bunmei
+//  testcase_006.cpp
+//  bunmei2
 //
-//  Created by Claude on 07/07/2026
-//
+//  Messages and the HUD.  init() welcomes three factions as initWorldModelling() does (the first
+//  one human); each faction's song is replaced by a counter, so the test knows which songs were
+//  asked for without listening.  The game draws the HUD (drawHUD()) every frame meanwhile, so
+//  the message board trimming is the real one.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_006.h"
+#include "../glheaders.h"
+#include "../mapgen.h"
+#include "../engine.h"
+#include "../automation.h"
+#include "../Faction.h"
+#include "../coordinator.h"
+#include "../messages.h"
+#include "../units/Unit.h"
+
+extern Factions factions;
+extern Coordinator coordinator;
+extern std::unordered_map<int, Unit*> units;
+extern std::vector<Message> messages;
+extern int year;
+
+static int songsHuman = 0, songsAI = 0;
+static void humanSong() { songsHuman++; }
+static void aiSong() { songsAI++; }
+
+static int human = -1;
+static double extraAt = -1;      // When the 10 extra messages were posted (glfwGetTime()).
+
+static const char *WELCOME = "Sir, our destiny is to build a great empire.  We must start by building our first city.";
 
 TestCase_006::TestCase_006()
 {
@@ -43,154 +51,91 @@ int TestCase_006::number()
     return 6;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
-
-extern float mapzoom;
-
-extern Coordinator coordinator;
-
-// The unit is placed far away from the map center, on coordinates that only
-// exist on the enlarged 144x96 map.
-#define UNIT_LAT 30
-#define UNIT_LON 55
+std::string TestCase_006::title()
+{
+    return std::string("Messages and HUD: welcome message, the human's song, message() formatting, board trimming");
+}
 
 void TestCase_006::init()
 {
+    generateMap(1);
 
-    // The test needs the 144x96 map (mapsize 2) regardless of DEFAULT_MAPSIZE:
-    // the unit coordinates do not exist on the 72x48 map.
-    MapDimension dimension = getMapDimension(2);
-    map.init(dimension.halfheight,dimension.halfwidth);
+    for (int d = 0; d < 3; d++)
+        factions.push_back(createFaction(d));
 
-    initTiles(tiles);
-
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // A small island far away from the map center.
-    for (int lat=UNIT_LAT-3;lat<=UNIT_LAT+3;lat++)
+    human = factions.first();
+    for (auto& f : factions)
     {
-        for (int lon=UNIT_LON-3;lon<=UNIT_LON+3;lon++)
-        {
-            map.set(lat,lon) = mapcell(LAND);
-        }
+        f->autoPlayer = (f->id != human);
+        f->song = f->autoPlayer ? aiSong : humanSong;
     }
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
+    std::vector<coordinate> starts = pickFactionStartTiles((int)factions.size());
+    int fi = 0;
+    for (auto& f: factions)
+        placeFactionUnits(f, starts[fi++]);
+
+    coordinator.a_f_id = human;
+    coordinator.v_f_id = human;
+    coordinator.a_u_id = nextUnitId(human);
+
+    // As gamekernel.cpp:initWorldModelling().
+    for (auto& f: factions)
+        welcomeFaction(f);
+}
+
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+int TestCase_006::check(int tick)
+{
+    if (tick < 10) return 0;
+
+    if (extraAt < 0)
+    {
+        // ---- welcomeFaction(): one message per faction, newest first; the human's song only ----
+        REQUIRE(messages.size() == 3, "welcomeFaction must post one message per faction");
+        int i = 0;
+        std::vector<int> order;
+        for (auto& f : factions) order.insert(order.begin(), f->id);    // Newest first.
+        for (const Message &m : messages)
         {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
+            REQUIRE(m.msg == WELCOME, "the welcome message text must be bunmei's");
+            REQUIRE(m.year == -4000, "the welcome message is dated at the start year");
+            REQUIRE(m.faction == order[i++], "messages must be newest first, one per faction");
         }
+        REQUIRE(songsHuman == 1 && songsAI == 0, "only the human faction's song must play, once");
 
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
+        // ---- message(): printf formatting, -1 = every faction ----
+        ::message(year, -1, "Test %d %s", 5, "ok");
+        REQUIRE(messages[0].msg == "Test 5 ok" && messages[0].faction == -1, "message() must format and go to the front");
 
-    factions.push_back(faction);
-
-    {
-        coordinate c(UNIT_LAT,UNIT_LON);
-
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
+        // ---- The board: more than 5 messages are kept ~17 s (1000 bunmei frames), then trimmed ----
+        for (int k = 0; k < 10; k++)
+            ::message(year, human, "Extra %d", k);
+        extraAt = glfwGetTime();
+        return 0;
     }
 
-    citynames[0] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
+    double t = glfwGetTime() - extraAt;
+    if (t < 5.0)
     {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
+        // bunmei2 draws thousands of frames in 5 s: a per-frame counter would have trimmed by now.
+        REQUIRE(messages.size() == 14, "the board must not trim before bunmei's ~17 s");
+        return 0;
     }
-
-    // At mapzoom 1 the enlarged map does NOT fit in the viewport, so the camera
-    // must stay centered wherever it was placed (on the unit).
-    mapzoom = 1;
-    centermapinmap(UNIT_LAT,UNIT_LON);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
-}
-
-int TestCase_006::check(int year)
-{
-
-    ticks++;
-
-    // Phase 1: at mapzoom 1 the camera must remain centered on the unit.
-    if (ticks == 300)
+    if (t < 20.0)
     {
-        coordinate c = getCurrentCenter();
-        if (!(c.lat == UNIT_LAT && c.lon == UNIT_LON))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Camera moved away from the unit: center is (%d,%d) instead of (%d,%d).",c.lat,c.lon,UNIT_LAT,UNIT_LON);
-            message = std::string(msg);
-            return 0;
-        }
-
-        // Phase 2: zoom out until the whole map fits in the viewport.
-        mapzoom = 0.5;
+        if (messages.size() > 5) return 0;
+        REQUIRE(t > 15.0, "the board was trimmed too early");
     }
+    REQUIRE(messages.size() == 5, "the board must keep the 5 newest messages after ~17 s");
+    REQUIRE(messages[0].msg == "Extra 9", "the newest message must stay first");
 
-    // At mapzoom 0.5 the whole 144x96 map fits, so the camera must lock to the map center.
-    if (ticks == 600)
-    {
-        coordinate c = getCurrentCenter();
-        isdone = true;
-        haspassed = (c.lat == 0 && c.lon == 0);
-        if (!haspassed)
-        {
-            char msg[256];
-            sprintf(msg,"Camera did not lock to the map center when the map fits: center is (%d,%d).",c.lat,c.lon);
-            message = std::string(msg);
-        }
-    }
-
-    return 0;
-}
-std::string TestCase_006::title()
-{
-    return std::string("Camera follows units on the enlarged map on every zoom level.");
-
-}
-
-bool TestCase_006::done()
-{
-    return isdone;
-}
-bool TestCase_006::passed()
-{
-    return haspassed;
-}
-std::string TestCase_006::failedMessage()
-{
-    return message;
+    printf("TC006: welcome x3, 1 song (human), message() formatting, board trimmed to 5 after %.1f s.\n", t);
+    haspassed = true;
+    isdone = true;
+    return 1;
 }
 
 TestCase *pickTestCase(int testcase)

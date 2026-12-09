@@ -1,9 +1,16 @@
+/* hud.cpp -- the HUD over the map (bunmei's hud.cpp): faction, year, population, research,
+ * coins, the active unit and the message board.
+ *
+ * @NOTE: Same strings, positions, sizes and colours as bunmei; drawn through font/DrawFonts
+ *   (bunmei's bitmap font instead of GLUT's stroke font, see DrawFonts.h).
+ */
+#include <stdio.h>
 #include <iostream>
 #include <unordered_map>
 #include <vector>
+#include "glheaders.h"
 #include "openglutils.h"
 #include "font/DrawFonts.h"
-#include "lodepng.h"
 #include "usercontrols.h"
 #include "coordinator.h"
 #include "math/yamathutil.h"
@@ -11,11 +18,9 @@
 #include "Faction.h"
 #include "gamekernel.h"
 #include "messages.h"
-#include "dialog.h"
-#include "technologies.h"
+#include "maprenderer.h"
 #include "hud.h"
-
-extern std::unordered_map<std::string, GLuint> maptextures;
+#include "technologies.h"
 
 
 extern int year;
@@ -29,110 +34,19 @@ extern std::vector<Message> messages;
 extern TechTree techtree;
 
 
+// bunmei's placeMark4(): a PNG as it is, size x size, centred at x,y (HUD coordinates).
 void placeMark4(float x, float y, int size, const char* modelName)
 {
-    GLuint _texture;
-
-    if (maptextures.find(std::string(modelName)) == maptextures.end())
-    {
-        // @FIXME: This means that the image is loaded every time this mark is rendered, which is wrong.
-        //Image* image = loadBMP(modelName);
-        //_texture = loadTexture(image);
-        //delete image;
-
-        unsigned char *img;
-
-        unsigned w,h;
-
-        lodepng_decode_file(&img, &w, &h, modelName, LCT_RGBA, 8);
-
-        Image image((char *)img, w, h);
-
-        glGenTextures(1, &_texture);
-        glBindTexture(GL_TEXTURE_2D, _texture);
-
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
-        glTexImage2D(GL_TEXTURE_2D,
-                     0,
-                     GL_RGBA,
-                     w,h,
-                     0,
-                     GL_RGBA,
-                     GL_UNSIGNED_BYTE,
-                     img);
-        //delete image;
-
-
-        maptextures[std::string(modelName)]=_texture;
-
-    } else {
-        _texture = maptextures[std::string(modelName)];
-    }
-
-    glEnable(GL_TEXTURE_2D);
-    glBindTexture(GL_TEXTURE_2D, _texture);
-    //glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); //GL_LINEAR
-    //glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    //glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_DECAL);
-
-
-    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
-
-    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 0);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
-    glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-
-
-
-
-    glColor4f(1.0f, 1.0f, 1.0f,1.0f);
-
-    //glColor3f(1.0,0,0);
-    glBegin(GL_QUADS);
-    //Front face
-    glNormal3f(0.0, 0.0f, 1.0f);
-    glTexCoord2f(0.0f, 1.0f);
-    glVertex3f(-size / 2 + x, -size / 2 + y, 0);
-    glTexCoord2f(1.0f, 1.0f);
-    glVertex3f(size / 2 + x, -size / 2 + y, 0);
-    glTexCoord2f(1.0f, 0.0f);
-    glVertex3f(size / 2 + x, size / 2 + y, 0);
-    glTexCoord2f(0.0f, 0.0f);
-    glVertex3f(-size / 2 + x, size / 2 + y, 0);
-
-    glEnd();
-
-    // @NOTE: This is very important.
-    glDisable(GL_TEXTURE_2D);
+    placeScreenMark(x, y, size, modelName);
 }
 
 
 void drawHUD()
 {
-
-    //glClearColor(0.0f, 0.0f, 0.0f, 1.0f);     // @NOTE: Commented out because it is in overlay mode.
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0, 1200, 800, 0, -1, 1);            // @NOTE: This is the size of the HUD screen (FIXED), it goes from x=[0,1200] , y=[-400,400]
-    glMatrixMode(GL_MODELVIEW);                 //  the HUD screen is independent of the map screen.  It is an overlay on top of it.
-    glPushMatrix();
-    glLoadIdentity();
-
-    glPushAttrib(GL_CURRENT_BIT);
-    glColor4f(1.0f, 1.0f, 1.0f, 1);
-    glDisable(GL_DEPTH_TEST);
-    glRotatef(180.0f,0,0,1);
-    glRotatef(180.0f,0,1,0);
+    // @NOTE: A testcase may run with no factions (bunmei always had the viewed one).
+    if (!factions.has(coordinator.v_f_id)) return;
 
     float fps = getFPS();
-
-    int aimc=0,crossc=0;
 
     char str[256];
 
@@ -146,7 +60,7 @@ void drawHUD()
     else
         sprintf (msg, "Year: %4d AD",year);
 
-    sprintf (str,msg);
+    sprintf (str,"%s",msg);
     drawString(0,-60,1,str,0.2f);
 
 
@@ -184,12 +98,6 @@ void drawHUD()
         drawString(0,-210,1,str,0.2f);
     }
 
-
-
-
-    //sprintf (str, "Military Advisor: enemy units are coming from the south.");
-    //drawString(0,-700,1,str,0.1f);
-
     if (controller.query.active)
         drawDialog(controller.query);
 
@@ -200,7 +108,15 @@ void drawHUD()
     }
 
 
-    static int mbrefresher = 1000;
+    // @NOTE: bunmei counts 1000 DRAWN frames before trimming the board (~17 s at 60 fps);
+    //   bunmei2 draws thousands of fps, so it counts bunmei frames (BUNMEI_FPS) in time instead.
+    static double mbrefresher = 1000;
+    static double last = -1;
+    double now = glfwGetTime();
+    if (last < 0) last = now;
+    double elapsed = (now-last)*BUNMEI_FPS;
+    last = now;
+
     // Message board
     if (messages.size()>0)
     {
@@ -218,7 +134,8 @@ void drawHUD()
             }
         }
 
-        if (mbrefresher--<=0)
+        mbrefresher -= elapsed;
+        if (mbrefresher<=0)
         {
             while (messages.size()>5)
             {
@@ -237,10 +154,5 @@ void drawHUD()
 
     }
 
-
-    glPopAttrib();
-    glEnable(GL_DEPTH_TEST);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
+    flushScreenSprites();
 }

@@ -1,7 +1,14 @@
+/* infoui.cpp -- the information screen (bunmei's infoui.cpp), view 3, '#'.
+ *
+ * @NOTE: Same table, positions and colours as bunmei, in its HUD coordinates (1200x800, y
+ *   negative).  The GL matrix setup is gone: placeMark()/drawBox() are DrawFonts'
+ *   placeScreenMark()/placeScreenBox(), batched and flushed at the end, as marketui.cpp.
+ */
 #include <unordered_map>
 #include <string>
+#include <vector>
+#include <cstdio>
 
-#include "openglutils.h"
 #include "font/DrawFonts.h"
 #include "City.h"
 #include "resources.h"
@@ -20,20 +27,20 @@ extern std::unordered_map<int, std::string> coreresources;
 // 20px tiles) instead of map space (place, 16px tiles).
 static void drawInfoBorder(int startcol, int startrow, int endcol, int endrow)
 {
-    placeMark(startcol*20, -startrow*20, 20,20, "assets/assets/general/infotopleft.png");
+    placeScreenMark(startcol*20, -startrow*20, 20, "assets/assets/general/infotopleft.png");
     for(int i=startcol+1;i<endcol;i++)
     {
-        placeMark(i*20, -startrow*20, 20,20, "assets/assets/general/infotop.png");
-        placeMark(i*20, -endrow*20, 20,20, "assets/assets/general/infobottom.png");
+        placeScreenMark(i*20, -startrow*20, 20, "assets/assets/general/infotop.png");
+        placeScreenMark(i*20, -endrow*20, 20, "assets/assets/general/infobottom.png");
     }
-    placeMark(endcol*20, -startrow*20, 20,20, "assets/assets/general/infotopright.png");
-    placeMark(startcol*20, -endrow*20, 20,20, "assets/assets/general/infobottomleft.png");
+    placeScreenMark(endcol*20, -startrow*20, 20, "assets/assets/general/infotopright.png");
+    placeScreenMark(startcol*20, -endrow*20, 20, "assets/assets/general/infobottomleft.png");
     for(int i=startrow+1;i<endrow;i++)
     {
-        placeMark(startcol*20, -i*20, 20,20, "assets/assets/general/infoleft.png");
-        placeMark(endcol*20, -i*20, 20,20, "assets/assets/general/inforight.png");
+        placeScreenMark(startcol*20, -i*20, 20, "assets/assets/general/infoleft.png");
+        placeScreenMark(endcol*20, -i*20, 20, "assets/assets/general/inforight.png");
     }
-    placeMark(endcol*20, -endrow*20, 20,20, "assets/assets/general/infobottomright.png");
+    placeScreenMark(endcol*20, -endrow*20, 20, "assets/assets/general/infobottomright.png");
 }
 
 std::vector<City*> getCitiesForFaction(int faction_id)
@@ -47,25 +54,9 @@ std::vector<City*> getCitiesForFaction(int faction_id)
 
 void drawInfoScreen()
 {
-    // Same HUD-space ortho/rotate setup as drawHUD()/drawIntro() (map.cpp): a screen-space
-    // overlay independent of the map's own transform.
-    glMatrixMode(GL_PROJECTION);
-    glPushMatrix();
-    glLoadIdentity();
-    glOrtho(0, 1200, 800, 0, -1, 1);
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glLoadIdentity();
-
-    glPushAttrib(GL_CURRENT_BIT);
-    glColor4f(1.0f, 1.0f, 1.0f, 1);
-    glDisable(GL_DEPTH_TEST);
-    glRotatef(180.0f,0,0,1);
-    glRotatef(180.0f,0,1,0);
-
     const int startcol = 1, endcol = 59, startrow = 1, endrow = 39;
 
-    drawBox((startcol+endcol)*10.0f, -(startrow+endrow)*10.0f, (endcol-startcol)*20, (endrow-startrow)*20, 0.93f,0.93f,0.88f);
+    placeScreenBox((startcol+endcol)*10.0f, -(startrow+endrow)*10.0f, (endcol-startcol)*20, (endrow-startrow)*20, 0.93f,0.93f,0.88f);
 
     drawInfoBorder(startcol, startrow, endcol, endrow);
 
@@ -81,7 +72,7 @@ void drawInfoScreen()
 
     int y = -160;
     for(int i=0;i<CORE_RESOURCE_COUNT;i++)
-        placeMark(col_res[i], y, 20,20, coreresources[ALL_CORE_RESOURCES[i]].c_str());
+        placeScreenMark(col_res[i], y, 20, coreresources[ALL_CORE_RESOURCES[i]].c_str());
 
     y -= 40;
 
@@ -98,9 +89,5 @@ void drawInfoScreen()
         y -= 30;
     }
 
-    glPopAttrib();
-    glEnable(GL_DEPTH_TEST);
-    glPopMatrix();
-    glMatrixMode(GL_PROJECTION);
-    glPopMatrix();
+    flushScreenSprites();
 }

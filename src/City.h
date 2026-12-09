@@ -70,7 +70,7 @@ public:
     void increaseHeadCount(int amount);
 
     void setName(const char* name);
-    void virtual draw();
+    // @NOTE: bunmei's draw() is maprenderer.cpp:drawCity() (the renderer), as Unit::draw().
 
     bool workingOn(int lat, int lon);
     void assignWorkingTile();

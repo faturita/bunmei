@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../City.h"
 #include "Settler.h"
@@ -53,6 +51,8 @@ SettlerFactory::SettlerFactory()
 {
     id = BUILDABLE_SETTLER;
     strncpy(this->name,"Settler",256);  
+    addRequiredAmount(SHIELDS, 40);
+    addRequiredAmount(FOOD, 25);
 }
 
 std::vector<int> SettlerFactory::getRequiredResources()
@@ -68,12 +68,12 @@ std::vector<int> SettlerFactory::getRequiredResources()
 std::vector<Resource*> SettlerFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> fulfilledResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        if (availableResources[FOOD] && availableResources[FOOD]->amount >= 25)
+        if (availableResources[FOOD] && availableResources[FOOD]->amount >= getRequiredAmount(FOOD))
         {
-            fulfilledResources.push_back(new Resource{SHIELDS, 40});
-            fulfilledResources.push_back(new Resource{FOOD, 25});
+            fulfilledResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
+            fulfilledResources.push_back(new Resource{FOOD, getRequiredAmount(FOOD)});
         }
     }
 

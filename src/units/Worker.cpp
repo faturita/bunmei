@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "Worker.h"
 
@@ -43,6 +41,7 @@ WorkerFactory::WorkerFactory()
 {
     id = BUILDABLE_WORKER;
     strncpy(this->name,"Worker",256);  
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> WorkerFactory::getRequiredResources()
@@ -55,9 +54,9 @@ std::vector<int> WorkerFactory::getRequiredResources()
 std::vector<Resource*> WorkerFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

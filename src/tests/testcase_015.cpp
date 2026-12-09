@@ -1,92 +1,58 @@
-//  TestCase_015.cpp
-//  bunmei
+//  testcase_015.cpp
+//  bunmei2
 //
-//  Created by Claude on 15/07/2026
-//
+//  Combat, bunmei's rules, every move through the 'd' key (east) as a player.  Vikings (human)
+//  against Romans, NO_CONTACT (landSeizure) unless said otherwise.  Warrior 1/1, Swordman 4/1,
+//  Spearman 1/3, Settler 0/0 (attack/defense).  An idle Viking Warrior far away keeps its moves,
+//  so the Vikings' turn never ends during the test.
+//    A: Swordman -> Roman Warrior on open land: wins, takes the tile (owned, moves 0); the loser
+//       plays its destroy animation (drawn by the game) and cleanUnits() deletes it.
+//    B: Warrior -> Roman Spearman: loses (steps in, dies, steps back), then deleted by cleanUnits();
+//       the Spearman stays.
+//    C: Settler -> Roman Warrior: "A Settler cannot attack because it has no attack power.", no move.
+//    D: Swordman -> Roman city held only by a Settler (no defense): the city and the Settler
+//       change faction, bunmei's messages.
+//    E: Swordman -> Roman city with a Warrior: the Warrior dies, the city stays Roman and the
+//       Swordman steps back to where it came from.
+//    F: at PEACE the same move is no attack and no capture.
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <string>
+#include <queue>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_015.h"
-
-// Roads are drawn by COMPOSITING one half-segment sprite per neighbouring road tile
-// (map.cpp).  Regression check for the single-sprite lookup bug: a straight W-E road
-// produced direction mask 0x05, which had no tiles[] entry, so NOTHING was drawn on the
-// middle tile; diagonal road neighbours were never checked at all.
-// The test reads back the rendered pixels of the map center tile and requires them to
-// change when roads are built around it.
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../City.h"
+#include "../resources.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+#include "../units/Settler.h"
+#include "../units/Swordman.h"
+#include "../units/Spearman.h"
 
 extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
+extern std::unordered_map<int, std::string> tiles;
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern Coordinator coordinator;
+extern Controller controller;
 extern std::unordered_map<int, Unit*> units;
 extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
-extern std::unordered_map<int, Improvement*> improvements;
+extern std::vector<Message> messages;
 
-extern float mapzoom;
-extern int width;
-extern int height;
-
-extern Coordinator coordinator;
-
-#define TEST_MAPSIZE 1
-
-// The active (blinking) unit is parked here, away from the sampled center tile.
-#define UNIT_LAT 5
-#define UNIT_LON 5
-
-// Read back the rendered center tile of the screen (the map is centered on tile 0,0):
-// a rectangle of tilew x tileh device pixels around the screen center, RGB only.
-static void captureCenterTile(std::vector<unsigned char> &pixels, int &tilew, int &tileh)
-{
-    GLint viewport[4];
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    int w = viewport[2], h = viewport[3];
-
-    // The glOrtho window spans width/mapzoom logical pixels over w device pixels,
-    // and a tile is 16 logical pixels.
-    tilew = (int)(16.0f * w * mapzoom / (float)width);
-    tileh = (int)(16.0f * h * mapzoom / (float)height);
-
-    pixels.resize(tilew*tileh*4);
-    glReadBuffer(GL_FRONT);
-    glReadPixels(w/2 - tilew/2, h/2 - tileh/2, tilew, tileh, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
-}
-
-// Count the pixels that differ between two captures inside the given column range.
-static int changedPixels(const std::vector<unsigned char> &a, const std::vector<unsigned char> &b,
-                         int tilew, int tileh, int colmin, int colmax)
-{
-    int changed = 0;
-    for(int y=0;y<tileh;y++)
-        for(int x=colmin;x<colmax;x++)
-        {
-            int i = (y*tilew+x)*4;
-            if (abs(a[i]-b[i])>8 || abs(a[i+1]-b[i+1])>8 || abs(a[i+2]-b[i+2])>8)
-                changed++;
-        }
-    return changed;
-}
+static int vikings = -1, romans = -1;
+static int swordA = -1, romanA = -1, warriorB = -1, spearB = -1, settlerC = -1, romanC = -1;
+static int swordD = -1, settlerD = -1, swordE = -1, romanE = -1;
+static int cityD = -1, cityE = -1;
 
 TestCase_015::TestCase_015()
 {
@@ -103,167 +69,160 @@ int TestCase_015::number()
     return 15;
 }
 
+std::string TestCase_015::title()
+{
+    return std::string("Combat: win and take the tile, lose, no attack power, capture a city, beat a city's defender, peace");
+}
+
+template <class T> static int placeUnit(int faction, int lat, int lon)
+{
+    T *u = new T();
+    u->latitude = lat;
+    u->longitude = lon;
+    u->id = getNextUnitId();
+    u->faction = faction;
+    u->availablemoves = u->getUnitMoves();
+    units[u->id] = u;
+    map.set(lat,lon).setOwnedBy(faction);
+    return u->id;
+}
+
+static int placeCity(int faction, int lat, int lon, const char *name)
+{
+    City *c = new City(&map, faction, getNextCityId(), lat, lon);
+    c->setName(name);
+    cities[c->id] = c;
+    return c->id;
+}
+
 void TestCase_015::init()
 {
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
     initTiles(tiles);
-    initImprovements(improvements);     // The road sprites: drawMap dereferences improvements[] entries.
+    initMovementCosts(movementcosts);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
             map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // An island around the map center, where the roads will be built.
-    for (int lat=-8;lat<=8;lat++)
-    {
-        for (int lon=-8;lon<=8;lon++)
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
         {
             map.set(lat,lon) = mapcell(LAND);
-        }
-    }
-
-    // Reveal the whole map for faction 0: this test verifies the ROAD SPRITES, not the
-    // (per-faction) fog of war, which would leave the center tiles undrawn.
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
+            map.set(lat,lon).bioma = GRASSLAND;
             map.set(lat,lon).setVisible(0);
         }
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = nullptr;
+    factions[romans]->autoPlayer = true;
+    factions[romans]->song = nullptr;
+    initDiplomacy(diplomacy, factions.size());
 
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
+    swordA   = placeUnit<Swordman>(vikings, -6, 0);  romanA = placeUnit<Warrior>(romans, -6, 1);
+    warriorB = placeUnit<Warrior>(vikings, -3, 0);   spearB = placeUnit<Spearman>(romans, -3, 1);
+    settlerC = placeUnit<Settler>(vikings, 0, 0);    romanC = placeUnit<Warrior>(romans, 0, 1);
+    swordD   = placeUnit<Swordman>(vikings, 3, 0);
+    cityD    = placeCity(romans, 3, 2, "Roma");      settlerD = placeUnit<Settler>(romans, 3, 2);
+    swordE   = placeUnit<Swordman>(vikings, 6, 0);
+    cityE    = placeCity(romans, 6, 2, "Antium");    romanE = placeUnit<Warrior>(romans, 6, 2);
+    placeUnit<Warrior>(vikings, -8, -8);            // Idle: the Vikings' turn never ends by itself.
 
-    factions.push_back(faction);
-
-    {
-        coordinate c(UNIT_LAT,UNIT_LON);
-
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-    }
-
-    citynames[0] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-    }
-
-    // Replicate the game start zoom and center the camera on the tile under test.
-    mapzoom = 1;
-    zoommapin();
-    centermapinmap(0,0);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    // The two cities are a step away: the Swordmen walk one tile first (free land, no fight).
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = swordA;
 }
 
-int TestCase_015::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+// The player selects unit `id` and presses 'd' (one tile east).
+static void east(int id)
 {
+    coordinator.a_u_id = id;
+    handleKeypress('d', 0, 0);
+}
 
-    ticks++;
+static bool posted(const std::string &msg)
+{
+    for (auto &m : messages)
+        if (m.msg == msg) return true;
+    return false;
+}
 
-    int tilew, tileh;
+static bool at(int id, int lat, int lon)
+{
+    return units.find(id) != units.end() && units[id]->latitude == lat && units[id]->longitude == lon;
+}
 
-    // Phase 1: capture the center tile without any road, then build a straight
-    // west-east road through it: roads on (0,-1), (0,0) and (0,1).
-    if (ticks == 300)
+int TestCase_015::check(int tick)
+{
+    if (tick == 50) east(swordA);
+    if (tick == 52) east(warriorB);
+    if (tick == 54) east(settlerC);
+    if (tick == 56) east(swordD);           // (3,0) -> (3,1), free land.
+    if (tick == 58) east(swordE);           // (6,0) -> (6,1), free land.
+    if (tick == 60)
     {
-        captureCenterTile(baseline, tilew, tileh);
+        // ---- A ----
+        REQUIRE(at(swordA, -6, 1), "the winner takes the tile");
+        REQUIRE(map.peek(-6,1).isOwnedBy(vikings) && units[swordA]->availablemoves == 0, "the tile is the winner's, and the attack ends its turn");
+        REQUIRE(units.find(romanA) == units.end() || units[romanA]->isDestroying(), "the loser is being destroyed");
 
-        map.set(0,-1).buildRoad();
-        map.set(0, 0).buildRoad();
-        map.set(0, 1).buildRoad();
+        // ---- B ----
+        REQUIRE(units.find(warriorB) == units.end() || units[warriorB]->isDying(), "a losing attacker dies (its animation first)");
+        REQUIRE(at(spearB, -3, 1), "the defender stays");
+
+        // ---- C ----
+        REQUIRE(at(settlerC, 0, 0) && at(romanC, 0, 1), "a Settler does not attack");
+        REQUIRE(posted("A Settler cannot attack because it has no attack power."), "bunmei's message for no attack power");
+
+        // The two Swordmen are next to the cities now; their move is refreshed for the attack.
+        REQUIRE(at(swordD, 3, 1) && at(swordE, 6, 1), "the Swordmen walked to the cities");
+        units[swordD]->availablemoves = units[swordD]->getUnitMoves();
+        units[swordE]->availablemoves = units[swordE]->getUnitMoves();
+        east(swordD);
     }
-
-    // Phase 2: the middle tile of a straight road must show a road segment on BOTH
-    // halves of the tile (towards the west and east neighbours).  Then add a road on
-    // the NE diagonal neighbour of the center tile.
-    if (ticks == 600)
+    if (tick == 62) east(swordE);
+    if (tick == 120)
     {
-        std::vector<unsigned char> now;
-        captureCenterTile(now, tilew, tileh);
+        REQUIRE(units.find(romanA) == units.end(), "the destroyed unit is deleted once its animation ends");
+        REQUIRE(units.find(warriorB) == units.end(), "the losing attacker is deleted once its animation ends (cleanUnits())");
 
-        int left  = changedPixels(baseline, now, tilew, tileh, 0, tilew/2);
-        int right = changedPixels(baseline, now, tilew, tileh, tilew/2, tilew);
-        if (left == 0 || right == 0)
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Straight W-E road: the center tile did not change on both halves (left %d px, right %d px changed).",left,right);
-            message = std::string(msg);
-            return 0;
-        }
+        // ---- D ----
+        City *d = cities[cityD];
+        REQUIRE(at(swordD, 3, 2) && d->faction == vikings, "an undefended city is captured");
+        REQUIRE(units[settlerD]->faction == vikings, "the units caught inside are captured too");
+        REQUIRE(posted("City Roma has been conquered by Vikings. 0 pieces plundered."), "bunmei's conquest message");
+        REQUIRE(posted("A Settler in Roma has been captured by Vikings."), "bunmei's message for the captured unit");
 
-        straightroad = now;
-        map.set(-1,1).buildRoad();
+        // ---- E ----
+        City *e = cities[cityE];
+        REQUIRE(units.find(romanE) == units.end(), "the city's defender is beaten and deleted");
+        REQUIRE(e->faction == romans, "a city whose defender dies is not taken by that attack");
+        REQUIRE(at(swordE, 6, 1), "the attacker steps back to where it came from");
+
+        // ---- F ----
+        diplomacy[vikings][romans].setStatus(PEACE);
+        units[swordE]->availablemoves = units[swordE]->getUnitMoves();
+        east(swordE);
     }
-
-    // Phase 3: the diagonal neighbour must add a new segment on the center tile.
-    if (ticks == 900)
+    if (tick == 130)
     {
-        std::vector<unsigned char> now;
-        captureCenterTile(now, tilew, tileh);
+        REQUIRE(at(swordE, 6, 1) && cities[cityE]->faction == romans, "at PEACE a move into the city is neither an attack nor a capture");
 
-        int changed = changedPixels(straightroad, now, tilew, tileh, 0, tilew);
+        printf("TC015: win + tile, lose, no attack power, capture with units inside, defender beaten + step back, peace.\n");
+        haspassed = true;
         isdone = true;
-        haspassed = (changed > 0);
-        if (!haspassed)
-        {
-            char msg[256];
-            sprintf(msg,"Diagonal NE road neighbour: the center tile did not change (%d px changed).",changed);
-            message = std::string(msg);
-        }
+        return 1;
     }
-
     return 0;
-}
-std::string TestCase_015::title()
-{
-    return std::string("Road tiles composite one segment per neighbouring road, diagonals included.");
-
-}
-
-bool TestCase_015::done()
-{
-    return isdone;
-}
-bool TestCase_015::passed()
-{
-    return haspassed;
-}
-std::string TestCase_015::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

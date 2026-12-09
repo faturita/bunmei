@@ -1,5 +1,3 @@
-#include "../openglutils.h"
-#include "../map.h"
 #include "../Faction.h"
 #include "../codes.h"
 #include "Scout.h"
@@ -41,6 +39,7 @@ ScoutFactory::ScoutFactory()
     id = BUILDABLE_SCOUT;
     strncpy(this->name,"Scout",256);  
     addDependencyCode(TECH_ANIMAL_HUSBANDRY);
+    addRequiredAmount(SHIELDS, 40);
 }
 
 std::vector<int> ScoutFactory::getRequiredResources()
@@ -53,9 +52,9 @@ std::vector<int> ScoutFactory::getRequiredResources()
 std::vector<Resource*> ScoutFactory::fullfillment(std::unordered_map<int, Resource*> availableResources)
 {
     std::vector<Resource*> consumedResources;
-    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= 40)
+    if (availableResources[SHIELDS] && availableResources[SHIELDS]->amount >= getRequiredAmount(SHIELDS))
     {
-        consumedResources.push_back(new Resource{SHIELDS, 40});
+        consumedResources.push_back(new Resource{SHIELDS, getRequiredAmount(SHIELDS)});
     }
     return consumedResources;
 }

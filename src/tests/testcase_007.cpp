@@ -1,32 +1,52 @@
-//  TestCase_007.cpp
-//  bunmei
+//  testcase_007.cpp
+//  bunmei2
 //
-//  Created by Claude on 07/07/2026
-//
+//  Diplomacy.  Phases A-C are bunmei's TC019: a Viking warrior walks east across two Roman-owned
+//  tiles while the Viking/Roman relation changes between the steps:
+//    (0,1): NO_CONTACT (landSeizure=true)                -> enters AND seizes
+//    (0,2): PEACE (landSeizure=false, openBorders=false)  -> blocked, stays put
+//    (0,2): TRADE_AGREEMENT (openBorders=true only)       -> enters, does NOT seize
+//  Then, with a Roman warrior 3 tiles away:
+//    D: endOfYear() -> checkUnitMeetings(): the Romans' emissary dialog; a click on "Yes." (through
+//       processMouse(), so the dialog's own hit-testing) makes PEACE.
+//    E: 'k' -> "Make peace with Romans ?"; a click on "No." pushes SetDiplomacyOrder FOE, applied
+//       by the next update().
+//    F: SetDiplomacyOrder with the same faction twice, a bad status or an unknown faction changes nothing.
+//  The Romans are an autoPlayer so only the human Vikings are asked (checkUnitMeetings() skips AI targets).
 
-#include <iostream>
-#include <fstream>
-#include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
-
-#include <iostream>
-#include <deque>
-#include <iterator>
-#include <iostream>
-
-#include "../map.h"
-#include "../units/Unit.h"
-#include "../City.h"
-#include "../Faction.h"
-#include "../resources.h"
-#include "../map.h"
-#include "../coordinator.h"
-#include "../units/Warrior.h"
-#include "../engine.h"
-#include "../tiles.h"
+#include <math.h>
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "testcase_007.h"
+#include "../glheaders.h"
+#include "../mapmodel.h"
+#include "../tiles.h"
+#include "../engine.h"
+#include "../Faction.h"
+#include "../diplomacy.h"
+#include "../coordinator.h"
+#include "../usercontrols.h"
+#include "../messages.h"
+#include "../font/DrawFonts.h"
+#include "../units/Unit.h"
+#include "../units/Warrior.h"
+
+extern Map map;
+extern std::unordered_map<int, std::string> tiles;
+extern Factions factions;
+extern DiplomacyTable diplomacy;
+extern Coordinator coordinator;
+extern Controller controller;
+extern std::unordered_map<int, Unit*> units;
+extern std::vector<Message> messages;
+
+static int vikings = -1, romans = -1, warrior = -1, roman = -1;
+static int vikingSongs = 0, romanSongs = 0;
+static void vikingSong() { vikingSongs++; }
+static void romanSong() { romanSongs++; }
 
 TestCase_007::TestCase_007()
 {
@@ -43,176 +63,177 @@ int TestCase_007::number()
     return 7;
 }
 
-extern Map map;
-extern std::unordered_map<int,std::queue<std::string>> citynames;
-extern std::unordered_map<int, Unit*> units;
-extern std::unordered_map<int, City*> cities;
-extern Factions factions;
-extern Tiles tiles;
+std::string TestCase_007::title()
+{
+    return std::string("Diplomacy: DefCon land entry, first contact, the dialog, 'k' and SetDiplomacyOrder");
+}
 
-extern float mapzoom;
-
-extern Coordinator coordinator;
-
-// The test runs on mapsize 3 (288x192), which covers the screen at mapzoom 0.25.
-#define TEST_MAPSIZE 3
-
-// The unit is placed far away from the map center.
-#define UNIT_LAT 60
-#define UNIT_LON 120
+static Unit* placeWarrior(int faction, int lat, int lon)
+{
+    Warrior *w = new Warrior();
+    w->latitude = lat;
+    w->longitude = lon;
+    w->id = getNextUnitId();
+    w->faction = faction;
+    w->availablemoves = w->getUnitMoves();
+    units[w->id] = w;
+    return w;
+}
 
 void TestCase_007::init()
 {
-
-    MapDimension dimension = getMapDimension(TEST_MAPSIZE);
-    map.init(dimension.halfheight,dimension.halfwidth);
-
+    MapDimension dimension = getMapDimension(1);
+    map.init(dimension.halfheight, dimension.halfwidth);
     initTiles(tiles);
+    initMovementCosts(movementcosts);
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
+    // An island around the map centre, default bioma (1 move per tile), as TC019.
+    for (int lat = map.minlat; lat < map.maxlat; lat++)
+        for (int lon = map.minlon; lon < map.maxlon; lon++)
             map.set(lat,lon) = mapcell(OCEAN);
-        }
-
-    // A small island far away from the map center.
-    for (int lat=UNIT_LAT-3;lat<=UNIT_LAT+3;lat++)
-    {
-        for (int lon=UNIT_LON-3;lon<=UNIT_LON+3;lon++)
-        {
+    for (int lat = -8; lat <= 8; lat++)
+        for (int lon = -8; lon <= 8; lon++)
             map.set(lat,lon) = mapcell(LAND);
-        }
-    }
 
-    for(int lat=map.minlat;lat<map.maxlat;lat++)
-        for (int lon=map.minlon;lon<map.maxlon;lon++)
-        {
-            for(auto &r:ALL_CORE_RESOURCES)
-            {
-                map.set(lat,lon).addResourceProductionRate(2);
-            }
-        }
+    factions.push_back(createFaction(findFactionDefinition("Vikings")));
+    factions.push_back(createFaction(findFactionDefinition("Romans")));
+    vikings = factions.first();
+    for (auto& f : factions)
+        if (f->id != vikings) romans = f->id;
+    factions[vikings]->autoPlayer = false;
+    factions[vikings]->song = vikingSong;
+    factions[romans]->autoPlayer = true;
+    factions[romans]->song = romanSong;
 
-    Faction *faction = new Faction();
-    faction->id = 0;
-    strcpy(faction->name,"Vikings");
-    faction->red = 255;
-    faction->green = 0;
-    faction->blue = 0;
-    faction->autoPlayer = false;
+    initDiplomacy(diplomacy, factions.size());
 
-    factions.push_back(faction);
+    // Roman-owned tiles east of the Viking warrior: ownership alone is what evaluateLandEntry() checks.
+    map.set(0,1).setOwnedBy(romans);
+    map.set(0,2).setOwnedBy(romans);
 
-    {
-        coordinate c(UNIT_LAT,UNIT_LON);
+    warrior = placeWarrior(vikings, 0, 0)->id;
+    map.set(0,0).setOwnedBy(vikings);
 
-        Warrior *w = new Warrior();
-        w->longitude = c.lon;
-        w->latitude = c.lat;
-        w->id = getNextUnitId();
-        w->faction = 0;
-        w->availablemoves = w->getUnitMoves();
-
-        units[w->id] = w;
-        map.set(c.lat,c.lon).setOwnedBy(0);
-    }
-
-    citynames[0] = std::queue<std::string>();
-
-    for(int i=0;i<20;i++)
-    {
-        citynames[0].push("Kattegate");
-        citynames[0].push("Jorvik");
-        citynames[0].push("Hedeby");
-    }
-
-    // One zoom level before the map covers the screen: the camera must follow the unit.
-    mapzoom = dimension.defaultzoom*2;
-    centermapinmap(UNIT_LAT,UNIT_LON);
-    coordinator.a_f_id = 0;
-    coordinator.a_u_id = 1;
-
+    coordinator.a_f_id = vikings;
+    coordinator.v_f_id = vikings;
+    coordinator.a_u_id = warrior;
 }
 
-int TestCase_007::check(int year)
+// Records the first failure and stops the testcase.
+#define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
+
+// A left click on option `index` of the open dialog, in window pixels, through processMouse().
+// Same geometry as dialog.cpp: a 1200x800 HUD, box centred, PADDING 16, LINE_HEIGHT 25, 16 px tiles.
+static void clickOption(int index)
 {
+    int lines = (strokeLength(controller.query.message.c_str()) * 0.1f > 700) ? 2 : 1;
+    float rawHeight = 2*16 + 25*(lines + controller.query.options.size());
+    float boxHeight = ceil(rawHeight / 16) * 16;
+    float boxTop = (800 - boxHeight) / 2;
+    float y = boxTop + 16 + 25*lines + 25*index + 12;
 
-    ticks++;
+    int ww, wh;
+    glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+    processMouse(GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0, (int)(ww/2), (int)(y/800*wh));
+}
 
-    // Verify the dimension table: every mapsize covers the whole screen at its
-    // default zoom, and does NOT cover it one zoom level before (zoomed in).
-    if (ticks == 1)
+static void pushDiplomacy(int a, int b, int status)
+{
+    CommandOrder co;
+    co.command = Command::SetDiplomacyOrder;
+    co.parameters.factionid = a;
+    co.parameters.targetfactionid = b;
+    co.parameters.status = status;
+    coordinator.push(co);
+}
+
+int TestCase_007::check(int tick)
+{
+    Unit *u = units[warrior];
+
+    // ---- A: NO_CONTACT seizes ----
+    if (tick == 50)
     {
-        for(int ms=1;ms<=NUMBER_OF_MAPSIZES;ms++)
-        {
-            MapDimension d = getMapDimension(ms);
-
-            bool covers    = (SCREEN_WIDTH/d.defaultzoom     >= d.halfwidth*2*16) && (SCREEN_HEIGHT/d.defaultzoom     >= d.halfheight*2*16);
-            bool onebefore = (SCREEN_WIDTH/(d.defaultzoom*2) >= d.halfwidth*2*16) && (SCREEN_HEIGHT/(d.defaultzoom*2) >= d.halfheight*2*16);
-
-            if (!covers || onebefore)
-            {
-                isdone = true;
-                haspassed = false;
-                char msg[256];
-                sprintf(msg,"Mapsize %d (%dx%d) does not cover the screen exactly at mapzoom %f.",ms,d.halfwidth*2,d.halfheight*2,d.defaultzoom);
-                message = std::string(msg);
-                return 0;
-            }
-        }
+        controller.registers.pitch = 0;
+        controller.registers.roll = 1;
     }
-
-    // Phase 1: the map does not fit yet, the camera must remain centered on the unit.
-    if (ticks == 300)
+    if (tick == 100)
     {
-        coordinate c = getCurrentCenter();
-        if (!(c.lat == UNIT_LAT && c.lon == UNIT_LON))
-        {
-            isdone = true;
-            haspassed = false;
-            char msg[256];
-            sprintf(msg,"Camera moved away from the unit: center is (%d,%d) instead of (%d,%d).",c.lat,c.lon,UNIT_LAT,UNIT_LON);
-            message = std::string(msg);
-            return 0;
-        }
+        REQUIRE(u->latitude == 0 && u->longitude == 1, "NO_CONTACT: the warrior must enter the Roman tile (0,1)");
+        REQUIRE(map.set(0,1).isOwnedBy(vikings), "NO_CONTACT: the entered tile must be seized");
 
-        // Phase 2: zoom out to the default zoom of this mapsize.
-        mapzoom = getMapDimension(TEST_MAPSIZE).defaultzoom;
+        // ---- B: PEACE blocks ----
+        diplomacy[vikings][romans].setStatus(PEACE);
+        controller.registers.pitch = 0;
+        controller.registers.roll = 1;
     }
-
-    // At the default zoom the whole map covers the screen, so the camera must lock to the map center.
-    if (ticks == 600)
+    if (tick == 150)
     {
-        coordinate c = getCurrentCenter();
+        REQUIRE(u->latitude == 0 && u->longitude == 1, "PEACE: the move onto Roman land must be blocked");
+        REQUIRE(map.set(0,2).isOwnedBy(romans), "PEACE: the blocked tile must stay Roman");
+
+        // ---- C: TRADE_AGREEMENT opens the borders, no seizure ----
+        diplomacy[vikings][romans].setStatus(TRADE_AGREEMENT);
+        controller.registers.pitch = 0;
+        controller.registers.roll = 1;
+    }
+    if (tick == 200)
+    {
+        REQUIRE(u->latitude == 0 && u->longitude == 2, "TRADE_AGREEMENT: the warrior must enter (0,2)");
+        REQUIRE(map.set(0,2).isOwnedBy(romans) && !map.set(0,2).isOwnedBy(vikings), "TRADE_AGREEMENT: the tile must not be seized");
+
+        // ---- D: first contact ----
+        roman = placeWarrior(romans, 0, 5)->id;
+        diplomacy[vikings][romans].setStatus(NO_CONTACT);
+        REQUIRE(!controller.query.active, "no dialog before the first contact");
+        endOfYear();
+        REQUIRE(controller.query.active, "first contact must open the peace offer");
+        REQUIRE(controller.query.message == "An emissary from Romans offer you peace, would you accept it?", "the emissary message must be bunmei's");
+        REQUIRE(romanSongs == 1 && vikingSongs == 0, "first contact plays the offering faction's song");
+    }
+    if (tick == 210)
+    {
+        // The dialog is drawn by now (drawHUD()); the click goes through processMouse().
+        clickOption(0);
+        REQUIRE(!controller.query.active, "a click on an option must close the dialog");
+        REQUIRE(diplomacy[vikings][romans].status == PEACE && !diplomacy[romans][vikings].landSeizure, "\"Yes.\" must make PEACE, for both sides");
+        REQUIRE(messages.size() >= 2 && messages[0].msg == "Romans have declared peace with Vikings.", "the peace message must be posted");
+
+        // ---- E: 'k' ----
+        REQUIRE(coordinator.a_f_id == vikings && units.find(coordinator.a_u_id) != units.end(), "it must be the Vikings' turn with an active unit");
+        coordinator.a_u_id = warrior;
+        handleKeypress('k', 0, 0);
+        REQUIRE(controller.query.active && controller.query.message == "Make peace with Romans ?", "'k' must offer peace to the nearby Romans");
+        REQUIRE(romanSongs == 2, "'k' plays the other faction's song");
+    }
+    if (tick == 220)
+    {
+        clickOption(1);
+        REQUIRE(!controller.query.active, "a click on \"No.\" must close the dialog");
+        REQUIRE(diplomacy[vikings][romans].status == PEACE, "the answer is a CommandOrder: nothing changes before update()");
+    }
+    if (tick == 230)
+    {
+        REQUIRE(diplomacy[vikings][romans].status == FOE, "\"No.\" must lead to war (SetDiplomacyOrder FOE)");
+        REQUIRE(diplomacy[romans][vikings].landSeizure && diplomacy[romans][vikings].openBorders, "FOE flags come from the DefCon table");
+        REQUIRE(messages[0].msg == "Vikings are at WAR with Romans.", "the war message must be posted");
+
+        // ---- F: invalid orders ----
+        pushDiplomacy(vikings, vikings, PEACE);
+        pushDiplomacy(vikings, romans, 99);
+        pushDiplomacy(vikings, 17, PEACE);
+    }
+    if (tick == 240)
+    {
+        REQUIRE(diplomacy[vikings][romans].status == FOE, "invalid SetDiplomacyOrders must change nothing");
+        REQUIRE(diplomacy[vikings][vikings].status == NO_CONTACT, "a faction has no relation with itself");
+
+        printf("TC007: seize / block / open borders, first contact + click, 'k' + click, invalid orders rejected.\n");
+        haspassed = true;
         isdone = true;
-        haspassed = (c.lat == 0 && c.lon == 0);
-        if (!haspassed)
-        {
-            char msg[256];
-            sprintf(msg,"Camera did not lock to the map center when the map fits: center is (%d,%d).",c.lat,c.lon);
-            message = std::string(msg);
-        }
+        return 1;
     }
-
     return 0;
-}
-std::string TestCase_007::title()
-{
-    return std::string("Map dimension presets cover the screen at their default zoom.");
-
-}
-
-bool TestCase_007::done()
-{
-    return isdone;
-}
-bool TestCase_007::passed()
-{
-    return haspassed;
-}
-std::string TestCase_007::failedMessage()
-{
-    return message;
 }
 
 TestCase *pickTestCase(int testcase)

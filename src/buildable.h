@@ -74,11 +74,21 @@ public:
     virtual std::vector<int> getDependencyCodes() {
         return dependencyCodes;
     }
+    // How much of a resource this buildable needs, 0 if none.  Every resource of an OR
+    // recipe (iron OR copper) carries its own amount; fullfillment() picks among them.
+    int getRequiredAmount(int resourceId) {
+        auto it = requiredAmounts.find(resourceId);
+        return (it == requiredAmounts.end()) ? 0 : it->second;
+    }
 protected:
     int id = BUILDABLE_NONE;
     std::vector<int> dependencyCodes;
+    std::unordered_map<int, int> requiredAmounts;
     void addDependencyCode(int codeId) {
         dependencyCodes.push_back(codeId);
+    }
+    void addRequiredAmount(int resourceId, int amount) {
+        requiredAmounts[resourceId] = amount;
     }
 };
 

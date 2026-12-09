@@ -7,6 +7,9 @@
 #include "commandorder.h"
 #include "dialog.h"
 
+// bunmei's usercontrols.h.  @NOTE: No graphics in this header: the engine (engine.cpp) includes
+//   it for CONTROLLING_NONE.  dialog.h is plain data too (the dialog's state; dialog.cpp draws it).
+
 #define CONTROLLING_NONE (size_t)0
 
 class Controller
@@ -79,16 +82,11 @@ public:
 };
 
 
+// bunmei's GLUT callbacks, fed by the GLFW callbacks in bunmei2.cpp.
+// key: ASCII, as GLUT gave it (27 ESC, 9 Tab, 13 Enter, 127 Backspace).  x,y: window pixels.
 void handleKeypress(unsigned char key, int x, int y);
 
-void processMouseEntry(int state) ;
-
-void processMouse(int button, int state, int x, int y);
-
-
-void processMouseActiveMotion(int x, int y);
-
-// Movement of the mouse alone.
-void processMousePassiveMotion(int x, int y);
+// button/state/mods are GLFW's (GLFW_MOUSE_BUTTON_*, GLFW_PRESS/RELEASE, GLFW_MOD_SHIFT).
+void processMouse(int button, int state, int mods, int x, int y);
 
 #endif // USERCONTROLS_H

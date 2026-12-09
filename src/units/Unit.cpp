@@ -1,5 +1,5 @@
-#include "../openglutils.h"
-#include "../map.h"
+#include <algorithm>
+#include "../mapmodel.h"
 #include "../Faction.h"
 #include "Unit.h"
 
@@ -16,29 +16,35 @@ Unit::Unit()
     hc = size;
 }
 
-void Unit::draw()
+// The painting half of bunmei's Unit::draw() is maprenderer.cpp:drawUnits(); it paints at
+// these coordinates: the unit asset, combat_<completion*10>.png while destroying, then the overlays.
+float Unit::getDrawLatitude()
 {
-    int red = factions[faction]->red;
-    int green = factions[faction]->green;
-    int blue = factions[faction]->blue;
+    return oldlatitude*(1-completion)+latitude*(completion);
+}
 
-    placeThisUnit(oldlatitude*(1-completion)+latitude*(completion),oldlongitude*(1-completion) + longitude*(completion),16,assetname, red, green, blue);
+float Unit::getDrawLongitude()
+{
+    return oldlongitude*(1-completion) + longitude*(completion);
+}
 
-    if (bDestroy)
-    {
-        char strcombat[256];
-        sprintf(strcombat,"assets/assets/units/combat_%d.png",(int)(completion*10));
-        placeThisUnit(oldlatitude*(1-completion)+latitude*(completion),oldlongitude*(1-completion) + longitude*(completion),16,strcombat, red, green, blue); 
-    }
+float Unit::getCompletion()
+{
+    return completion;
+}
 
+bool Unit::isDestroying()
+{
+    return bDestroy;
+}
 
-    for (const char* overlay : getOverlayAssets())
-    {
-        placeThisUnit(oldlatitude*(1-completion)+latitude*(completion),oldlongitude*(1-completion) + longitude*(completion),16,overlay, red, green, blue);
-    }
-
+// The state half of bunmei's Unit::draw(), unchanged: one animation step per drawn frame.
+void Unit::animate()
+{
+    // @NOTE: Capped at 1: ten float steps of 0.1 add to just under 1, so bunmei ends at ~1.1 and
+    //   the sprite rests 0.1 tile past its tile.  The (0.9,1) window below is still crossed.
     if (completion < 1)
-        completion += 0.1;
+        completion = std::min(1.0, completion + 0.1);
 
     if (movementCompleted() && goBack)
     {
