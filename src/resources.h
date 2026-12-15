@@ -146,4 +146,47 @@ const int ALL_COMMODITIES_AND_MFGGOODS[] = {
     rum, cigars, tools, guns, textiles, steel, automobiles, plastics, pharmaceuticals, electronics, robotics
 };
 
+// Display name of a commodity or mfg good (README.md spelling), e.g. for the market screen.
+inline const char* resourceName(int id)
+{
+    switch (id)
+    {
+        case copper:          return "Copper";
+        case iron:            return "Iron";
+        case silver:          return "Silver";
+        case marble:          return "Marble";
+        case furs:            return "Furs";
+        case traan:           return "Traan";
+        case gems:            return "Gems";
+        case meat:            return "Meat";
+        case horses:          return "Horses";
+        case elephants:       return "Elephants";
+        case silk:            return "Silk";
+        case wine:            return "Wine";
+        case spices:          return "Spices";
+        case gunpowder:       return "Gunpowder";
+        case sugar:           return "Sugar";
+        case tobacco:         return "Tobacco";
+        case cotton:          return "Cotton";
+        case carbon:          return "Carbon";
+        case uranium:         return "Uranium";
+        case oil:             return "Oil";
+        case litium:          return "Litium";
+        case aluminium:       return "Aluminium";
+        case helium_3:        return "Helium-3";
+        case rum:             return "Rum";
+        case cigars:          return "Cigars";
+        case tools:           return "Tools";
+        case guns:            return "Guns";
+        case textiles:        return "Textiles";
+        case steel:           return "Steel";
+        case automobiles:     return "Automobiles";
+        case plastics:        return "Plastics";
+        case pharmaceuticals: return "Pharmaceuticals";
+        case electronics:     return "Electronics";
+        case robotics:        return "Robotics";
+        default:              return "Unknown";
+    }
+}
+
 #endif // RESOURCES_H

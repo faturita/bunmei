@@ -273,7 +273,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Aqueduct          |                   |                    | -                          | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |                      |
 | Rolling House     |                   |                    | -                          |                            | tobacco→cigars       |
 | Processing Plant  |                   |                    | -                          |                            | sugar→rum            |
-| Armory            | Gunpowder         |                    | -                          |                            | tools→guns           |
+| Armory            | Gunpowder         |                    | -                          |                            | tools+gunpowder→guns           |
 | Textile Mill      | Industrialization |                    | -                          |                            | cotton/furs→textiles |
 | Steelworks        | Steel             |                    | -                          |                            | iron→steel           |
 | Assembly Plant    | Automobiles       |                    | -                          |                            | steel→automobile     |
@@ -618,7 +618,7 @@ If a city->Indigent > 0.3 -> Deplete storages randomly
 * Slavery: not allowed.  
 * Diplomacy: no restriction
 * Economic: treasure is centrlaized in the capital city.  No money on cities.
-* Social: cities super hard to revolt.
+* Social: cities super hard to revolt. 人民民主专政
 
 **Technofeudalism** 
 * Slavery: not allowed.  

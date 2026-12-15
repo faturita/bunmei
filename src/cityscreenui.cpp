@@ -482,10 +482,11 @@ void drawUnitsBoxRow(int cla, int clo, Unit* u, int loc)
 // `scrollOffset` is the caller's own offset (clamped here). Factored out of drawCityScreen
 // so the commerce screen's "for sale" box renders identically (with a "buy" arrow).
 void drawResourceStorageBox(int cla, int clo, City* city, int& scrollOffset,
-                            const char* label, const char* arrowAsset)
+                            const char* label, const char* arrowAsset, bool showNames)
 {
     placeWord(clo + (-10), cla + (4), 4, 8, label);
-    drawBoundingBox(clo, cla, -10, 4, -4, 9);
+    // With names the last row needs room under its strip: the bottom border goes one row lower.
+    drawBoundingBox(clo, cla, -10, 4, -4, showNames ? 10 : 9);
 
     std::vector<int> stocked = getStockedResources(city);
 
@@ -516,6 +517,10 @@ void drawResourceStorageBox(int cla, int clo, City* city, int& scrollOffset,
         char countstr[16];
         sprintf(countstr,"%d",amount);
         placeWord(countPx/16.0f,cla + (5+loc),4,8,countstr);
+
+        // The name goes in the lower half of the row, under the icons (yoffset 8 px).
+        if (showNames)
+            placeWord(clo + (-10),cla + (5+loc),4,8,resourceName(resource_id),8);
 
         placeTile(clo + (-5), cla + (5+loc), 7, arrowAsset);
 
@@ -729,7 +734,9 @@ void drawCityScreen(int cla, int clo, City *city)
                 // Consumed commodities, one icon per unit of consumption rate. `enough` is
                 // the same check operateCityBuildings() gates production on.
                 bool enough = true;
-                for (int cmd_id : ALL_COMMODITIES)
+                std::vector<int> inputs(std::begin(ALL_COMMODITIES), std::end(ALL_COMMODITIES));
+                inputs.insert(inputs.end(), std::begin(ALL_MFG_GOODS), std::end(ALL_MFG_GOODS));
+                for (int cmd_id : inputs)
                 {
                     int crate = b->getConsumptionRate(cmd_id);
                     if (crate<=0) continue;

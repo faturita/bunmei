@@ -71,11 +71,12 @@ void drawCommerceScreen(int cla, int clo, City *city)
     // A stripped city screen (issue.png): same footprint and background tile, but only the
     // bottom-left "resources accumulated" box and the bottom-centre "port" box are drawn --
     // both rendered with the very same code the city screen uses.
-    for (int lats = -10; lats < 10; lats++)
+    // @NOTE: One row taller than the city screen (rows -10..10): the "For sale" names need it.
+    for (int lats = -10; lats < 11; lats++)
         for (int lons = -10; lons < 10; lons++)
             placeTile(clo + lons, cla + lats, "assets/assets/general/citytexture.png");
 
-    drawBoundingBox(clo, cla, -10, -10, 9, 9);
+    drawBoundingBox(clo, cla, -10, -10, 9, 10);
 
     placeWord(clo + (-10), cla + (-10), 4, 8, city->name);
 
@@ -90,12 +91,12 @@ void drawCommerceScreen(int cla, int clo, City *city)
     // "Resource Storage" box (icon strip, 1 icon / 10 units), but the per-row arrow BUYS
     // (clickOnCommerceScreen -> Command::BuyResourceOrder).
     drawResourceStorageBox(cla, clo, city, commerceStorageOffset,
-                           "For sale", "assets/assets/cursor/right.png");
+                           "For sale", "assets/assets/cursor/right.png", true);
 
     // Centre: the trading Transport in a "port" box, drawn as a city-screen Units-box row
     // (unit icon + box.png cargo slots). Press a box.png slot to SELL that stack.
     placeWord(clo + (-3), cla + (4), 4, 8, "Port");
-    drawBoundingBox(clo, cla, -3, 4, 3, 9);
+    drawBoundingBox(clo, cla, -3, 4, 3, 10);
     if (u != nullptr)
         drawUnitsBoxRow(cla, clo, u, 0);
 }

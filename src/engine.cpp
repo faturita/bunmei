@@ -30,6 +30,7 @@
 #include "units/Axeman.h"
 #include "units/Pretorian.h"
 #include "units/Horseman.h"
+#include "units/Cavalry.h"
 #include "units/Horsearcher.h"
 #include "units/Chariot.h"
 #include "units/Warelephant.h"
@@ -47,6 +48,7 @@
 #include "buildings/Collosseum.h"
 #include "buildings/Factory.h"
 #include "buildings/Observatory.h"
+#include "buildings/Armory.h"
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
@@ -2642,11 +2644,11 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new SwordmanFactory(),  new AxemanFactory(),      new PretorianFactory(),
             new HorsemanFactory(),  new HorsearcherFactory(), new ChariotFactory(),
             new WarelephantFactory(), new WagonFactory(),     new TriremeFactory(),
-            new GalleyFactory(),    new GalleonFactory(),
+            new GalleyFactory(),    new GalleonFactory(),     new CavalryFactory(),
             // Buildings
             new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
             new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
-            new ObservatoryFactory()
+            new ObservatoryFactory(), new ArmoryFactory()
         };
 
         for (BuildableFactory* bf : all)
@@ -2734,7 +2736,11 @@ void operateCityBuildings(City* c)
         std::vector<int> consumedResources;
         bool enoughResources = true;
 
-        for (int r_id : ALL_COMMODITIES)
+        // @NOTE: Inputs are commodities or mfg goods (an Armory turns tools into guns).
+        std::vector<int> inputs(std::begin(ALL_COMMODITIES), std::end(ALL_COMMODITIES));
+        inputs.insert(inputs.end(), std::begin(ALL_MFG_GOODS), std::end(ALL_MFG_GOODS));
+
+        for (int r_id : inputs)
         {
             int cr = building->getConsumptionRate(r_id);
             if (cr > 0)

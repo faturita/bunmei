@@ -81,14 +81,14 @@ void drawMarketScreen()
     // Build the full list: commodities first, then mfg goods (same order as everywhere else).
     std::vector<int> all(std::begin(ALL_COMMODITIES_AND_MFGGOODS), std::end(ALL_COMMODITIES_AND_MFGGOODS));
 
-    // Two columns of rows so all ~34 fit vertically. Per column: icon, "Price", "Stock".
+    // Two columns of rows so all ~34 fit vertically. Per column: icon, name, "Price", "Stock".
     const int ROWS_PER_COL = 17;
-    const int colX[2][3] = { {70, 200, 320}, {620, 750, 870} };   // icon / price / stock
+    const int colX[2][4] = { {70, 100, 290, 400}, {620, 650, 840, 950} };   // icon / name / price / stock
 
     for (int c=0;c<2;c++)
     {
-        drawString(colX[c][1], -130, 1, (char*)"Price", 0.12f,0.1f,0.1f,0.1f);
-        drawString(colX[c][2], -130, 1, (char*)"Stock", 0.12f,0.1f,0.1f,0.1f);
+        drawString(colX[c][2], -130, 1, (char*)"Price", 0.12f,0.1f,0.1f,0.1f);
+        drawString(colX[c][3], -130, 1, (char*)"Stock", 0.12f,0.1f,0.1f,0.1f);
     }
 
     for (int i=0;i<(int)all.size();i++)
@@ -100,12 +100,14 @@ void drawMarketScreen()
 
         placeScreenMark(colX[col][0], y, 20, tiles[id].c_str());
 
+        drawString(colX[col][1], y, 1, (char*)resourceName(id), 0.12f,0.1f,0.1f,0.1f);
+
         int price = prices.count(id) ? prices[id] : 0;
         sprintf(str, "%d", price);
-        drawString(colX[col][1], y, 1, str, 0.15f,0.1f,0.1f,0.1f);
+        drawString(colX[col][2], y, 1, str, 0.15f,0.1f,0.1f,0.1f);
 
         sprintf(str, "%d", stock[id]);
-        drawString(colX[col][2], y, 1, str, 0.15f,0.1f,0.1f,0.1f);
+        drawString(colX[col][3], y, 1, str, 0.15f,0.1f,0.1f,0.1f);
     }
 
     flushScreenSprites();

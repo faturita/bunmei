@@ -35,7 +35,8 @@ enum UNIT_SUBTYPE
     UNIT_PRETORIAN = 14,
     UNIT_SPY = 15,
     UNIT_WAGON = 16,
-    UNIT_GALLEON = 17
+    UNIT_GALLEON = 17,
+    UNIT_CAVALRY = 18
 };
 
 class Unit : public Buildable

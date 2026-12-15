@@ -20,9 +20,11 @@ void drawBoundingBox(int clo, int cla, int startleft, int starttop, int endright
 // at 30), the exact count, and `arrowAsset` pinned at column -5 -- plus up/down scroll
 // arrows once the list overflows. `scrollOffset` is the caller's own offset variable (0 =
 // top), clamped here. Shared by the city screen ("load" arrow) and the commerce screen
-// ("buy" arrow); the caller's click handler maps the arrow / scroll clicks.
+// ("buy" arrow); the caller's click handler maps the arrow / scroll clicks.  `showNames`
+// writes each resource's name under its icon strip and puts the bottom border at row 10, not 9
+// (the commerce screen).
 void drawResourceStorageBox(int cla, int clo, City* city, int& scrollOffset,
-                            const char* label, const char* arrowAsset);
+                            const char* label, const char* arrowAsset, bool showNames = false);
 
 // One "Units" box row (drawn at lat cla+(5+loc)): the unit's faction-tinted icon, status
 // overlays, name, and -- for a Transport -- one assets/assets/city/box.png cargo slot per

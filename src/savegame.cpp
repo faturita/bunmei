@@ -23,6 +23,7 @@
 #include "units/Archer.h"
 #include "units/Horsearcher.h"
 #include "units/Horseman.h"
+#include "units/Cavalry.h"
 #include "units/Chariot.h"
 #include "units/Trireme.h"
 #include "units/Galleon.h"
@@ -45,6 +46,7 @@
 #include "buildings/Market.h"
 #include "buildings/Factory.h"
 #include "buildings/Observatory.h"
+#include "buildings/Armory.h"
 #include "buildings/Depot.h"
 #include "buildings/Warehouse.h"
 
@@ -772,6 +774,9 @@ void loadCities(std::istream& in)
                 case BUILDING_OBSERVATORY:
                 building = new Observatory();
                 break;
+                case BUILDING_ARMORY:
+                building = new Armory();
+                break;
                 case BUILDING_DEPOT:
                 building = new Depot();
                 break;
@@ -872,6 +877,9 @@ void loadUnits(std::istream& in)
             break;
             case UNIT_WAGON:
             u = new Wagon();
+            break;
+            case UNIT_CAVALRY:
+            u = new Cavalry();
             break;
             default:
             u = new Warrior();

@@ -28,6 +28,7 @@
 #include "../units/Galley.h"
 #include "../units/Horsearcher.h"
 #include "../units/Horseman.h"
+#include "../units/Cavalry.h"
 #include "../units/Pretorian.h"
 #include "../units/Scout.h"
 #include "../units/Settler.h"
@@ -165,6 +166,7 @@ int TestCase_003::check(int year)
         { new TriremeFactory(),     BUILDABLE_TRIREME,     UNIT_TRIREME },
         { new GalleyFactory(),      BUILDABLE_GALLEY,      UNIT_GALLEY },
         { new GalleonFactory(),     BUILDABLE_GALLEON,     UNIT_GALLEON },
+        { new CavalryFactory(),     BUILDABLE_CAVALRY,     UNIT_CAVALRY },
         { new SpyFactory(),         BUILDABLE_SPY,         UNIT_SPY },
         // @FIXME: Slake::getSubType() returns UNIT_SCOUT in bunmei (copied verbatim, see BACKLOG); -1 skips the check.
         { new SlakeFactory(),       BUILDABLE_SLAKE,       -1 },

@@ -46,6 +46,7 @@ enum BuildableId {
     BUILDABLE_GALLEON      = 17,
     BUILDABLE_SPY          = 18,
     BUILDABLE_SLAKE        = 19,
+    BUILDABLE_CAVALRY      = 20,
 
     // Buildings
     BUILDABLE_PALACE       = 40,
@@ -56,7 +57,8 @@ enum BuildableId {
     BUILDABLE_WAREHOUSE    = 45,
     BUILDABLE_DEPOT        = 46,
     BUILDABLE_FACTORY      = 47,
-    BUILDABLE_OBSERVATORY  = 48
+    BUILDABLE_OBSERVATORY  = 48,
+    BUILDABLE_ARMORY       = 49
 };
 
 class BuildableFactory {
