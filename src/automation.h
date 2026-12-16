@@ -19,9 +19,9 @@ coordinate findCitySpot(coordinate from, int faction, bool &found);
 // Fewer than `count` only if the map has fewer land tiles than that.
 std::vector<coordinate> pickFactionStartTiles(int count);
 
-void autoPlayer();
-void autoPlayerMoveUnits();
-void autoPlayerCities();
+int getNumberOfCities(int f_id);
+bool goToNearest(Unit* unit, const std::vector<coordinate> &candidates);
+
 
 void processGoTo();
 

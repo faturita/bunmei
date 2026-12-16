@@ -116,8 +116,10 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak);
 // The city a faction's trade coins come from / go to (its capital, else its first city,
 // else nullptr) -- the engine has no persistent per-faction coin pot.
 City* factionTreasury(int faction_id);
-// A human Transport stepping onto a foreign city's tile at PEACE or better opens the
-// commerce screen (controller.view = 4) instead of moving; returns true when it handled it.
+// A foreign city whose faction is at PEACE or better: what a Transport can trade with.
+bool canTradeWith(int faction, City* city);
+// A Transport stepping onto such a city's tile opens the trade (Transport::tradecityid) instead
+// of moving; a human also gets the commerce screen. Returns true when it handled it.
 bool engageTrade(Unit* unit, int lat, int lon);
 // The last naval unit on lat,lon, nullptr if none.
 Ship* findNavalUnit(int lat, int lon);

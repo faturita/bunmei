@@ -57,6 +57,7 @@
 #include "messages.h"
 #include "diplomacy.h"
 #include "automation.h"
+#include "ai.h"
 #include "dee.h"
 #include "technologies.h"
 
@@ -1252,35 +1253,38 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
 }
 
 
-// A Transport (Wagon/Trireme/Galleon) of the human faction moving onto another faction's
-// city tile, with that faction at PEACE or better (DiplomaticStatus >= PEACE): opens the
-// commerce screen instead of moving/docking/capturing. Same shape as captureCity()/attack()
+bool canTradeWith(int faction, City* city)
+{
+    return city != nullptr && city->faction != faction && diplomacy[faction][city->faction].status >= PEACE;
+}
+
+// A Transport (Wagon/Trireme/Galleon) of any faction moving onto another faction's city tile,
+// with that faction at PEACE or better (DiplomaticStatus >= PEACE): opens the trade with that
+// city (Transport::tradecityid) instead of moving/docking/capturing. The borders do not matter:
+// it never enters. A human also gets the commerce screen, which only shows that trade. Same shape as captureCity()/attack()
 // in the moveUnit() chain -- returns true when it handled the move. The transport stays
 // where it is (a foreign city tile is not ours to stand on) and just spends its move.
 bool engageTrade(Unit* unit, int lat, int lon)
 {
-    if (dynamic_cast<Transport*>(unit) == nullptr)
+    Transport* transport = dynamic_cast<Transport*>(unit);
+    if (transport == nullptr)
         return false;
     if (!map.set(lat,lon).belongsToCity())
         return false;
 
     City* city = findCityAt(lat,lon);
-    if (city == nullptr || city->faction == unit->faction)
-        return false;
-
-    // AI transports don't pop a UI; leave their move to fail the normal way (a peaceful
-    // foreign border is closed unless openBorders, so moveForward just blocks).
-    if (factions[unit->faction]->autoPlayer)
-        return false;
-
-    if (diplomacy[unit->faction][city->faction].status < PEACE)
+    if (!canTradeWith(unit->faction, city))
         return false;
 
     unit->availablemoves = 0;
+    transport->tradecityid = city->id;
 
-    controller.view = 4;                 // commerce screen (drawScene / processMouse)
-    controller.cityid = city->id;
-    controller.tradeunitid = unit->id;
+    if (!factions[unit->faction]->autoPlayer)
+    {
+        controller.view = 4;             // commerce screen (drawScene / processMouse)
+        controller.cityid = city->id;
+        controller.tradeunitid = unit->id;
+    }
 
     message(year, unit->faction, "A %s opens trade with %s.", unit->name, city->name);
     return true;
@@ -1470,6 +1474,9 @@ void moveUnit(Unit* unit, int lat, int lon)
 {
     if (unit->availablemoves>0)
     {
+        // Moving on ends the trade it had open.
+        if (Transport* transport = dynamic_cast<Transport*>(unit))
+            transport->tradecityid = -1;
 
         // Find a naval unit in the target tile.
         Ship* navalunit = findNavalUnit(lat,lon);
@@ -1618,6 +1625,52 @@ static Resource* findToppableCargo(Transport* transport, int resourceid)
                 return r;
     }
     return nullptr;
+}
+
+// The Transport a cargo order addresses, or nullptr: it must belong to the faction that gives
+// the order, and the resource must be a commodity or a manufactured good (never coins or food).
+static Transport* orderedTransport(const CommandOrder& co)
+{
+    Unit* unit = units[co.parameters.spawnid];
+    Transport* transport = dynamic_cast<Transport*>(unit);
+    bool shippable = std::count(std::begin(ALL_COMMODITIES_AND_MFGGOODS), std::end(ALL_COMMODITIES_AND_MFGGOODS), co.parameters.resourceid) > 0;
+    if (transport == nullptr || unit->faction != co.parameters.factionid || !shippable)
+    {
+        printf("Faction %d cannot move resource 0x%x with unit %d.\n", co.parameters.factionid, co.parameters.resourceid, unit->id);
+        return nullptr;
+    }
+    return transport;
+}
+
+// The city to load from / unload into: one of the faction's own, where the Transport is.
+static City* cargoCity(const CommandOrder& co)
+{
+    Unit* unit = units[co.parameters.spawnid];
+    City* city = findCityAt(unit->latitude, unit->longitude);
+    if (city == nullptr || city->id != co.parameters.cityid || city->faction != unit->faction)
+    {
+        printf("Unit %d is not in city %d, or it is not its own.\n", unit->id, co.parameters.cityid);
+        return nullptr;
+    }
+    return city;
+}
+
+// The city to buy from / sell to: the one the Transport has an open trade with, still at peace.
+static City* tradeCity(const CommandOrder& co, Transport* transport)
+{
+    auto it = cities.find(co.parameters.cityid);
+    if (it == cities.end() || transport->tradecityid != co.parameters.cityid || !canTradeWith(co.parameters.factionid, it->second))
+    {
+        printf("Unit %d has no open trade with city %d.\n", co.parameters.spawnid, co.parameters.cityid);
+        return nullptr;
+    }
+    return it->second;
+}
+
+// How many units the order asks for: one stack at most, 0 is a whole one.
+static int requestedQuantity(const CommandOrder& co)
+{
+    return co.parameters.quantity == 0 ? 100 : std::min(100, co.parameters.quantity);
 }
 
 // See engine.h.  Verbatim from bunmei.
@@ -2425,14 +2478,12 @@ void processCommandOrders()
         }
     } else if (co.command == Command::LoadCargoOrder)
     {
-        // Addresses the active unit (must be a Transport) AND a city (parameters.cityid,
-        // where the resource comes from) -- both must resolve, and the unit must actually be
-        // docked/stationed there, or this is a no-op.
-        Transport* transport = dynamic_cast<Transport*>(units[co.parameters.spawnid]);
-        auto cityIt = cities.find(co.parameters.cityid);
-        if (transport != nullptr && cityIt != cities.end())
+        // Addresses a Transport AND a city (parameters.cityid, where the resource comes from):
+        // the Transport must be docked/stationed there, or this is a no-op.
+        Transport* transport = orderedTransport(co);
+        City* city = transport != nullptr ? cargoCity(co) : nullptr;
+        if (city != nullptr)
         {
-            City* city = cityIt->second;
             int resourceid = co.parameters.resourceid;
             bool ismfggood = resourceid >= rum;   // MFGOODS start at 0x301 (rum), COMMODITIES at 0x201.
             std::unordered_map<int,int>& stockpile = city->resources;
@@ -2444,7 +2495,7 @@ void processCommandOrders()
             Resource* existing = findToppableCargo(transport, resourceid);
             if (existing != nullptr)
             {
-                int toload = std::min(100 - existing->amount, stockpile[resourceid]);
+                int toload = std::min({100 - existing->amount, stockpile[resourceid], requestedQuantity(co)});
                 if (toload > 0)
                 {
                     existing->amount += toload;
@@ -2453,7 +2504,7 @@ void processCommandOrders()
             }
             else
             {
-                int toload = std::min(100, stockpile[resourceid]);
+                int toload = std::min(requestedQuantity(co), stockpile[resourceid]);
                 if (toload > 0)
                 {
                     Resource* cargoitem = ismfggood
@@ -2475,20 +2526,27 @@ void processCommandOrders()
         }
     } else if (co.command == Command::UnloadCargoOrder)
     {
-        Transport* transport = dynamic_cast<Transport*>(units[co.parameters.spawnid]);
-        auto cityIt = cities.find(co.parameters.cityid);
-        if (transport != nullptr && cityIt != cities.end())
+        Transport* transport = orderedTransport(co);
+        City* city = transport != nullptr ? cargoCity(co) : nullptr;
+        if (city != nullptr)
         {
-            City* city = cityIt->second;
             Shippable* cargo = transport->findCargo(co.parameters.resourceid);
             if (Resource* r = dynamic_cast<Resource*>(cargo))
             {
                 bool ismfggood = co.parameters.resourceid >= rum;
                 std::unordered_map<int,int>& stockpile = city->resources;
 
-                stockpile[co.parameters.resourceid] += r->amount;
-                transport->removeCargo(co.parameters.resourceid);
-                delete r;
+                int qty = std::min(r->amount, requestedQuantity(co));
+                if (qty > 0)
+                {
+                    stockpile[co.parameters.resourceid] += qty;
+                    r->amount -= qty;
+                    if (r->amount <= 0)
+                    {
+                        transport->removeCargo(co.parameters.resourceid);
+                        delete r;
+                    }
+                }
             }
         }
     } else if (co.command == Command::BuyResourceOrder)
@@ -2498,12 +2556,11 @@ void processCommandOrders()
         // faction's treasury can afford at prices[resourceid]. There is no persistent
         // per-faction coin pot (Faction::coins is rebuilt every frame from city COINS in
         // reSetCities), so "the faction pays" == its capital city's resources[COINS] pays.
-        Transport* transport = dynamic_cast<Transport*>(units[co.parameters.spawnid]);
-        auto cityIt = cities.find(co.parameters.cityid);
+        Transport* transport = orderedTransport(co);
+        City* city = transport != nullptr ? tradeCity(co, transport) : nullptr;
         City* treasury = factionTreasury(co.parameters.factionid);
-        if (transport != nullptr && cityIt != cities.end() && treasury != nullptr)
+        if (city != nullptr && treasury != nullptr)
         {
-            City* city = cityIt->second;
             int resourceid = co.parameters.resourceid;
             int price = prices.count(resourceid) ? prices[resourceid] : 1;
             bool ismfggood = resourceid >= rum;
@@ -2520,7 +2577,7 @@ void processCommandOrders()
             else
                 roomAboard = (transport->manifest() < transport->capacity()) ? 100 : 0;
 
-            int qty = std::min(std::min(100, stockpile[resourceid]), roomAboard);
+            int qty = std::min({requestedQuantity(co), stockpile[resourceid], roomAboard});
             if (price > 0) qty = std::min(qty, treasury->resources[COINS] / price);
 
             if (qty > 0)
@@ -2552,20 +2609,19 @@ void processCommandOrders()
     } else if (co.command == Command::SellResourceOrder)
     {
         // Commerce screen "sell": like UnloadCargoOrder, plus the coin transfer. Sells the
-        // whole boarded stack, capped by what the city can pay at prices[resourceid]; the
+        // boarded stack (or parameters.quantity of it), capped by what the city can pay at prices[resourceid]; the
         // proceeds go to the seller faction's capital-city treasury (see BuyResourceOrder).
-        Transport* transport = dynamic_cast<Transport*>(units[co.parameters.spawnid]);
-        auto cityIt = cities.find(co.parameters.cityid);
+        Transport* transport = orderedTransport(co);
+        City* city = transport != nullptr ? tradeCity(co, transport) : nullptr;
         City* treasury = factionTreasury(co.parameters.factionid);
-        if (transport != nullptr && cityIt != cities.end() && treasury != nullptr)
+        if (city != nullptr && treasury != nullptr)
         {
-            City* city = cityIt->second;
             int resourceid = co.parameters.resourceid;
             int price = prices.count(resourceid) ? prices[resourceid] : 1;
 
             if (Resource* r = dynamic_cast<Resource*>(transport->findCargo(resourceid)))
             {
-                int qty = r->amount;
+                int qty = std::min(r->amount, requestedQuantity(co));
                 if (price > 0) qty = std::min(qty, city->resources[COINS] / price);
 
                 if (qty > 0)

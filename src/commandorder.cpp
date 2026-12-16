@@ -36,6 +36,7 @@ static const IntField INT_FIELDS[] = {
     { "sc",  &commandparameters::scope },
     { "cd",  &commandparameters::codeid },
     { "g",   &commandparameters::governmentid },
+    { "q",   &commandparameters::quantity },
 };
 // Plus "e" (enabled, written as 1) and "rates" (the four floats, comma separated).
 

@@ -737,6 +737,19 @@ winner.hc -= winner.hc * (0.03 + 0.2 * (1 - D))
 winner.xp += 40 * (0.03 + 0.2 * (1 - D)).  (force xp ∈ [0,100])
 ```
 
+# AI 
+
+The AI needs:
+- Control each unit in the game (autoPlayerMoveUnits) (including strategic ones like Settlers, Workers)
+- Control commerce: being able to load/unload resources into a Transport.
+- Activate the commerce screen and being able to select what to sell and what to buy.
+- Control what to do with each city (autoPlayerCities)
+- Decide government type according to the general plan and its reality
+- Decide state religion if necessary.
+- Decide diplomacy according to the general plan.
+- Change general Tax balance according to the general plan.
+
+
 # Remaining Open Questions without resolution (will be resolved in the future)
 
 * How to avoid settling a lot of cities, penalizing a high number of cities >> I can use culture to merge two cities into one.

@@ -16,6 +16,7 @@
 #include "mapgen.h"
 #include "engine.h"
 #include "automation.h"
+#include "ai.h"
 #include "savegame.h"
 #include <sys/stat.h>
 #include <iostream>

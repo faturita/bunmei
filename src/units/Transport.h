@@ -10,6 +10,10 @@ class Unit;
 class Transport // Interface
 {
     public:
+        // The foreign city this Transport has an open trade with (engine.cpp:engageTrade()), -1 for
+        // none. BuyResourceOrder/SellResourceOrder need it. It ends when the Transport moves.
+        int tradecityid = -1;
+
         virtual bool board(Shippable* passenger) = 0;
         virtual Shippable* unboard() = 0;
         virtual int manifest() = 0;

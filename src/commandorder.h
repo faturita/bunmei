@@ -213,6 +213,10 @@ struct commandparameters
     // separate from latitude/longitude, which those two commands don't use.
     int resourceid = 0;
 
+    // How many units of resourceid to move -- for the Load/Unload cargo and Buy/Sell orders.
+    // 0 is "as many as possible". Never more than one stack (100) per order.
+    int quantity = 0;
+
     // The four TRADE conversion shares (COINS, SCIENCE, CULTURE, LUXURY) -- for
     // SetFundamentalRatesOrder only. Same order and meaning as Faction::rates.
     float rates[FUNDAMENTAL_RATES] = {};

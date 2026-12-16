@@ -41,6 +41,7 @@
 #include "gamekernel.h"
 #include "engine.h"
 #include "automation.h"
+#include "ai.h"
 #include "Faction.h"
 #include "coordinator.h"
 #include "units/Unit.h"

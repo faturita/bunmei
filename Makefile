@@ -11,7 +11,7 @@ TARGET = bunmei
 #   make testcase TC=001      one testcase:   engine + graphics/sound + bunmei.cpp + tests/tester.cpp + tests/testcase_TC.cpp
 #   make simulate             headless:       engine + gamekernel.cpp + simulate.cpp (no OpenGL, GLFW or STK)
 # SCS is the engine: it must never include graphics or sound, or the simulator stops linking.
-SCS = src/mapgen.cpp src/engine.cpp src/City.cpp $(shell ls src/buildings/*.cpp) src/dee.cpp src/technologies.cpp src/savegame.cpp src/mapio.cpp src/md5.cpp src/commandorder.cpp src/messages.cpp src/diplomacy.cpp src/government.cpp src/automation.cpp src/tiles.cpp src/commandline.cpp src/profiling.cpp src/math/yamathutil.cpp src/math/vec3f.cpp $(shell ls src/units/*.cpp)
+SCS = src/mapgen.cpp src/engine.cpp src/City.cpp $(shell ls src/buildings/*.cpp) src/dee.cpp src/technologies.cpp src/savegame.cpp src/mapio.cpp src/md5.cpp src/commandorder.cpp src/messages.cpp src/diplomacy.cpp src/government.cpp src/automation.cpp src/ai.cpp src/tiles.cpp src/commandline.cpp src/profiling.cpp src/math/yamathutil.cpp src/math/vec3f.cpp $(shell ls src/units/*.cpp)
 GFX = src/maprenderer.cpp src/cityscreenui.cpp src/commerceui.cpp src/marketui.cpp src/infoui.cpp src/improvements.cpp src/usercontrols.cpp src/hud.cpp src/dialog.cpp src/font/DrawFonts.cpp src/intro.cpp src/shaderutils.cpp src/openglutils.cpp src/sounds/soundtexture.cpp src/sounds/sounds.cpp
 
 SRC = $(SCS) $(GFX) src/gamekernel.cpp src/bunmei.cpp
