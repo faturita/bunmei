@@ -212,6 +212,9 @@ The discovery of a technology or other achievements enable unit productions or r
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
 | Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Electronics | `0x2F` | Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Computers | `0x30` | Electronics (0.8), Education (0.2) |
+| Robotics | `0x31` | Electronics (0.3), Computers (0.7) |
 
 ## Units
 
@@ -421,8 +424,8 @@ So population will grow eventually with a logistic equation
 
 | Government | Historical archetype |
 |---|---|
-| **Tribalism** | Kinship societies, clans, and tribal confederations |
 | **Despotism** | Ancient autocracies and absolute personal rule |
+| **Tribalism** | Kinship societies, clans, and tribal confederations |
 | **Monarchy** | Hereditary kingdoms and dynastic states |
 | **Republic** | Citizen or aristocratic republics, such as Rome and Venice |
 | **Democracy** | Popular government and broad civic participation |
@@ -434,6 +437,22 @@ So population will grow eventually with a logistic equation
 | **Technofeudalism** | Future society dominated by technology platforms, AI, and concentrated economic power |
 
 So these government type affect economy, society, production and so on.
+
+| Government | Required Tech | Per faction Perk |
+|---|---|
+| **Despotism** |  Language | GOVT_DESPOTISM |
+| **Tribalism** | Ceremonial Burial | GOVT_TRIBALISM  |
+| **Monarchy** | Monarchy | GOVT_MONARCHY |
+| **Republic** | Republic | GOVT_REPLUBLIC |
+| **Democracy** | Code of Laws  |  GOVT_DEMOCRACY |
+| **Theocracy** | Theology | GOVT_THEOCRACY |
+| **Communism** | Industrialization | GOVT_COMMUNISM | 
+| **Liberal** | Education | GOVT_LIBERAL |
+| **Fascism** |  Militray Tradition | GOVT_FASCISM | 
+| **Renminism** | Electronics | GOVT_RENMINISM |
+| **Technofeudalism** | Computers | GOVT_TECHNOFEUDALISM |
+
+
 
 ### Slaves
 

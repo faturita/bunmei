@@ -73,7 +73,7 @@ void drawMarketScreen()
     char str[256];
     sprintf(str, "Market");
     drawString(60,-70,1,str,0.3f,0.1f,0.1f,0.1f);
-    sprintf(str, "prices and stock across %s's visible cities", factions[coordinator.v_f_id]->name);
+    sprintf(str, "Market for %s", factions[coordinator.v_f_id]->name);
     drawString(60,-100,1,str,0.12f,0.1f,0.1f,0.1f);
 
     std::unordered_map<int,int> stock = getShippableStockForFaction(coordinator.v_f_id);
