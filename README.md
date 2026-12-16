@@ -162,6 +162,8 @@ So,
 
 Instead of selecting what scientific advance do you seek, you can invest research points into things that you already know.  The science tree connects all the different discoveries with a sigmoid weighted linear activation.  For instance, investing in Alphabet and Mathematics may lead to the discovery of Astronomy.  But it doesn't really make sense to invest in what you already do not know (like other games like this do).  So the idea is have like a multilayered neural network where the each node correspond to a concrete scientific discovery and the sigmoid function depends on weights that are increased as long as they are invested.  This will produce the triggering of each one of the discoveries, which now will look more random and it will depend on what do you invest.  
 
+Discoveries are winner-takes-all.  When a technology is discovered it siphons all the science accumulated in its dependencies, which go back to zero.  If several technologies could be discovered at the same time, the one with the strongest activation goes first and the others are evaluated again with the science that is left.  This avoids having a lot of discoveries at the same time.
+
 The discovery of a technology or other achievements enable unit productions or resource production.  Everything is mediated through the commands.
 
 | Tech | Technology Code | Dependencies |

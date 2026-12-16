@@ -258,8 +258,7 @@ void TechGraph::rebuildNext()
 }
 
 // A discovered technology with nothing undiscovered left to lead to cannot be researched any
-// further, so it leaves the Frontier (it stays discovered, and its accumulated science keeps
-// feeding its edges).
+// further, so it leaves the Frontier (it stays discovered).
 void TechGraph::pruneFrontier()
 {
     std::vector<int> spent;
@@ -279,18 +278,33 @@ std::vector<int> TechGraph::step()
     // correct Next set even if the graph was edited since the last turn.
     rebuildNext();
 
-    // Snapshot: firing nodes are promoted into the Frontier, which would otherwise mutate
-    // `next` under the loop.
-    std::vector<int> candidates(next.begin(), next.end());
-    for (int id : candidates)
+    // Winner takes all: the strongest candidate fires and drains its parents, so the others are
+    // evaluated again with what is left.
+    while (true)
     {
-        if (activation(id) < TECH_FIRING_THRESHOLD)
-            continue;
+        int winner = 0;
+        float strongest = 0.0f;
+        for (int id : order)               // A tie goes to the first one in the table.
+        {
+            if (next.count(id) == 0)
+                continue;
+            float a = activation(id);
+            if (a >= TECH_FIRING_THRESHOLD && a > strongest)
+            {
+                winner = id;
+                strongest = a;
+            }
+        }
+        if (strongest == 0.0f)
+            break;
 
-        techs[id].discovered = true;
-        next.erase(id);
-        frontier.insert(id);
-        discovered.push_back(id);
+        for (const TechEdge& e : techs[winner].inputs)
+            techs[e.from].science = 0;
+
+        techs[winner].discovered = true;
+        next.erase(winner);
+        frontier.insert(winner);
+        discovered.push_back(winner);
     }
 
     // Newly discovered nodes may have completed a parent's fan-out, and they open their own.

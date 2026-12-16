@@ -52,7 +52,6 @@ extern Coordinator coordinator;
 // below are the README table's own shape.
 #define README_TECH_COUNT       49
 #define README_DEPENDENCY_COUNT 125
-#define LANGUAGE_CHILD_COUNT    3
 
 TestCase_011::TestCase_011() {}
 TestCase_011::~TestCase_011() {}
@@ -178,6 +177,8 @@ int TestCase_011::check(int year)
         { fail("step() should have discovered exactly B."); return 0; }
         if (!g.isDiscovered(B) || g.isDiscovered(C) || g.isDiscovered(D))
         { fail("After step() only B should have been added to the discovered set."); return 0; }
+        if (g.getTech(A)->science != 0)
+        { fail("B's discovery must siphon all the science of its parent A."); return 0; }
         // A still has an undiscovered child (C) so it stays; B joins the Frontier.
         if (g.getFrontier().count(A) != 1 || g.getFrontier().count(B) != 1 || g.getFrontier().size() != 2)
         { fail("After B fires the Frontier should be {A, B}."); return 0; }
@@ -218,6 +219,44 @@ int TestCase_011::check(int year)
         { fail("start() should reset discovery and every node's accumulated science."); return 0; }
         if (fabs(g.getWeight(A,B) - 0.5f) > 0.0001f)
         { fail("start() must not touch weights."); return 0; }
+    }
+
+    // ================= A2. winner takes all ==============================================
+    {
+        enum { A = 1, B = 2, C = 3, D = 4, E = 5 };
+
+        // A feeds B and C, both over the threshold with the same 20 SCIENCE; C is the stronger.
+        // D hangs off B and C.  E hangs off A too, too weak to fire.
+        TechGraph g;
+        g.addTech(A, "A"); g.addTech(B, "B"); g.addTech(C, "C"); g.addTech(D, "D"); g.addTech(E, "E");
+        g.setRoot(A);
+        g.addEdge(A,B); g.addEdge(A,C); g.addEdge(A,E); g.addEdge(B,D); g.addEdge(C,D);
+        g.setWeight(A,B, 0.3f); g.setWeight(A,C, 0.5f); g.setWeight(A,E, 0.0f);
+        g.setWeight(B,D, 0.5f); g.setWeight(C,D, 0.5f);
+        g.start();
+
+        g.invest(A, 20);
+        if (g.activation(B) < TECH_FIRING_THRESHOLD || g.activation(C) < TECH_FIRING_THRESHOLD)
+        { fail("B and C should both be over the threshold before the step."); return 0; }
+        std::vector<int> fired = g.step();
+        if (fired.size() != 1 || fired[0] != C)
+        { fail("Only the strongest candidate (C) should fire: it takes all the science they shared."); return 0; }
+        if (!g.step().empty())
+        { fail("Nothing is left in A: B must not fire the next year for free."); return 0; }
+
+        // B has to be paid again.
+        g.invest(A, 20);
+        fired = g.step();
+        if (fired.size() != 1 || fired[0] != B)
+        { fail("A second investment in A should discover B."); return 0; }
+
+        // D drains BOTH of its parents, and nothing else.
+        g.invest(A, 3); g.invest(B, 10); g.invest(C, 10);
+        fired = g.step();
+        if (fired.size() != 1 || fired[0] != D || g.getTech(B)->science != 0 || g.getTech(C)->science != 0)
+        { fail("D's discovery must put all of its parents back to zero."); return 0; }
+        if (g.getTech(A)->science != 3)
+        { fail("A is not a parent of D: its science must stay."); return 0; }
     }
 
     // ================= B. the README.md:307 graph, end to end ============================
@@ -363,25 +402,21 @@ int TestCase_011::check(int year)
         if (tree.graph(0).isDiscovered(TECH_ALPHABET))
         { fail("A faction should start with the root only."); return 0; }
 
-        // Turn 1: dump enough SCIENCE into Language that every one of its 3 children fires
-        // (each hangs off a (1.0) dependency, and a depth-1 bias is only 2).
+        // Turns 1 to 3: however much SCIENCE goes into Language, one child fires per turn. They
+        // weigh the same, so they come in the table's order.
         std::unordered_map<int,int> plan;
         plan[TECH_LANGUAGE] = 1000;
-        std::vector<int> got = tree.advance(0, plan, techdee);
-
-        if ((int)got.size() != LANGUAGE_CHILD_COUNT)
+        std::vector<int> got;
+        for (int child : {TECH_HUNTING, TECH_MINING, TECH_ALPHABET})
         {
-            char buf[160];
-            snprintf(buf,sizeof(buf),"Language has %d direct children in the README table; %d fired.",
-                     LANGUAGE_CHILD_COUNT, (int)got.size());
-            fail(buf); return 0;
+            got = tree.advance(0, plan, techdee);
+            if (got.size() != 1 || got[0] != child)
+            { fail("1000 SCIENCE in Language should discover exactly one child per turn: Hunting, Mining, Alphabet."); return 0; }
         }
-        if (!contains(got,TECH_HUNTING) || !contains(got,TECH_MINING) || !contains(got,TECH_ALPHABET))
-        { fail("Turn 1 should have discovered Language's direct children."); return 0; }
         if (tree.graph(0).isDiscovered(TECH_WRITING))
-        { fail("Writing is two layers deep -- it must not fire on turn 1."); return 0; }
+        { fail("Writing is two layers deep -- it must not fire yet."); return 0; }
         if (tree.graph(0).isDiscovered(TECH_AGRICULTURE) || tree.graph(0).isDiscovered(TECH_MASONRY))
-        { fail("Agriculture and Masonry hang off Hunting/Mining now, not off the root -- not on turn 1."); return 0; }
+        { fail("Agriculture and Masonry hang off Hunting/Mining now, not off the root -- not yet."); return 0; }
 
         // Discovery activated the codes.h dependency codes, at FACTION scope -- which is what
         // the gated BuildableFactories (Granary/Barracks/Chariot/...) actually read.
@@ -404,16 +439,22 @@ int TestCase_011::check(int year)
         if (tree.graph(0).getNext().count(TECH_WRITING) != 1)
         { fail("Writing fans out of Alphabet -- it should be a Next candidate."); return 0; }
 
-        // Turn 2: pour into Alphabet -> everything reachable from it in one hop fires.
+        // Then pour into Alphabet: everything reachable from it in one hop fires, one per turn.
         plan.clear();
         plan[TECH_ALPHABET] = 1000;
-        got = tree.advance(0, plan, techdee);
-
-        if (!contains(got,TECH_WRITING) || !contains(got,TECH_MATHEMATICS) || !contains(got,TECH_MAP_MAKING))
-        { fail("Turn 2 (all SCIENCE into Alphabet) should have fired Writing, Mathematics and Map Making."); return 0; }
+        std::vector<int> all;
+        for (int turn = 0; turn < 8; turn++)
+        {
+            got = tree.advance(0, plan, techdee);
+            if (got.size() > 1)
+            { fail("All the SCIENCE is in Alphabet: at most one discovery per turn."); return 0; }
+            all.insert(all.end(), got.begin(), got.end());
+        }
+        if (!contains(all,TECH_WRITING) || !contains(all,TECH_MATHEMATICS) || !contains(all,TECH_MAP_MAKING))
+        { fail("Feeding Alphabet should have discovered Writing, Mathematics and Map Making."); return 0; }
         if (!techdee.verifyDep(factionContext(0), TECH_WRITING) ||
             !techdee.verifyDep(factionContext(0), TECH_MAP_MAKING))
-        { fail("Turn 2's discoveries did not reach the DEE."); return 0; }
+        { fail("Alphabet's discoveries did not reach the DEE."); return 0; }
 
         // Investing into something the faction does not know is a no-op, not a discovery.
         plan.clear();

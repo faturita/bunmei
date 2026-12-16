@@ -21,6 +21,11 @@
 // technology fires -- it is discovered, and its codes.h dependency code is registered in the
 // Dependency Evaluation Engine at FACTION scope, which is what unlocks buildables.
 //
+// A discovery is paid for: it siphons ALL the science accumulated in its parents, which go back
+// to zero. Candidates of the same turn compete (winner takes all): the strongest activation
+// fires first and the rest are evaluated again with what is left. So two technologies only
+// fire in the same turn when each one has enough science of its own.
+//
 // Three sets drive a turn:
 //   discovered -- everything the faction knows. ROOT ("Language") starts discovered.
 //   Frontier   -- the discovered techs that still have at least one undiscovered child.
@@ -95,7 +100,7 @@ public:
     std::string name;
     int         depCode = TECH_NO_DEP_CODE;    // codes.h TECH_* registered in the DEE on discovery
 
-    int   science    = 0;                      // SCIENCE invested INTO this node so far
+    int   science    = 0;                      // SCIENCE invested INTO this node, zeroed when a child is discovered
     bool  discovered = false;
     float bias       = 0.0f;                   // threshold to overcome; set by computeBiases()
     int   depth      = 0;                      // longest path in hops from the root
@@ -157,7 +162,8 @@ public:
     // can be split across several Frontier nodes by calling this more than once.
     bool invest(int id, int amount);
 
-    // Recomputes every Next candidate, promotes the ones that fire into the Frontier, then
+    // Recomputes every Next candidate, promotes the ones that fire into the Frontier (strongest
+    // first, each one zeroing the science of its parents), then
     // prunes Frontier nodes that have nothing left to discover and rebuilds Next.
     // Returns the ids discovered by this call (empty if none fired).
     std::vector<int> step();

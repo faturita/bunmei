@@ -169,7 +169,7 @@ void TestCase_020::init()
     dee.regDep(factionContext(vikings), 0x31);
     setGovernment(factions[vikings], GOVERNMENT_MONARCHY, dee);
     techtree.setResearchTarget(vikings, TECH_LANGUAGE);
-    techtree.advance(vikings, 1000, dee);           // Discovers Language's children.
+    techtree.advance(vikings, 1000, dee);           // Discovers Hunting.
     techtree.setResearchTarget(vikings, TECH_HUNTING);
     techtree.setPendingScience(vikings, 7);
 

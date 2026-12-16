@@ -9,8 +9,8 @@
 //    B: a click on the option (processMouse(), the dialog's own hit-testing) pushes
 //       SetResearchTargetOrder, applied by update().  Orders for an unknown faction or a
 //       technology outside the Frontier change nothing.
-//    C: 1000 SCIENCE into Language discovers its children, registered for that faction only;
-//       Language leaves the Frontier, so a new target is needed.  SCIENCE given with no valid
+//    C: 1000 SCIENCE into Language discovers one child a year, registered for that faction only;
+//       after the third Language leaves the Frontier, so a new target is needed.  SCIENCE given with no valid
 //       target is banked and spent whole on the next investment.
 //    D: chooseResearch() does not re-ask while the target is valid, does when forced.
 //    E: endOfYear() itself asks the human (the selector), and discovers nothing with no SCIENCE.
@@ -182,9 +182,12 @@ int TestCase_012::check(int tick)
 
         // ---- C ----
         std::vector<int> discovered = techtree.advance(vikings, 1000, dee);
-        REQUIRE(!discovered.empty() && techtree.graph(vikings).isDiscovered(TECH_HUNTING), "1000 SCIENCE in Language discovers its children (Hunting)");
+        REQUIRE(discovered.size() == 1 && techtree.graph(vikings).isDiscovered(TECH_HUNTING), "1000 SCIENCE in Language discovers one child (Hunting)");
         REQUIRE(dee.verifyDep(factionContext(vikings), TECH_HUNTING), "a discovery registers its code at faction scope");
         REQUIRE(!techtree.graph(romans).isDiscovered(TECH_HUNTING) && !dee.verifyDep(factionContext(romans), TECH_HUNTING), "the other faction's graph and codes are untouched");
+        REQUIRE(techtree.graph(vikings).getTech(TECH_LANGUAGE)->science == 0 && !techtree.needsResearchTarget(vikings), "Language is drained, but still has children to discover");
+        techtree.advance(vikings, 1000, dee);
+        techtree.advance(vikings, 1000, dee);
         REQUIRE(techtree.needsResearchTarget(vikings), "Language left the Frontier: a new target is needed");
 
         techtree.advance(vikings, 50, dee);
