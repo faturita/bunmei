@@ -759,6 +759,7 @@ void endOfYear()
     {
         const float FACTOR = 0.01f;
 
+        // @NOTE: This is very libertarian for the current times, deficit makes people unhappy.
         int deficit = std::abs( std::min(0, c->resources[COINS]) );
 
         // What makes people happy
