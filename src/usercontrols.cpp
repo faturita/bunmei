@@ -27,6 +27,8 @@
 #include "commerceui.h"
 #include "savegame.h"
 #include "mapio.h"
+#include "dee.h"
+#include "government.h"
 
 
 extern Coordinator coordinator;
@@ -39,6 +41,7 @@ extern bool autoEndOfTurn;
 extern bool deferWelcome;
 
 extern Controller controller;
+extern DependencyEvaluationEngine dee;
 
 // Mouse offset for camera zoom in and out.
 int _xoffset = 0;
@@ -341,6 +344,38 @@ void handleKeypress(unsigned char key, int x, int y) {
                 coordinator.push(co);
 
                 printf("Selected option %d\n", i);
+            };
+        }
+        break;
+        case 'V':   // goVernment
+        {
+            int factionId = coordinator.a_f_id;
+
+            // Only a human chooses here, and only one dialog fits on the screen.
+            if (!factions.has(factionId) || factions[factionId]->autoPlayer || controller.query.active)
+                break;
+
+            std::vector<int> choices = availableGovernments(factionId, dee);
+            std::vector<std::string> options;
+            for (int type : choices)
+            {
+                std::string option = getGovernment(type)->name;
+                if (type == factions[factionId]->gvt)
+                    option += " (current)";
+                options.push_back(option);
+            }
+
+            controller.query.active  = true;
+            controller.query.message = std::string("How shall the ") + factions[factionId]->name + " be governed?";
+            controller.query.options = options;
+            // The answer only pushes the order; picking the current government changes nothing.
+            controller.query.selected = [factionId, choices](int i)
+            {
+                CommandOrder co;
+                co.command = Command::SetGovernmentOrder;
+                co.parameters.factionid    = factionId;
+                co.parameters.governmentid = choices[i];
+                coordinator.push(co);
             };
         }
         break;

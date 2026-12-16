@@ -6,7 +6,7 @@
 //  two cities (capital, pop, stock, a Granary and a Market), a fortified Warrior, a Worker building a road,
 //  a Wagon with iron aboard, a Settler on its way somewhere (GoTo), a road and an irrigation,
 //  fog of war, a world and a faction dependency code, research progress, PEACE between the two
-//  factions, Kattegat's prosperity (st/at).
+//  factions, Kattegat's prosperity (st/at), the Vikings' Monarchy.
 //    A: /save tc020.sav and /savemap tc020 typed in the teletype write saves/tc020.sav (+ .map)
 //       and saves/tc020.map.
 //    B: readSaveGame() accepts the file (format 3, md5 ok) and refuses a copy with one byte changed.
@@ -167,6 +167,7 @@ void TestCase_020::init()
 
     dee.regDep(worldContext(), 0x30);
     dee.regDep(factionContext(vikings), 0x31);
+    setGovernment(factions[vikings], GOVERNMENT_MONARCHY, dee);
     techtree.setResearchTarget(vikings, TECH_LANGUAGE);
     techtree.advance(vikings, 1000, dee);           // Discovers Language's children.
     techtree.setResearchTarget(vikings, TECH_HUNTING);
@@ -280,6 +281,8 @@ int TestCase_020::check(int tick)
         REQUIRE(units[settler]->isAuto() && units[settler]->target.lat == 4 && units[settler]->target.lon == -4, "the Settler still goes where it was going");
         REQUIRE(map.peek(1,2).hasRoad(), "the savegame's own map comes back with it");
         REQUIRE(dee.verifyDep(worldContext(), 0x30) && dee.verifyDep(factionContext(vikings), 0x31), "the dependency codes come back");
+        REQUIRE(factions[vikings]->gvt == GOVERNMENT_MONARCHY && dee.verifyDep(factionContext(vikings), GOVT_MONARCHY) && !dee.verifyDep(factionContext(vikings), GOVT_DESPOTISM), "the Vikings are still a Monarchy");
+        REQUIRE(factions[romans]->gvt == GOVERNMENT_DESPOTISM && dee.verifyDep(factionContext(romans), GOVT_DESPOTISM), "a faction saved without a government perk gets Despotism");
         REQUIRE(techtree.graph(vikings).isDiscovered(TECH_HUNTING) && techtree.getResearchTarget(vikings) == TECH_HUNTING && techtree.getPendingScience(vikings) == 7, "the research progress comes back");
 
         printf("TC020: /save + /savemap, md5 accepted and refused, map round trip, full restore of every block.\n");

@@ -165,7 +165,11 @@ enum class Command {
     NewFactionOrder=40,
     // Faction parameters.factionid is lost: it has no cities and no units left. Pushed by
     // checkFactionLost(); the handler checks it again, and never removes the last faction.
-    RemoveFactionOrder=41
+    RemoveFactionOrder=41,
+    // Changes the government of parameters.factionid to parameters.governmentid, a
+    // GovernmentType (government.h). The handler refuses one whose technology the faction does
+    // not know. Pushed by the government dialog ('V'), and the way in for an AI or a remote player.
+    SetGovernmentOrder=42
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -222,6 +226,9 @@ struct commandparameters
 
     // A codes.h TECH_* technology -- SetResearchTargetOrder.
     int techid = 0;
+
+    // A GovernmentType (government.h) -- SetGovernmentOrder.
+    int governmentid = 0;
 
     // On/off -- SetAutoPlayerOrder.
     bool enabled = false;

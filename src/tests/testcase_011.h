@@ -4,7 +4,7 @@
 #include "testcase.h"
 
 // The tech graph scaffold (technologies.h), bunmei's TC058: pinned 4-node graph mechanics, and
-// the game's 46-technology graph driven through TechTree::advance() for two factions.
+// the game's 49-technology graph driven through TechTree::advance() for two factions.
 class TestCase_011 : public TestCase
 {
 public:

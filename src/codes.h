@@ -60,14 +60,31 @@
 #define TECH_MUSIC              0x2c
 #define TECH_INDUSTRIALIZATION  0x2d
 #define TECH_MILITARY_TRADITION 0x2e
+#define TECH_ELECTRONICS        0x2f
+#define TECH_COMPUTERS          0x30
+#define TECH_ROBOTICS           0x31
 
 // Lowest and highest technology code, so a range check does not have to hardcode the ends.
 #define TECH_FIRST              TECH_LANGUAGE
-#define TECH_LAST               TECH_MILITARY_TRADITION
+#define TECH_LAST               TECH_ROBOTICS
 #define TECH_COUNT              (TECH_LAST - TECH_FIRST + 1)
 
 // The root every faction starts knowing (README.md: "Language" has no dependencies).
 #define TECH_ROOT               TECH_LANGUAGE
+
+// Government perks (Faction level): the one of the current government is active, see government.h.
+// @NOTE: They share the faction context with the TECH_* codes, so they start well past them.
+#define GOVT_DESPOTISM          0x101
+#define GOVT_TRIBALISM          0x102
+#define GOVT_MONARCHY           0x103
+#define GOVT_REPUBLIC           0x104
+#define GOVT_DEMOCRACY          0x105
+#define GOVT_THEOCRACY          0x106
+#define GOVT_COMMUNISM          0x107
+#define GOVT_LIBERAL            0x108
+#define GOVT_FASCISM            0x109
+#define GOVT_RENMINISM          0x10a
+#define GOVT_TECHNOFEUDALISM    0x10b
 
 
 // Dependency Trees (City Level)

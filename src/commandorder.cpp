@@ -35,6 +35,7 @@ static const IntField INT_FIELDS[] = {
     { "t",   &commandparameters::techid },
     { "sc",  &commandparameters::scope },
     { "cd",  &commandparameters::codeid },
+    { "g",   &commandparameters::governmentid },
 };
 // Plus "e" (enabled, written as 1) and "rates" (the four floats, comma separated).
 

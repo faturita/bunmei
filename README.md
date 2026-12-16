@@ -439,16 +439,16 @@ So population will grow eventually with a logistic equation
 So these government type affect economy, society, production and so on.
 
 | Government | Required Tech | Per faction Perk |
-|---|---|
+|---|---|---|
 | **Despotism** |  Language | GOVT_DESPOTISM |
 | **Tribalism** | Ceremonial Burial | GOVT_TRIBALISM  |
 | **Monarchy** | Monarchy | GOVT_MONARCHY |
-| **Republic** | Republic | GOVT_REPLUBLIC |
+| **Republic** | Republic | GOVT_REPUBLIC |
 | **Democracy** | Code of Laws  |  GOVT_DEMOCRACY |
 | **Theocracy** | Theology | GOVT_THEOCRACY |
 | **Communism** | Industrialization | GOVT_COMMUNISM | 
 | **Liberal** | Education | GOVT_LIBERAL |
-| **Fascism** |  Militray Tradition | GOVT_FASCISM | 
+| **Fascism** |  Military Tradition | GOVT_FASCISM | 
 | **Renminism** | Electronics | GOVT_RENMINISM |
 | **Technofeudalism** | Computers | GOVT_TECHNOFEUDALISM |
 

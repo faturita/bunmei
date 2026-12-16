@@ -1849,6 +1849,7 @@ void processCommandOrders()
         // The per-id tables follow the new id: ids are continuous, so each one grows by a row.
         growDiplomacy(diplomacy, factions.nextId());
         addFactionTechnologies(techtree, id, dee);
+        setGovernment(f, GOVERNMENT_DESPOTISM, dee);
 
         placeFactionUnits(f, start);
         for (auto& [k, u] : units)
@@ -1950,6 +1951,28 @@ void processCommandOrders()
         else
         {
             printf("SetAutoPlayerOrder: faction %d does not exist.\n", co.parameters.factionid);
+        }
+        continue;
+    }
+
+    if (co.command == Command::SetGovernmentOrder)
+    {
+        // Addresses a FACTION, not the active unit -- before the unit guard below.
+        const int id = co.parameters.factionid;
+        const int type = co.parameters.governmentid;
+
+        if (!knownFaction(id))
+        {
+            printf("SetGovernmentOrder: faction %d does not exist.\n", id);
+        }
+        else if (!canAdoptGovernment(id, type, dee))
+        {
+            printf("SetGovernmentOrder: faction %d cannot adopt government %d.\n", id, type);
+        }
+        else if (factions[id]->gvt != type)
+        {
+            setGovernment(factions[id], type, dee);
+            message(year, id, "Long live the %s!", governmentTitle(factions[id]).c_str());
         }
         continue;
     }

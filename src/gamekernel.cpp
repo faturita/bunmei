@@ -134,6 +134,9 @@ void initWorldModelling()
     // initTechnologies() itself, as it does not link gamekernel.cpp).
     initTechnologies(techtree, factions.size(), dee);
 
+    for (auto& f : factions)
+        setGovernment(f, GOVERNMENT_DESPOTISM, dee);
+
     initUnits();
 
     // @NOTE: Turn order (a_f_id) must always start at the first faction so the round-robin

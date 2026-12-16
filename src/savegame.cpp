@@ -1031,6 +1031,10 @@ void loadDependencies(std::istream& in)
         }
     }
 
+    // The GOVT_* perks came back with the registry: each faction's government follows its perk.
+    for (auto& f : factions)
+        restoreGovernment(f, dee);
+
     printf("Loaded dependencies for %zu contexts.\n", context_count);
 }
 

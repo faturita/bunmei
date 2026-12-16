@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "resources.h"    // FUNDAMENTAL_RATES
+#include "government.h"
 
 class Faction {
     protected:
@@ -17,6 +18,8 @@ class Faction {
         int id = -1;
         int definition = -1;   // Row of the civilization table this faction was made from (name, colour, song).
         int red, green, blue;
+
+        GovernmentType gvt = GOVERNMENT_DESPOTISM;   // Change it with Command::SetGovernmentOrder.
 
         bool autoPlayer = true; //@NOTE Change this if you want to be able to control the other factions.
 

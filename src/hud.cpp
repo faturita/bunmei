@@ -50,7 +50,7 @@ void drawHUD()
 
     char str[256];
 
-    sprintf (str, "Bunmei (FPS: %.2f) - %s  ", fps, factions[coordinator.v_f_id]->name);
+    snprintf (str, sizeof(str), "Bunmei (FPS: %.2f) - %s  ", fps, governmentTitle(factions[coordinator.v_f_id]).c_str());
     // width, height, 0 0 upper left
     drawString(0,-30,1,str,0.2f);
 

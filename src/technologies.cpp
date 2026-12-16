@@ -565,7 +565,10 @@ static const DefaultTechRow DEFAULT_TECHS[] = {
     { TECH_CHARTERS,           "Charters"           },
     { TECH_MUSIC,              "Music"              },
     { TECH_INDUSTRIALIZATION,  "Industrialization"  },
-    { TECH_MILITARY_TRADITION, "Military Tradition" }
+    { TECH_MILITARY_TRADITION, "Military Tradition" },
+    { TECH_ELECTRONICS,        "Electronics"        },
+    { TECH_COMPUTERS,          "Computers"          },
+    { TECH_ROBOTICS,           "Robotics"           }
 };
 
 // One row per (dependency -> technology) pair of README.md's table, carrying that table's
@@ -642,7 +645,11 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_WARRIOR_CODE, TECH_MILITARY_TRADITION, 0.3f }, { TECH_HORSEBACK_RIDING, TECH_MILITARY_TRADITION, 0.3f },
     { TECH_LITERATURE, TECH_MILITARY_TRADITION, 0.5f }, { TECH_CHIVALRY, TECH_MILITARY_TRADITION, 0.6f },
     { TECH_EDUCATION, TECH_MILITARY_TRADITION, 0.7f }, { TECH_GUNPOWDER, TECH_MILITARY_TRADITION, 0.8f },
-    { TECH_CHEMISTRY, TECH_MILITARY_TRADITION, 0.9f }
+    { TECH_CHEMISTRY, TECH_MILITARY_TRADITION, 0.9f },
+    { TECH_EDUCATION, TECH_ELECTRONICS, 0.7f }, { TECH_GUNPOWDER, TECH_ELECTRONICS, 0.8f },
+    { TECH_CHEMISTRY, TECH_ELECTRONICS, 0.9f },
+    { TECH_ELECTRONICS, TECH_COMPUTERS, 0.8f }, { TECH_EDUCATION, TECH_COMPUTERS, 0.2f },
+    { TECH_ELECTRONICS, TECH_ROBOTICS, 0.3f }, { TECH_COMPUTERS, TECH_ROBOTICS, 0.7f }
 };
 
 TechGraph buildDefaultTechGraph()

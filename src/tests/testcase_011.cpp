@@ -36,7 +36,7 @@
 //   A. the scaffold's mechanics, on a tiny 4-node graph with PINNED weights/biases so every
 //      firing decision is exact and nothing depends on the random initialization. Its node
 //      ids are deliberately NOT codes.h codes -- the scaffold must not assume they are.
-//   B. the real README.md:307 table (46 technologies), whose codes now live in codes.h, built
+//   B. the real README.md:307 table (49 technologies), whose codes now live in codes.h, built
 //      here as TEST DATA and driven through TechTree::advance() for two factions to check the
 //      graph shape, the Frontier/Next bookkeeping at scale, the DEE bridge, and per-faction
 //      independence.
@@ -50,8 +50,8 @@ extern Coordinator coordinator;
 // README.md:307's table now lives in technologies.cpp (buildDefaultTechGraph) because the
 // game needs it -- this test drives THAT graph, so the two cannot drift apart. The numbers
 // below are the README table's own shape.
-#define README_TECH_COUNT       46
-#define README_DEPENDENCY_COUNT 118
+#define README_TECH_COUNT       49
+#define README_DEPENDENCY_COUNT 125
 #define LANGUAGE_CHILD_COUNT    3
 
 TestCase_011::TestCase_011() {}
@@ -319,7 +319,7 @@ int TestCase_011::check(int year)
         if (readme.getDepth(TECH_HUNTING) != 1 || readme.getDepth(TECH_ARCHERY) != 3)
         { fail("Hunting is one hop from Language, Archery three (Hunting -> Fishing -> Archery)."); return 0; }
         if (readme.getDepth(TECH_INDUSTRIALIZATION) != 16)
-        { fail("Industrialization is the deepest technology in README.md, 16 hops out."); return 0; }
+        { fail("Industrialization should sit 16 hops out."); return 0; }
         // Depth is still the LONGEST path, not the shortest: Military Tradition has Literature
         // (3 hops) among its parents but sits at 15. It is what computeBiases() scales the bias
         // by (TECH_BIAS_BASE ^ depth), so it prices the technology.
@@ -337,7 +337,7 @@ int TestCase_011::check(int year)
                 fail(buf); return 0;
             }
         }
-        // So the threshold climbs with depth by exactly TECH_BIAS_BASE per hop: the deepest
+        // So the threshold climbs with depth by exactly TECH_BIAS_BASE per hop: a deep
         // technology (Industrialization, 16) against a depth-1 one (Hunting).
         {
             float ratio = readme.getBias(TECH_INDUSTRIALIZATION) / readme.getBias(TECH_HUNTING);
