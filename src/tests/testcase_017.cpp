@@ -1,10 +1,10 @@
 //  testcase_017.cpp
 //  bunmei2
 //
-//  GoTo and the path search (automation.cpp, verbatim from bunmei: Boost Graph Dijkstra).
+//  GoTo and the path search (automation.cpp).
 //  An island (lat,lon -8..8) with a wall of water at lon 2 from lat -8 to 6: from (0,0) to (0,4)
 //  a land unit has to go round through lat 7..8.
-//    A: determineLandMass() counts the island's tiles; goTo() gives a first step that heads
+//    A: determineLandMass() counts the island's tiles; findPath() gives a first step that heads
 //       south, round the wall, never into it.
 //    B: 'G' then a click on (0,4) sends the Warrior (SetUnitDestinationOrder); processGoTo()
 //       walks it there over several turns, only on land, and the GoTo ends on arrival.
@@ -128,9 +128,10 @@ int TestCase_017::check(int tick)
     {
         // ---- A ----
         REQUIRE(determineLandMass(coordinate(0,0)) == 17*17 - 15, "the island has 17x17 tiles minus the 15 of the water wall");
-        bool ok = false;
-        coordinate next = goTo(w, ok, 0, 4);
-        REQUIRE(ok && next.lat == 1 && (next.lon == 0 || next.lon == 1), "the first step heads south, round the wall");
+        std::vector<coordinate> path = findPath(w, 0, 4);
+        REQUIRE(!path.empty(), "there is a way round the wall");
+        coordinate next = path.back();
+        REQUIRE(next.lat == 1 && next.lon >= -1 && next.lon <= 1, "the first step heads south, round the wall (ties: any of the three)");
 
         // ---- B ----
         resetzoom();
@@ -172,9 +173,10 @@ int TestCase_017::check(int tick)
         REQUIRE(!w->isAuto() && w->latitude == 0 && w->longitude == 4, "an unreachable target is dropped and the unit stays");
 
         // ---- D ----
-        bool ok = false;
-        coordinate next = goTo(units[trireme], ok, 0, 8);
-        REQUIRE(ok && next.lon == 11 && next.lat >= -1 && next.lat <= 1 && map.peek(next.lat,next.lon).code == OCEAN, "the Trireme's path to the coast goes through the sea, one tile closer (ties: any of the three)");
+        std::vector<coordinate> path = findPath(units[trireme], 0, 8);
+        REQUIRE(!path.empty(), "the Trireme has a path to the coast");
+        coordinate next = path.back();
+        REQUIRE(next.lon == 11 && next.lat >= -1 && next.lat <= 1 && map.peek(next.lat,next.lon).code == OCEAN, "the Trireme's path to the coast goes through the sea, one tile closer (ties: any of the three)");
 
         printf("TC017: land mass, path round water, 'G' + click walked over turns, unreachable target dropped, naval path.\n");
         haspassed = true;

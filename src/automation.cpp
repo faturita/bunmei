@@ -1,8 +1,7 @@
-/* automation.cpp -- the automatic player and the path search (bunmei's automation.cpp, verbatim).
+/* automation.cpp -- the automatic player and the path search.
  *
- * @NOTE: Boost Graph (adjacency_list, dijkstra_shortest_paths) from ../boost, as bunmei.  The
- *   only changes: map.h -> mapmodel.h, and pickFactionStartTiles()'s comment (bunmei2's
- *   simulator links gamekernel.cpp, so there is one caller).
+ * @NOTE: Units search their way with searchPath(), a Dijkstra over the map cells themselves.  Only
+ *   determineLandMass() still builds a Boost Graph (../boost).
  */
 #include "automation.h"
 
@@ -55,6 +54,7 @@ using boost::phoenix::arg_names::arg1;
 #include "dee.h"
 #include "buildable.h"
 #include "coordinator.h"
+#include "units/Transport.h"
 
 extern DiplomacyTable diplomacy;
 extern DependencyEvaluationEngine dee;
@@ -246,173 +246,151 @@ Tree buildTraversalTree(int faction)
 
 
 
-// Build the tree and the path to the destination.
-// Calculate the next movement based on Dijkstra algorithm.
-coordinate goTo(Unit* unit, bool &ok, int targetlat, int targetlon)
+// Which tiles a unit can step onto: the same answer moveUnit() gives when the step is executed.
+struct StepRule
 {
-    MOVEMENT_TYPE movementType = unit->getMovementType();
-    
-    // Determine what terrain this unit can traverse
-    int validTerrain = (movementType == OCEANTYPE) ? OCEAN : LAND;
-    
-    // Check if unit is on valid terrain for its type
-    if (map.peek(unit->latitude,unit->longitude).code != validTerrain)
+    int faction;
+    int terrain;
+    std::set<std::pair<int,int>> guarded;   // Tiles with somebody else's unit or city, only for unarmed units.
+
+    bool operator()(int lat, int lon) const
     {
-        ok = false;
-        return coordinate(0,0);
+        mapcell &cell = map.peek(lat,lon);
+        if (cell.code != terrain || evaluateLandEntry(faction, cell) == LandEntry::BLOCKED)
+            return false;
+
+        // An unarmed unit walks over empty hostile land, but it cannot fight whoever stands there.
+        bool hostile = !cell.isFreeLand() && !cell.isOwnedBy(faction) && diplomacy[faction][cell.getOwnedBy()].landSeizure;
+        return !(hostile && guarded.count({lat,lon}));
     }
-    
-    // Do NOT refuse pathfinding because of who owns the tile the unit is STANDING on:
-    // enemy cities claim working tiles every year, so land can flip owner under a unit
-    // (or a unit can be left inside conquered territory), and refusing to path out froze
-    // the game: autoPlayer re-issued the same GoTo every tick and the turn never ended.
-    // Each step of the path is still validated by moveUnit/attack when it is executed.
+};
 
-    // Normalize the target into real map coordinates (the spheroid wraps), so the vertex lookup can find it.
-    coordinate normalized = map.adjust(targetlat,targetlon,0,0);
-    targetlat = normalized.lat;
-    targetlon = normalized.lon;
-
-    // Naval units can GoTo a LAND target (a coast to disembark on, a city to dock in):
-    // include the target tile in the ocean tree so the path ends with one step onto it.
-    // moveUnit resolves that final step (land()/dockInCity()).
-    bool navalToLand = (movementType == OCEANTYPE) && map.peek(targetlat,targetlon).code == LAND;
-
-    // Build the traversal tree based on unit's movement type
-    Tree tree = buildGenericTraversalTree([validTerrain, navalToLand, targetlat, targetlon](int lat, int lon) {
-        if (navalToLand && lat==targetlat && lon==targetlon)
-            return true;
-        return map.peek(lat,lon).code == validTerrain;
-    });
-
-
-    auto vv = boost::make_iterator_range(vertices(tree));
-
-    // At this point, the tree is built.
-
-    int lat = unit->latitude;
-    int lon = unit->longitude;
-    auto source = find_if(vv, [&, lat,lon](auto vd) { return tree[vd].lat == lat && tree[vd].lon == lon; });
-
-    if (source == vv.end())
+StepRule stepRule(int faction, int terrain, bool armed)
+{
+    StepRule rule{faction, terrain, {}};
+    if (!armed)
     {
-        ok = false;
-        printf("Start (%d,%d) is not in the traversal tree...\n", lat, lon);
-        return coordinate(0,0);
+        for (auto& [k, u] : units)
+            if (u->faction != faction) rule.guarded.insert({u->latitude, u->longitude});
+        for (auto& [k, c] : cities)
+            if (c->faction != faction) rule.guarded.insert({c->latitude, c->longitude});
     }
+    return rule;
+}
 
-    printf("Start %03d: %02d %02d - ", *source, lat, lon);
+StepRule stepRule(Unit* unit)
+{
+    return stepRule(unit->faction, unit->getMovementType() == OCEANTYPE ? OCEAN : LAND, unit->getAttack() != 0);
+}
 
-    dijkstra_shortest_paths(tree, *source, predecessor_map( get(&CoordinateVertex::pred, tree)).weight_map(get(&Edge::cost, tree)).distance_map(get(&CoordinateVertex::dist, tree)));
+// Targets that are acted upon from the tile next to them, so StepRule does not apply: the coast or
+// city a ship lands or docks at, and the foreign city a human Transport trades with (engageTrade()).
+bool isOneShotTarget(Unit* unit, coordinate target)
+{
+    if (unit->getMovementType() == OCEANTYPE && map.peek(target.lat,target.lon).code == LAND)
+        return true;
 
-    // Track back the result until you find where the unit is located now.
-    lat = targetlat;
-    lon = targetlon;
-    auto target = find_if(vv, [&, lat,lon](auto vd) { return tree[vd].lat == lat && tree[vd].lon == lon; });
+    City* city = findCityAt(target.lat, target.lon);
+    return city != nullptr && city->faction != unit->faction && dynamic_cast<Transport*>(unit) != nullptr &&
+           !factions[unit->faction]->autoPlayer && diplomacy[unit->faction][city->faction].status >= PEACE;
+}
 
-    if (target == vv.end())
+// Cheapest path (Dijkstra over travelCost()) from the unit to the closest of the goals, as the list
+// of steps in REVERSE order: the next one is at the back.  Empty when none can be reached.
+// @NOTE: The unit's own tile is never a goal.  Only the area up to the closest goal is explored.
+template<typename Condition>
+std::vector<coordinate> searchPath(Unit* unit, const std::vector<coordinate> &goals, Condition canEnter)
+{
+    int width = map.maxlon - map.minlon;
+    int size  = width * (map.maxlat - map.minlat);
+    auto key  = [width](coordinate c) { return (c.lat - map.minlat)*width + (c.lon - map.minlon); };
+    auto tile = [width](int k) { return coordinate(k/width + map.minlat, k%width + map.minlon); };
+
+    std::vector<double> dist(size, std::numeric_limits<double>::max());
+    std::vector<int> pred(size, -1);
+    std::vector<bool> goal(size, false);
+    for (auto &c : goals)
+        goal[key(map.adjust(c.lat,c.lon,0,0))] = true;
+
+    std::priority_queue<std::pair<double,int>, std::vector<std::pair<double,int>>, std::greater<std::pair<double,int>>> open;
+    int source = key(unit->getCoordinate());
+    dist[source] = 0;
+    open.push({0, source});
+
+    std::vector<coordinate> path;
+    while (!open.empty())
     {
-        ok = false;
-        printf("Target (%d,%d) is not in the traversal tree...\n", lat, lon);
-        return coordinate(0,0);
-    }
+        auto [d, k] = open.top();
+        open.pop();
+        if (d > dist[k]) continue;
 
-    printf("Target %03d: %02d,%d\n",*target, lat,lon);
-
-    int lasttarget=-1;
-    while(tree[*target].pred != *target)
-    {
-        printf("Target %03d: %02d,%d Predecessor %03d\n",*target, lat,lon,tree[*target].pred);
-        int pred = tree[*target].pred;
-
-        // Check if prd is a valid element in the graph.
-        if (pred < 0 || pred >= (int)num_vertices(tree))
+        if (goal[k] && k != source)
         {
-            ok = false;
-            printf("There is no way to get there...\n");
-            return coordinate(0,0);
+            for (; k != source; k = pred[k])
+                path.push_back(tile(k));
+            break;
         }
 
-        lat = tree[pred].lat;
-        lon = tree[pred].lon;
+        coordinate t = tile(k);
+        for (int i=-1; i<=1; i++)
+            for (int j=-1; j<=1; j++)
+            {
+                coordinate n = map.adjust(t.lat,t.lon,i,j);
+                int nk = key(n);
+                if (nk == k || !canEnter(n.lat,n.lon)) continue;
 
-        lasttarget = *target;
-
-        target = find_if(vv, [&, lat,lon](auto vd) { return tree[vd].lat == lat && tree[vd].lon == lon; });
+                double nd = d + travelCost(t.lat,t.lon,n.lat,n.lon);
+                if (nd < dist[nk])
+                {
+                    dist[nk] = nd;
+                    pred[nk] = k;
+                    open.push({nd, nk});
+                }
+            }
     }
-
-    auto vpair = vertices(tree);
-    for(auto iter=vpair.first; iter!=vpair.second; iter++)
-    {
-        auto vd = *iter;
-        //std::cout << "Vertex " << vd << " has lat " << tree[vd].lat << " and lon " << tree[vd].lon << " Predecessor: " << tree[vd].pred << std::endl;
-    }
-
-    if (lasttarget == -1)
-    {
-        ok = false;
-        printf("No way to get there...\n");
-        return coordinate(0,0);
-    }
-
-    ok = true;
-    printf("Next movement: %d %d %d\n",lasttarget,tree[lasttarget].lat, tree[lasttarget].lon);
-    return coordinate(tree[lasttarget].lat, tree[lasttarget].lon);
-
+    return path;
 }
 
-coordinate goTo(Unit* unit, bool &ok)
+// The steps from the unit to the target, the next one at the back; empty when there is no way.
+// @NOTE: Who owns the tile the unit is STANDING on does not matter: land can flip owner under a
+//   unit, and it must be able to walk out.
+std::vector<coordinate> findPath(Unit* unit, int targetlat, int targetlon)
 {
-    return goTo(unit, ok, unit->target.lat, unit->target.lon);
+    StepRule rule = stepRule(unit);
+    if (map.peek(unit->latitude,unit->longitude).code != rule.terrain)
+        return {};
+
+    // Normalize the target into real map coordinates (the spheroid wraps).
+    coordinate target = map.adjust(targetlat,targetlon,0,0);
+    bool oneshot = isOneShotTarget(unit, target);
+
+    auto canEnter = [&](int lat, int lon) {
+        return (oneshot && lat == target.lat && lon == target.lon) || rule(lat,lon);
+    };
+
+    // An unreachable target would flood the whole landmass for nothing.
+    if (!canEnter(target.lat,target.lon))
+        return {};
+
+    return searchPath(unit, {target}, canEnter);
 }
 
-// Send the unit towards the CLOSEST reachable candidate with a single Dijkstra run.
-// Calling goTo once per candidate (one full Dijkstra each) froze the game when many
-// units were alive.  Returns false when no candidate is reachable.
+// Send the unit towards the CLOSEST reachable candidate with a single search.
+// Returns false when no candidate is reachable.
 bool goToNearest(Unit* unit, const std::vector<coordinate> &candidates)
 {
     if (candidates.empty())
         return false;
 
-    MOVEMENT_TYPE movementType = unit->getMovementType();
-    int validTerrain = (movementType == OCEANTYPE) ? OCEAN : LAND;
-
-    if (map.peek(unit->latitude,unit->longitude).code != validTerrain)
+    StepRule rule = stepRule(unit);
+    if (map.peek(unit->latitude,unit->longitude).code != rule.terrain)
         return false;
 
-    Tree tree = buildGenericTraversalTree([validTerrain](int lat, int lon) {
-        return map.peek(lat,lon).code == validTerrain;
-    });
-
-    auto vv = boost::make_iterator_range(vertices(tree));
-
-    int lat = unit->latitude;
-    int lon = unit->longitude;
-    auto source = find_if(vv, [&, lat,lon](auto vd) { return tree[vd].lat == lat && tree[vd].lon == lon; });
-
-    if (source == vv.end())
+    std::vector<coordinate> path = searchPath(unit, candidates, rule);
+    if (path.empty())
         return false;
 
-    dijkstra_shortest_paths(tree, *source, predecessor_map( get(&CoordinateVertex::pred, tree)).weight_map(get(&Edge::cost, tree)).distance_map(get(&CoordinateVertex::dist, tree)));
-
-    // Every vertex now holds its distance from the unit: pick the closest candidate.
-    double bestdist = std::numeric_limits<double>::max();
-    coordinate best(0,0);
-    for(auto &c:candidates)
-    {
-        coordinate n = map.adjust(c.lat,c.lon,0,0);
-        auto t = find_if(vv, [&, n](auto vd) { return tree[vd].lat == n.lat && tree[vd].lon == n.lon; });
-        // dist 0 is the unit's own tile: goTo cannot path to itself and the AI
-        // would re-issue the same target forever, stalling the turn.
-        if (t != vv.end() && tree[*t].dist > 0 && tree[*t].dist < bestdist)
-        {
-            bestdist = tree[*t].dist;
-            best = n;
-        }
-    }
-
-    if (bestdist == std::numeric_limits<double>::max())
-        return false;
+    coordinate best = path.front();     // Reversed: the first element is the goal.
 
     // Through the command queue, like every other change to the model. The destination is set
     // when the queue is processed, later this same frame -- so unit->isAuto() is still false
@@ -504,14 +482,13 @@ bool isGoodCitySpot(int lat, int lon)
 }
 
 // Find the closest good spot for a new city on the same landmass, reachable overland by a
-// settler of `faction`: BFS over LAND from the starting coordinate, but NOT expanding
-// through tiles that belong to ANOTHER faction's city -- a settler cannot walk through
-// enemy cultural borders, so a spot only reachable that way is not a real candidate (and
-// picking it is what leaves the AI settler stuck at the border re-issuing the same move).
+// settler of `faction`: BFS from the starting coordinate with the StepRule of an unarmed land
+// unit, the same one findPath() uses, so a spot it returns always has a path to it.
 coordinate findCitySpot(coordinate from, int faction, bool &found)
 {
     std::set<std::pair<int,int>> visited;
     std::queue<coordinate> q;
+    StepRule canEnter = stepRule(faction, LAND, false);
 
     coordinate start = map.adjust(from.lat,from.lon,0,0);
     q.push(start);
@@ -534,11 +511,8 @@ coordinate findCitySpot(coordinate from, int faction, bool &found)
                     continue;
 
                 coordinate s = map.adjust(c.lat,c.lon,i,j);
-                mapcell &scell = map.peek(s.lat,s.lon);
 
-                bool foreignCityTile = scell.belongsToCity() && scell.getOwnedBy() != faction;
-
-                if (scell.code == LAND && !foreignCityTile && visited.count({s.lat,s.lon})==0)
+                if (canEnter(s.lat,s.lon) && visited.count({s.lat,s.lon})==0)
                 {
                     visited.insert({s.lat,s.lon});
                     q.push(s);
@@ -706,8 +680,8 @@ void autoPlayerMoveUnits()
             }
 
             // Pick a target only when the unit does not have one already (isAuto),
-            // and pick the CLOSEST reachable enemy with a single Dijkstra run:
-            // one goTo per enemy unit on every tick froze the game (sub-1 FPS) as
+            // and pick the CLOSEST reachable enemy with a single search:
+            // one search per enemy unit on every tick froze the game (sub-1 FPS) as
             // soon as a military unit was active with many units alive.
             // goToNearest() only QUEUES the destination (isAuto() stays false until the queue
             // is processed), so this remembers that one was already given this call.
@@ -792,82 +766,70 @@ void autoPlayerMoveUnits()
     }    
 }
 
+// Can the unit take this step now?  It is next to it, and StepRule (or a one-shot target) allows it.
+bool canTakeStep(Unit* unit, coordinate step)
+{
+    bool neighbour = false;
+    for (int i=-1; i<=1; i++)
+        for (int j=-1; j<=1; j++)
+            if (map.adjust(unit->latitude,unit->longitude,i,j) == step) neighbour = true;
+
+    if (!neighbour) return false;
+    if (step == unit->target && isOneShotTarget(unit, step)) return true;
+    return stepRule(unit)(step.lat, step.lon);
+}
+
+// Walks the active unit one step along its path.  The path is searched once and kept in the unit:
+// it is searched again only when the next step is no longer possible (a border, an enemy, a battle).
 void processGoTo()
 {
-    // GoTo Function
-    if (units.find(coordinator.a_u_id)!=units.end() && units[coordinator.a_u_id]->isAuto())
+    if (units.find(coordinator.a_u_id)==units.end() || !units[coordinator.a_u_id]->isAuto())
+        return;
+
+    Unit* unit = units[coordinator.a_u_id];
+
+    if (unit->arrived())
+        return;
+
+    // Nothing to walk with this turn: the next unit goes.
+    if (unit->availablemoves <= 0)
     {
-        // First build the tree map of the available land.
-        // Calculate the path to the target.
-
-        bool ok = false;
-        
-        coordinate c = goTo(units[coordinator.a_u_id],ok);
-        
-        if (ok)
-        {
-
-            CommandOrder co;
-            co.command = Command::MoveUnitTo;
-            co.parameters.spawnid = units[coordinator.a_u_id]->id;
-            co.parameters.factionid = units[coordinator.a_u_id]->faction;
-            co.parameters.latitude = c.lat;
-            co.parameters.longitude = c.lon;
-            coordinator.push(co);
-
-            bool found = true;
-
-
-            // // Find which direction (i,j) leads from current position to next position c
-            // // by checking all 8 neighbors using map.adjust()
-            // bool found = false;
-            // int current_lat = units[coordinator.a_u_id]->latitude;
-            // int current_lon = units[coordinator.a_u_id]->longitude;
-            
-            // for(int i=-1; i<=1 && !found; i++)
-            // {
-            //     for(int j=-1; j<=1 && !found; j++)
-            //     {
-            //         if (i==0 && j==0)
-            //             continue;
-                    
-            //         coordinate neighbor = map.adjust(current_lat, current_lon, i, j);
-                    
-            //         if (neighbor.lat == c.lat && neighbor.lon == c.lon)
-            //         {
-            //             controller.registers.pitch = i;
-            //             controller.registers.roll = j;
-            //             found = true;
-            //         }
-            //     }
-            // }
-            
-            if (!found)
-            {
-                // This should never happen if goTo() is correct.
-                printf("Error: next step (%d,%d) is not a neighbor of current position (%d,%d) for unit %d.\n", c.lat, c.lon, units[coordinator.a_u_id]->latitude, units[coordinator.a_u_id]->longitude, coordinator.a_u_id);
-                units[coordinator.a_u_id]->resetGoTo();
-            }
-            else if (units[coordinator.a_u_id]->getMovementType()==OCEANTYPE && map.peek(c.lat,c.lon).code==LAND)
-            {
-                // A naval unit's final step is onto its LAND target (disembark on a coast,
-                // dock in a city).  A coast landing never moves the SHIP onto the target,
-                // so arrived() would never clear the GoTo and it would re-trigger every
-                // tick (stall): the landing step is one-shot.
-                units[coordinator.a_u_id]->resetGoTo();
-            }
-
-        }
-        else
-        {
-            // Cancel goto operation and make a sound.
-            //if (!units[coordinator.a_u_id]->arrived()) blocked();
-            units[coordinator.a_u_id]->resetGoTo();
-        }
-
-        units[coordinator.a_u_id]->arrived();
-
+        switchUnitIfNoMovesLeft();
+        return;
     }
+
+    // The last step was taken.  (A costly one stays pending until the next year, so it is dropped here.)
+    if (!unit->path.empty() && unit->path.back() == unit->getCoordinate())
+        unit->path.pop_back();
+
+    if (unit->path.empty() || !canTakeStep(unit, unit->path.back()))
+        unit->path = findPath(unit, unit->target.lat, unit->target.lon);
+
+    if (unit->path.empty())
+    {
+        printf("Unit %d: there is no way from (%d,%d) to (%d,%d).\n", unit->id, unit->latitude, unit->longitude, unit->target.lat, unit->target.lon);
+        unit->resetGoTo();
+
+        // The AI would choose the same target again on every tick: it thinks again next turn.
+        if (factions[unit->faction]->autoPlayer)
+            unit->availablemoves = 0;
+        return;
+    }
+
+    coordinate c = unit->path.back();
+
+    CommandOrder co;
+    co.command = Command::MoveUnitTo;
+    co.parameters.spawnid = unit->id;
+    co.parameters.factionid = unit->faction;
+    co.parameters.latitude = c.lat;
+    co.parameters.longitude = c.lon;
+    coordinator.push(co);
+
+    // Landing or trading does not move the unit onto its target, so arrived() would never end
+    // the GoTo and it would be tried on every tick.
+    if (c == unit->target && isOneShotTarget(unit, c))
+        unit->resetGoTo();
 }
 
 // `count` DISTINCT random LAND tiles, one per faction start, so two civilizations never

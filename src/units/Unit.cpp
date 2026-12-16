@@ -127,12 +127,14 @@ void Unit::goTo(int lat, int lon)
     printf("GoTo: Target (Lat,Lon)=(%d, %d)\n",c.lat,c.lon);
     autoMode = true;
     target = c;
+    path.clear();
 }
 
 void Unit::resetGoTo()
 {
     autoMode = false;
     target = coordinate(latitude,longitude);
+    path.clear();
 }
 
 bool Unit::isAuto()

@@ -1082,13 +1082,6 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
 
     if (hostile)
     {
-        if (attacker->getAttack() == 0)
-        {
-            message(year, attacker->faction, "A %s cannot attack because it has no attack power.", attacker->name);
-            forceBreak = true; // Do not keep processing the move, stop here.
-            return false;
-        }
-
         // Find the enemy unit located there
         Unit *defender = nullptr;
 
@@ -1101,6 +1094,14 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
         Unit *loser = nullptr;
 
         //assert(defender!=nullptr || !"Error: a tile is marked by owner but it does not belong to a city and there aren't any unit in it.");
+        // Only against a unit or a city: empty hostile land is open to unarmed units (README.md DefCon table).
+        if (attacker->getAttack() == 0 && (defender!=nullptr || city!=nullptr))
+        {
+            message(year, attacker->faction, "A %s cannot attack because it has no attack power.", attacker->name);
+            forceBreak = true; // Do not keep processing the move, stop here.
+            return false;
+        }
+
         if (defender!=nullptr)
         {
             int chance = getRandomInteger(0,1);
@@ -1500,15 +1501,17 @@ void moveUnit(Unit* unit, int lat, int lon)
                 // @NOTE: Here it means that for some reason the unit cannot move to the target tile.
                 printf("Unit %d cannot move to (%d,%d)\n", unit->id, lat, lon);
 
+                // The step was refused: drop the GoTo, or it would be tried again on every tick.
+                unit->resetGoTo();
+
                 // An AUTOMATED unit whose move is impossible -- blocked by an enemy city or
                 // unit it cannot fight through (Settlers never attack), diplomacy, etc. --
                 // must not keep re-issuing the exact same blocked step every tick (the game
-                // then looks frozen). Drop its moves and clear any GoTo so switchUnitIfNoMovesLeft()
+                // then looks frozen). Drop its moves so switchUnitIfNoMovesLeft()
                 // advances to the next unit and the AI re-plans from scratch next turn.
                 if (factions.has(unit->faction) &&
                     factions[unit->faction]->autoPlayer)
                 {
-                    unit->resetGoTo();
                     unit->availablemoves = 0;
                 }
             }

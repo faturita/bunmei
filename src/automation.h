@@ -1,14 +1,15 @@
 #ifndef AUTOMATION_H
 #define AUTOMATION_H
 
-// The automatic player and the path search (bunmei's automation.h, verbatim).  Engine (SCS).
+// The automatic player and the path search (automation.cpp).  Engine (SCS).
 
 #include <vector>
 
 #include "units/Unit.h"
 
-coordinate goTo(Unit* unit, bool &ok);
-coordinate goTo(Unit* unit, bool &ok, int targetlat, int targetlon);
+// The cheapest path from the unit to the target through tiles it can enter (terrain, borders,
+// enemies), in REVERSE order: the next step is at the back.  Empty when there is no way.
+std::vector<coordinate> findPath(Unit* unit, int targetlat, int targetlon);
 coordinate reachableHorizon(Unit* unit, int jumpingdistance, int f_id, bool &ok);
 int determineLandMass(coordinate c);
 bool isGoodCitySpot(int lat, int lon);

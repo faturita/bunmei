@@ -91,6 +91,7 @@ class Unit : public Buildable
     Unit();
 
     coordinate target = coordinate(0,0);
+    std::vector<coordinate> path;   // Steps left to the target, the next one at the back (processGoTo()).
     int longitude; // from the prime meridian, east is positive, west is negative.  The prime meridian can be moved.
     int latitude; // from the equator, north is positive, south is negative.
     int id;
