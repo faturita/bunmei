@@ -399,7 +399,14 @@ void handleKeypress(unsigned char key, int x, int y) {
             };
         }
         break;
-        case ' ':coordinator.endofturn=true;break;
+        case ' ':
+        {
+            CommandOrder co;
+            co.command = Command::EndTurnOrder;
+            co.parameters.factionid = coordinator.a_f_id;
+            coordinator.push(co);
+        }
+        break;
         case 't':controller.teletype=true;break;
         case 'l':controller.showLandOwnership = !controller.showLandOwnership;break;
         case 'G':

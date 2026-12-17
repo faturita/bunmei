@@ -171,7 +171,10 @@ enum class Command {
     OfferTreatyOrder=43,
     // A unit (parameters.spawnid, of parameters.factionid) boards a ship of its own faction that is
     // on the same tile, docked in a city. At sea a ship is boarded by stepping onto it (MoveUnitTo).
-    BoardShipOrder=44
+    BoardShipOrder=44,
+    // Ends the turn of parameters.factionid, which must be the faction whose turn it is. Pushed by
+    // the space bar; an AI or a remote player ends its turn the same way.
+    EndTurnOrder=45
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those

@@ -2135,6 +2135,16 @@ void processCommandOrders()
         continue;
     }
 
+    if (co.command == Command::EndTurnOrder)
+    {
+        // Addresses a FACTION, not the active unit -- before the unit guard below.
+        if (co.parameters.factionid != coordinator.a_f_id)
+            printf("EndTurnOrder: it is not the turn of faction %d.\n", co.parameters.factionid);
+        else
+            coordinator.endofturn = true;
+        continue;
+    }
+
     if (co.command == Command::SetGovernmentOrder)
     {
         // Addresses a FACTION, not the active unit -- before the unit guard below.
