@@ -40,12 +40,40 @@ static void statusFlags(int status, bool &landSeizure, bool &openBorders)
     }
 }
 
+// "Trade Agreement", as in README.md's table.
+const char* statusName(int status);
+
 struct Diplomacy
 {
     int status;
     bool landSeizure;
     bool openBorders;
 
+    // The offer waiting for an answer (Command::OfferTreatyOrder): who made it, the highest status
+    // it would accept, and when.  One per pair of factions.  @NOTE: Not saved in the savegame.
+    int offeredby = -1;
+    int offered   = NO_CONTACT;
+    int offeryear = 0;
+
+    void setOffer(int faction, int newoffer, int year)
+    {
+        offeredby = faction;
+        offered = newoffer;
+        offeryear = year;
+    }
+
+    void clearOffer()
+    {
+        offeredby = -1;
+        offered = NO_CONTACT;
+    }
+
+    // Is there an offer made by this faction?  It can be answered until the end of the next year, so
+    // the other side always has a turn to do it.
+    bool hasOfferFrom(int faction, int year) const
+    {
+        return offeredby == faction && year - offeryear <= 1;
+    }
 
     void makePeace()
     {
@@ -61,12 +89,13 @@ struct Diplomacy
 
     // The general form of the two above: move to any DiplomaticStatus and re-derive the
     // landSeizure/openBorders flags from the DefCon table, so they can never drift from the
-    // status. What Command::SetDiplomacyOrder uses -- the caller names a status rather than
+    // status. What the diplomacy orders use -- the caller names a status rather than
     // picking from a fixed pair of verbs.
     void setStatus(int newstatus)
     {
         status = newstatus;
         statusFlags(status, landSeizure, openBorders);
+        clearOffer();
     }
 };
 

@@ -154,6 +154,14 @@ Civs have a relation between each other which goes from 1 to 8 (check table).  I
 | 7 | Coalition | No | Yes |
 | 8 | Vassalage | No | Yes |
 
+War (Foe) can be declared by any faction on its own.  Every other relation has to be agreed by both sides with a handshake, similar to how SSL agrees on a ciphersuite:
+
+- A faction offers the highest relation it would accept.  For instance, 8 (Vassalage).
+- The other one answers with the highest relation it would accept.  For instance, 7 (Coalition).
+- They agree on the lower of the two: 7 (Coalition).
+
+An offer can be refused, and then nothing changes, except when there was no contact before: refusing the first emissary makes them foes.  An offer that is not answered by the end of the next year expires.
+
 So, 
 - **Open Borders**: this flag determines if the movement can be executed or not, i.e. if the unit invading a foreign land tile (owned by a another faction) if that can be done or not.  If the flag is false it is a place where the unit cannot move and should be excluded from the tree traversal algorithms.
 - **Land Seizure**: this flag determines what happen when an enemy unit moves into an enemy tile.  If this flag is true, it means that the invading unit captures the tile and change the ownership.  So a city will loose access to this working tile and should assign by the default assignment algorithm a different one.

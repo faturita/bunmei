@@ -10,7 +10,7 @@
  *   -d opens a 1200x800 window; without it the game starts full screen (same as bunmei).
  *   Mouse and keys are bunmei's (usercontrols.cpp): left click centres there and selects your
  *   unit on that tile, shift+left click zooms in, right click zooms out.  Keys: a/d/w/s and
- *   q/e/z/c move the active unit, Tab next unit, F fortify, S sentry, space ends your turn,
+ *   q/e/z/c move the active unit, Tab next unit, F fortify, S sentry, B board a ship in port, space ends your turn,
  *   p auto end of turn on/off, C centre on the active unit, f/g shift the map sideways, l land
  *   ownership, ! map view, Q quits.  bunmei2 only: +/- zoom, arrows pan.
  *   -mute turns the sound off (as bunmei).
@@ -360,7 +360,7 @@ void switchFaction()
     // Autoplayer
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
-        autoPlayerCities();
+        autoPlayerTurn();
     }
 
     // @NOTE: Forcing the map centering only for the user player, not for the AI players.

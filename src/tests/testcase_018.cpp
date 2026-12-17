@@ -184,7 +184,9 @@ int TestCase_018::check(int tick)
         {
             // ---- C ----
             City *c = cities[first];
-            REQUIRE(units.find(rsettler) == units.end() && units.find(rsettler2) == units.end(), "both Settlers became cities");
+            // @NOTE: getNextUnitId() gives the id of a dead unit again: a new Warrior may have it.
+            auto isSettler = [](int id) { return units.find(id) != units.end() && units[id]->getSubType() == UNIT_SETTLER; };
+            REQUIRE(!isSettler(rsettler) && !isSettler(rsettler2), "both Settlers became cities");
             REQUIRE(std::max(abs(second->latitude - c->latitude), abs(second->longitude - c->longitude)) > 3, "the second city keeps the AI's spacing (more than 3 tiles from the first)");
 
             // ---- D ----

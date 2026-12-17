@@ -292,14 +292,24 @@ StepRule stepRule(Unit* unit)
 }
 
 // Targets that are acted upon from the tile next to them, so StepRule does not apply: the coast or
-// city a ship lands or docks at, and the foreign city a Transport trades with (engageTrade()).
+// city a ship lands or docks at, the foreign city a Transport trades with (engageTrade()), and the
+// ship at sea a land unit boards.
 bool isOneShotTarget(Unit* unit, coordinate target)
 {
     if (unit->getMovementType() == OCEANTYPE && map.peek(target.lat,target.lon).code == LAND)
         return true;
 
+    if (unit->getMovementType() == LANDTYPE && map.peek(target.lat,target.lon).code == OCEAN)
+        return findShipToBoard(unit, target.lat, target.lon) != nullptr;
+
     City* city = findCityAt(target.lat, target.lon);
     return dynamic_cast<Transport*>(unit) != nullptr && canTradeWith(unit->faction, city);
+}
+
+// Can the unit start walking from where it is?  On its own terrain, or a ship docked in a city.
+bool canSetOff(Unit* unit, const StepRule &rule)
+{
+    return map.peek(unit->latitude,unit->longitude).code == rule.terrain || unit->getMovementType() == OCEANTYPE;
 }
 
 // Cheapest path (Dijkstra over travelCost()) from the unit to the closest of the goals, as the list
@@ -364,7 +374,7 @@ std::vector<coordinate> searchPath(Unit* unit, const std::vector<coordinate> &go
 std::vector<coordinate> findPath(Unit* unit, int targetlat, int targetlon)
 {
     StepRule rule = stepRule(unit);
-    if (map.peek(unit->latitude,unit->longitude).code != rule.terrain)
+    if (!canSetOff(unit, rule))
         return {};
 
     // Normalize the target into real map coordinates (the spheroid wraps).
@@ -390,7 +400,7 @@ bool goToNearest(Unit* unit, const std::vector<coordinate> &candidates)
         return false;
 
     StepRule rule = stepRule(unit);
-    if (map.peek(unit->latitude,unit->longitude).code != rule.terrain)
+    if (!canSetOff(unit, rule))
         return false;
 
     std::vector<coordinate> path = searchPath(unit, candidates, rule);

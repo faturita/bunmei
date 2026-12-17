@@ -112,14 +112,8 @@ enum class Command {
     // Turns AI control of a faction on or off (Faction::autoPlayer). parameters.factionid is
     // whose, parameters.enabled is the new value. Pushed by the /autoplayer teletype command.
     SetAutoPlayerOrder=33,
-    // Sets the relation between TWO factions (parameters.factionid and
-    // parameters.targetfactionid) to parameters.status, a DiplomaticStatus (diplomacy.h).
-    // The table is undirected, so one entry covers both directions.
-    //
-    // This is the one command that changes state belonging to somebody else as much as to the
-    // sender, which is why the handler re-validates everything the caller checked: both
-    // factions must exist, they must not be the same faction, and the status must be a real
-    // one. Pushed by the peace/war dialog (usercontrols.cpp).
+    // Declares war: parameters.factionid on parameters.targetfactionid. War is the only status a
+    // faction can impose (parameters.status must be FOE); the others are agreed, OfferTreatyOrder.
     SetDiplomacyOrder=34,
     // Registers a codes.h dependency code (parameters.codeid) in the Dependency Evaluation
     // Engine at parameters.scope -- DEP_SCOPE_WORLD, DEP_SCOPE_FACTION (parameters.factionid)
@@ -169,7 +163,15 @@ enum class Command {
     // Changes the government of parameters.factionid to parameters.governmentid, a
     // GovernmentType (government.h). The handler refuses one whose technology the faction does
     // not know. Pushed by the government dialog ('V'), and the way in for an AI or a remote player.
-    SetGovernmentOrder=42
+    SetGovernmentOrder=42,
+    // A handshake, as two sides agreeing on a ciphersuite: parameters.factionid tells
+    // parameters.targetfactionid the highest status it would accept (parameters.status, CEASEFIRE
+    // to VASSALAGE). The first offer waits; when the other side makes its own, they agree on the
+    // LOWER of the two. So answering is offering back. Status 0 refuses (or withdraws) an offer.
+    OfferTreatyOrder=43,
+    // A unit (parameters.spawnid, of parameters.factionid) boards a ship of its own faction that is
+    // on the same tile, docked in a city. At sea a ship is boarded by stepping onto it (MoveUnitTo).
+    BoardShipOrder=44
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -225,7 +227,7 @@ struct commandparameters
     // factionid is the one issuing it.
     int targetfactionid = 0;
 
-    // A DiplomaticStatus (diplomacy.h) -- SetDiplomacyOrder.
+    // A DiplomaticStatus (diplomacy.h) -- SetDiplomacyOrder, OfferTreatyOrder.
     int status = 0;
 
     // A codes.h TECH_* technology -- SetResearchTargetOrder.

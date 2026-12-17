@@ -78,8 +78,9 @@ void egyptians() {} void babylonians() {} void english() {}    void mongols() {}
 void russians() {}  void zulus() {}       void germans() {}    void french() {}
 void aztec() {}     void americans() {}   void indians() {}    void incan() {}
 void japanese() {}  void spanish() {}
-void win() {}  void lose() {}  void march() {}   // The combat sounds (engine.cpp:attack/captureCity).
+void win() {}  void lose() {}  void sink() {}  void march() {}   // The combat sounds (engine.cpp:attack/captureCity).
 void built() {}     // The "city has built something" sound (engine.cpp:endOfYear).
+void discovery() {} // The "new technology" sound (engine.cpp:endOfYear).
 void blocked() {}   // The "cannot move there" sound (engine.cpp:moveForward/moveUnit).
 void peace() {}     void war() {}         // The diplomacy sounds (engine.cpp: first contact, SetDiplomacyOrder).
 
@@ -135,7 +136,7 @@ void update(int value)
             // Autoplayer
             if (factions[coordinator.a_f_id]->autoPlayer)
             {
-                autoPlayerCities();
+                autoPlayerTurn();
             }
         }
 
@@ -152,7 +153,7 @@ void update(int value)
         // Autoplayer
         if (factions[coordinator.a_f_id]->autoPlayer)
         {
-            autoPlayerCities();
+            autoPlayerTurn();
         }
     }
 }

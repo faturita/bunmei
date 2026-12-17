@@ -42,6 +42,7 @@ extern bool deferWelcome;
 
 extern Controller controller;
 extern DependencyEvaluationEngine dee;
+extern DiplomacyTable diplomacy;
 
 // Mouse offset for camera zoom in and out.
 int _xoffset = 0;
@@ -321,29 +322,48 @@ void handleKeypress(unsigned char key, int x, int y) {
                 break;
             }
 
-            controller.query.active = true;
-            char msg[128];
-            snprintf(msg, sizeof(msg), "Make peace with %s ?", factions[targetFactionId]->name);
-            // Faction::song defaults to nullptr and only initFactions() fills it in, so this
-            // has to be guarded the same way gamekernel.cpp:819 guards its own call -- a
-            // faction without a song (a test world, a scenario) crashed the key outright.
-            if (factions[targetFactionId]->song) factions[targetFactionId]->song();
-            controller.query.message = msg;
-            controller.query.options = {"Yes.", "No."};
-            // The answer only PUSHES: the relation between two factions is shared state, so
-            // it is set in one place (processCommandOrders) rather than from a UI callback.
-            // The ids were validated above -- both exist and differ -- and the handler checks
-            // all of that again, since a remote caller's word is not evidence.
-            controller.query.selected = [targetFactionId, activeFactionId](int i)
+            // They are waiting for an answer: give it.
+            if (diplomacy[activeFactionId][targetFactionId].hasOfferFrom(targetFactionId, year))
             {
+                askTreaty(targetFactionId, activeFactionId);
+                break;
+            }
+
+            // Faction::song defaults to nullptr and only initFactions() fills it in, so this
+            // has to be guarded: a faction without a song (a test world) crashed the key outright.
+            if (factions[targetFactionId]->song) factions[targetFactionId]->song();
+
+            int current = diplomacy[activeFactionId][targetFactionId].status;
+            std::vector<int> choices;
+            std::vector<std::string> options;
+            for (int status = VASSALAGE; status >= CEASEFIRE; status--)
+            {
+                choices.push_back(status);
+                options.push_back(std::string(statusName(status)) + (status == current ? " (current)" : ""));
+            }
+            if (current != FOE)
+            {
+                choices.push_back(FOE);
+                options.push_back("Declare WAR.");
+            }
+            options.push_back("Nothing.");
+
+            controller.query.active  = true;
+            controller.query.message = std::string("What shall we offer to ") + factions[targetFactionId]->name + "?";
+            controller.query.options = options;
+            // The answer only PUSHES: the relation is shared state, so processCommandOrders()
+            // changes it, and checks everything again.
+            controller.query.selected = [targetFactionId, activeFactionId, choices](int i)
+            {
+                if (i >= (int)choices.size())
+                    return;                     // Nothing.
+
                 CommandOrder co;
-                co.command = Command::SetDiplomacyOrder;
+                co.command = (choices[i] == FOE) ? Command::SetDiplomacyOrder : Command::OfferTreatyOrder;
                 co.parameters.factionid       = activeFactionId;
                 co.parameters.targetfactionid = targetFactionId;
-                co.parameters.status          = (i == 0) ? PEACE : FOE;
+                co.parameters.status          = choices[i];
                 coordinator.push(co);
-
-                printf("Selected option %d\n", i);
             };
         }
         break;
@@ -421,6 +441,15 @@ void handleKeypress(unsigned char key, int x, int y) {
                     coordinator.push(co);
                 }
             }
+        }
+        break;
+        case 'B':   // Board a ship docked in this city
+        {
+            CommandOrder co;
+            co.command = Command::BoardShipOrder;
+            co.parameters.spawnid = coordinator.a_u_id;
+            co.parameters.factionid = coordinator.a_f_id;
+            coordinator.push(co);
         }
         break;
         case 'J':

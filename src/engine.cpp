@@ -81,7 +81,8 @@ extern ImprovementBiomaRestrictions improvementbiomarestrictions;
 // The "cannot move there" sound (sounds.cpp), declared here for the same reason as the songs.
 void blocked();
 void built();      // The "city has built something" sound (sounds.cpp), same reason.
-void win();  void lose();  void march();   // The combat sounds (sounds.cpp), same reason.
+void discovery();  // The "new technology" sound (sounds.cpp), same reason.
+void win();  void lose();  void sink();  void march();   // The combat sounds (sounds.cpp), same reason.
 void peace();  void war();     // The diplomacy sounds (sounds.cpp), same reason.
 
 void vikings();   void romans();      void greeks();     void chinese();
@@ -506,35 +507,19 @@ void checkUnitMeetings(Unit* u)
 
     if (targetFactionId != -1 && !factions[targetFactionId]->autoPlayer)
     {
-        if (diplomacy[u->faction][targetFactionId].status == DiplomaticStatus::NO_CONTACT)
+        // @NOTE: Between two humans only one side sends the emissary. With both, the two offers would
+        // meet and agree on peace before anybody is asked.
+        bool sends = factions[activeFactionId]->autoPlayer || activeFactionId < targetFactionId;
+
+        if (sends && diplomacy[u->faction][targetFactionId].status == DiplomaticStatus::NO_CONTACT)
         {
-            controller.query.active = true;
-            char msg[128];
-            snprintf(msg, sizeof(msg), "An emissary from %s offer you peace, would you accept it?", factions[u->faction]->name);
-            // @NOTE: Guarded as the 'k' key does (usercontrols.cpp): a faction without a song crashed it.
-            if (factions[u->faction]->song) factions[u->faction]->song();
-            controller.query.message = msg;
-            controller.query.options = {"Yes.", "No."};
-            controller.query.selected = [activeFactionId,targetFactionId](int i)
-            {
-                if (i == 0)
-                {
-                    diplomacy[activeFactionId][targetFactionId].makePeace();
-                    char msg[128];
-                    snprintf(msg, sizeof(msg), "%s have declared peace with %s.", factions[activeFactionId]->name, factions[targetFactionId]->name);
-                    message(year, activeFactionId, msg);
-                    message(year, targetFactionId, msg);
-                    peace();
-                } else {
-                    diplomacy[activeFactionId][targetFactionId].makeWar();
-                    char msg[128];
-                    snprintf(msg, sizeof(msg), "%s are at WAR with %s.", factions[activeFactionId]->name, factions[targetFactionId]->name);
-                    message(year, activeFactionId, msg);
-                    message(year, targetFactionId, msg);
-                    war();
-                }
-                printf("Selected option %d\n", i);
-            };
+            // First contact: an emissary offers peace.
+            CommandOrder co;
+            co.command = Command::OfferTreatyOrder;
+            co.parameters.factionid       = activeFactionId;
+            co.parameters.targetfactionid = targetFactionId;
+            co.parameters.status          = PEACE;
+            coordinator.push(co);
         }
     }
 }
@@ -822,7 +807,13 @@ void endOfYear()
         // science goes from here: the player is re-prompted, the AI rerolls. Science handed to
         // advance() before that is answered is banked by TechTree, not lost.
         if (!discovered.empty())
+        {
             chooseResearch(f->id, true);
+
+            // Only for the human: the AIs' discoveries are not told either.
+            if (!f->autoPlayer)
+                discovery();
+        }
     }
 
 
@@ -881,6 +872,10 @@ int findNearbyEnemyFactionId(int unitId, int radius)
 void activateUnit(Unit* u)
 {
     coordinator.a_u_id = u->id;
+
+    // Waking up a passenger in port takes it off the ship. At sea there is nowhere to go.
+    if (map.set(u->latitude,u->longitude).code == LAND)
+        leaveShip(u);
 
     if (u->isFortified())
         u->packUp();
@@ -1007,6 +1002,7 @@ void completePendingMove(Unit* unit)
         if (c->latitude == t.lat && c->longitude == t.lon && c->faction != unit->faction)
             return;
 
+    leaveShip(unit);
     map.set(unit->latitude, unit->longitude).releaseOwner();
     unit->update(t.lat,t.lon);
 
@@ -1028,6 +1024,10 @@ Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id)
     {
         if (u->latitude == lat && u->longitude == lon && u->faction != f_id)
         {
+            // At sea the ship defends, its passengers do not (they sink with it).
+            if (map.set(lat,lon).code == OCEAN && u->getMovementType() != OCEANTYPE)
+                continue;
+
             // @NOTE: How to pick which defender.  This should be rule-based.
             defender = u;
             numberofdefenders++;
@@ -1035,6 +1035,40 @@ Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id)
     }
 
     return defender;
+}
+
+// Call it before deleting a unit: a ship takes its passengers down with it.  Docked in a city (a
+// ship only enters its own) they are safe, they just get off.
+static void sinkPassengers(Unit* unit)
+{
+    Ship* ship = dynamic_cast<Ship*>(unit);
+    if (ship == nullptr)
+        return;
+
+    if (findCityAt(ship->latitude, ship->longitude) != nullptr)
+    {
+        while (Unit* passenger = ship->unboardUnit())
+        {
+            passenger->wakeUp();
+            map.set(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+        }
+        return;
+    }
+
+    int lost = 1;       // The ship.
+    while (Unit* passenger = ship->unboardUnit())
+    {
+        int id = passenger->id;
+        units.erase(id);
+        delete passenger;
+        lost++;
+
+        if (id == coordinator.a_u_id)
+            coordinator.a_u_id = nextMovableUnitId(coordinator.a_f_id);
+    }
+
+    message(year, ship->faction, lost == 1 ? "%d unit has been lost." : "%d units have been lost.", lost);
+    sink();
 }
 
 void cleanUnits()
@@ -1051,9 +1085,15 @@ void cleanUnits()
 
     for(auto& uid:unitstodelete)
     {
+        // It sank already, with its ship.
+        if (units.find(uid) == units.end())
+            continue;
+
         Unit* u = units[uid];
         int f_id = u->faction;
 
+        sinkPassengers(u);
+        leaveShip(u);       // Or the ship would keep a deleted passenger.
         map.set(u->latitude, u->longitude).releaseOwner();
 
         units.erase(u->id);
@@ -1131,6 +1171,7 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
         if (winner == attacker && city == nullptr && numberofdefenders==1)
         {
             // The attacker wins, move forward capturing the new tile.
+            leaveShip(attacker);
             map.set(attacker->latitude, attacker->longitude).releaseOwner();
 
             // Confirm the change
@@ -1158,6 +1199,7 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
         } else
         if (winner == defender)
         {
+            leaveShip(attacker);
             map.set(attacker->latitude, attacker->longitude).releaseOwner();
 
             attacker->availablemoves=0;
@@ -1209,6 +1251,7 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
                     return false;
                 }
 
+                leaveShip(invader);
                 map.set(invader->latitude, invader->longitude).releaseOwner();
 
                 invader->update(lat,lon);
@@ -1340,10 +1383,9 @@ bool land(Unit* navalunit, int lat, int lon)
             // unboardUnit() (not unboard()) skips over any resource cargo (Commodity/MfgGood)
             // aboard -- only an actual passenger Unit disembarks here; cargo stays aboard
             // until explicitly unloaded through the city UI.
+            // @NOTE: The passenger released its tile when it boarded: the one under the ship is the ship's.
             if (Unit* passenger = trireme->unboardUnit())
             {
-                map.set(passenger->latitude, passenger->longitude).releaseOwner();
-
                 passenger->wakeUp();
                 passenger->update(lat,lon);
 
@@ -1403,19 +1445,50 @@ bool dockInCity(Unit* navalunit, int lat, int lon)
     return false;
 }
 
-Ship* findNavalUnit(int lat, int lon)
+Ship* findShipToBoard(Unit* passenger, int lat, int lon)
 {
-    Ship* navalunit = nullptr;
-    for(auto& [k,u]:units)
+    // A ship or a wagon cannot be carried.
+    if (dynamic_cast<Shippable*>(passenger) == nullptr)
+        return nullptr;
+
+    for (auto& [k, u] : units)
     {
-        if (u->getMovementType()==OCEANTYPE && u->latitude == lat && u->longitude == lon)
-        {
-            navalunit = dynamic_cast<Ship*>(u);
-        }
-    }   
-    return navalunit; 
+        Ship* ship = dynamic_cast<Ship*>(u);
+        if (ship != nullptr && u->latitude == lat && u->longitude == lon &&
+            u->faction == passenger->faction && ship->manifest() < ship->capacity())
+            return ship;
+    }
+    return nullptr;
 }
 
+Ship* shipCarrying(Unit* unit)
+{
+    for (auto& [k, u] : units)
+        if (Ship* ship = dynamic_cast<Ship*>(u))
+            for (Shippable* s : ship->getCargo())
+                if (dynamic_cast<Unit*>(s) == unit)
+                    return ship;
+    return nullptr;
+}
+
+void leaveShip(Unit* unit)
+{
+    Ship* ship = shipCarrying(unit);
+    if (ship == nullptr)
+        return;
+
+    // @NOTE: Not removeCargo(id): a resource stack can have the same id as a unit. Everything goes
+    // out and back in, in the same order, except the unit.
+    for (int n = ship->manifest(); n > 0; n--)
+    {
+        Shippable* s = ship->unboard();
+        if (dynamic_cast<Unit*>(s) != unit)
+            ship->board(s);
+    }
+
+    // Boarding released the tile, now the unit stands on it again.
+    map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
+}
 
 bool moveForward(Unit* unit, int lat, int lon)
 {
@@ -1451,6 +1524,7 @@ bool moveForward(Unit* unit, int lat, int lon)
             return true;
         }
 
+        leaveShip(unit);        // A passenger that walks off its ship.
         map.set(unit->latitude, unit->longitude).releaseOwner();
 
         // Normal, regular movement....
@@ -1478,8 +1552,9 @@ void moveUnit(Unit* unit, int lat, int lon)
         if (Transport* transport = dynamic_cast<Transport*>(unit))
             transport->tradecityid = -1;
 
-        // Find a naval unit in the target tile.
-        Ship* navalunit = findNavalUnit(lat,lon);
+        // A ship at sea is boarded by stepping onto it. One docked in a city is not: entering the
+        // city is just that, and boarding there takes its own order (BoardShipOrder).
+        Ship* navalunit = (map.set(lat,lon).code==OCEAN) ? findShipToBoard(unit,lat,lon) : nullptr;
 
 
         // @NOTE: moving into a ship
@@ -1607,6 +1682,58 @@ void chooseResearch(int factionId, bool force)
         co.parameters.techid    = choices[i];
         coordinator.push(co);
     };
+}
+
+void askTreaty(int from, int to)
+{
+    int offered = diplomacy[from][to].offered;
+
+    // @NOTE: Guarded: a faction of a test world may have no song.
+    if (factions[from]->song) factions[from]->song();
+
+    // Any status up to the one offered: accepting less is what the handshake would agree on.
+    std::vector<int> answers;
+    std::vector<std::string> options;
+    for (int status = offered; status >= CEASEFIRE; status--)
+    {
+        answers.push_back(status);
+        options.push_back(statusName(status));
+    }
+    answers.push_back(NO_CONTACT);
+    options.push_back("Refuse.");
+
+    controller.query.active  = true;
+    controller.query.message = std::string("An emissary from ") + factions[from]->name + " offers you " + statusName(offered) + ". What do you accept?";
+    controller.query.options = options;
+    controller.query.selected = [from, to, answers](int i)
+    {
+        CommandOrder co;
+        co.command = Command::OfferTreatyOrder;
+        co.parameters.factionid       = to;
+        co.parameters.targetfactionid = from;
+        co.parameters.status          = answers[i];
+        coordinator.push(co);
+    };
+}
+
+// Moves the relation of two factions to a new status, tells both and plays the sound.
+static void changeStatus(int a, int b, int status)
+{
+    diplomacy[a][b].setStatus(status);
+
+    char msg[256];
+    if (status == PEACE)
+        snprintf(msg, sizeof(msg), "%s have declared peace with %s.", factions[a]->name, factions[b]->name);
+    else if (status == FOE)
+        snprintf(msg, sizeof(msg), "%s are at WAR with %s.", factions[a]->name, factions[b]->name);
+    else
+        snprintf(msg, sizeof(msg), "%s and %s have agreed: %s.", factions[a]->name, factions[b]->name, statusName(status));
+
+    message(year, a, "%s", msg);
+    message(year, b, "%s", msg);
+
+    if (status == FOE) war();
+    else peace();
 }
 
 // A boarded Resource stack of `resourceid` aboard `transport` that still has room (< 100
@@ -1959,7 +2086,7 @@ void processCommandOrders()
             coordinator.a_f_id = (nextid != -1) ? nextid : factions.first();
             setUpFaction();
             if (factions[coordinator.a_f_id]->autoPlayer)
-                autoPlayerCities();
+                autoPlayerTurn();
         }
         if (coordinator.v_f_id == id)
             coordinator.v_f_id = coordinator.a_f_id;
@@ -2046,29 +2173,65 @@ void processCommandOrders()
         {
             printf("SetDiplomacyOrder: a faction cannot set a relation with itself (%d).\n", a);
         }
-        else if (status < NO_CONTACT || status > VASSALAGE)
+        else if (status != FOE)
         {
-            printf("SetDiplomacyOrder: %d is not a diplomatic status.\n", status);
+            printf("SetDiplomacyOrder: status %d cannot be imposed, only war: offer it (OfferTreatyOrder).\n", status);
         }
-        else
+        else if (diplomacy[a][b].status != FOE)
         {
-            // The table is undirected: one entry covers both directions, so setting it once
-            // is setting it for both factions.
-            diplomacy[a][b].setStatus(status);
+            changeStatus(a, b, FOE);
+        }
+        continue;
+    }
 
-            char msg[128];
-            if (status == PEACE)
-                snprintf(msg, sizeof(msg), "%s have declared peace with %s.", factions[a]->name, factions[b]->name);
-            else if (status == FOE)
-                snprintf(msg, sizeof(msg), "%s are at WAR with %s.", factions[a]->name, factions[b]->name);
-            else
-                snprintf(msg, sizeof(msg), "%s and %s are now at diplomatic status %d.", factions[a]->name, factions[b]->name, status);
+    if (co.command == Command::OfferTreatyOrder)
+    {
+        // Addresses TWO factions. See the enum: an offer waits for the other side's own offer, and
+        // they agree on the lower one.
+        const int a = co.parameters.factionid;
+        const int b = co.parameters.targetfactionid;
+        const int status = co.parameters.status;
 
-            message(year, a, msg);
-            message(year, b, msg);
+        if (!knownFaction(a) || !knownFaction(b) || a == b ||
+            (status != NO_CONTACT && (status < CEASEFIRE || status > VASSALAGE)))
+        {
+            printf("OfferTreatyOrder: faction %d cannot offer status %d to faction %d.\n", a, status, b);
+            continue;
+        }
 
-            if (status == PEACE) peace();
-            else if (status == FOE) war();
+        Diplomacy &relation = diplomacy[a][b];
+        bool answering = relation.hasOfferFrom(b, year);
+
+        if (answering && status != NO_CONTACT)
+        {
+            changeStatus(a, b, std::min(status, relation.offered));
+        }
+        else if (answering)
+        {
+            message(year, a, "We have refused the offer of %s.", factions[b]->name);
+            message(year, b, "%s have refused our offer.", factions[a]->name);
+            relation.clearOffer();
+
+            // Refusing the first emissary makes them foes: there is contact now.
+            if (relation.status == NO_CONTACT)
+                changeStatus(a, b, FOE);
+        }
+        else if (status == NO_CONTACT)
+        {
+            if (relation.offeredby == a)
+                relation.clearOffer();
+        }
+        // Several units may meet the other faction in the same year: one emissary is enough.
+        else if (!(relation.offeredby == a && relation.offered == status && relation.offeryear == year))
+        {
+            relation.setOffer(a, status, year);
+            message(year, a, "We have offered %s to %s.", statusName(status), factions[b]->name);
+            message(year, b, "%s offer us %s.", factions[a]->name, statusName(status));
+
+            // An AI or a remote player answers with its own order. A human is asked; if another
+            // dialog is open, the 'k' key answers later.
+            if (!factions[b]->autoPlayer && !controller.query.active)
+                askTreaty(a, b);
         }
         continue;
     }
@@ -2217,6 +2380,8 @@ void processCommandOrders()
     else if (co.command == Command::DisbandUnitOrder)
     {
         Unit *unit = units[co.parameters.spawnid];
+        sinkPassengers(unit);
+        leaveShip(unit);
         map.set(unit->latitude,unit->longitude).releaseOwner();
         int f_id = unit->faction;
         units.erase(co.parameters.spawnid);
@@ -2251,6 +2416,7 @@ void processCommandOrders()
             message(year, co.parameters.factionid, "%s has joined %s.", unit->name, city->name);
 
             // Disbanded the same way a Settler is when it founds a city (BuildCityOrder).
+            leaveShip(unit);
             map.set(unit->latitude,unit->longitude).releaseOwner();
             units.erase(co.parameters.spawnid);
             delete unit;
@@ -2308,6 +2474,30 @@ void processCommandOrders()
         unit->availablemoves = 0;
 
         coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
+    }
+    else if (co.command == Command::BoardShipOrder)
+    {
+        Unit *unit = units[co.parameters.spawnid];
+        Ship *ship = findShipToBoard(unit, unit->latitude, unit->longitude);
+
+        if (unit->faction != co.parameters.factionid)
+        {
+            printf("Faction %d cannot board unit %d, which belongs to faction %d.\n",
+                   co.parameters.factionid, unit->id, unit->faction);
+        }
+        else if (unit->availablemoves <= 0 || shipCarrying(unit) != nullptr)
+        {
+            printf("Unit %d cannot board now: no moves left, or already aboard.\n", unit->id);
+        }
+        else if (ship == nullptr)
+        {
+            message(year, co.parameters.factionid, "There is no ship here with room for the %s.", unit->name);
+        }
+        else if (moveOntoNavalUnit(unit, ship, unit->latitude, unit->longitude))
+        {
+            message(year, co.parameters.factionid, "%s has boarded the %s.", unit->name, ship->name);
+            coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
+        }
     }
     else if (co.command == Command::SentryUnitOrder)
     {

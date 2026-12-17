@@ -4,8 +4,8 @@
 #include "testcase.h"
 
 // Diplomacy (bunmei's TC019, plus the dialog): land seizure, open borders and blocked entry per
-// the DefCon table; first contact raises the peace offer; the 'k' key and a click on the dialog
-// push SetDiplomacyOrder, which rejects invalid orders.
+// the DefCon table; first contact raises the peace offer; the dialog answers OfferTreatyOrder and the 'k' key
+// can push SetDiplomacyOrder, which only accepts war.
 class TestCase_007 : public TestCase
 {
 public:

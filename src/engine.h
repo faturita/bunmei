@@ -30,6 +30,8 @@ void endOfYear();
 // First contact: a unit meeting a human faction's units offers peace through the selector.
 // A no-op when the other side is an autoPlayer, which is every faction in the simulator.
 void checkUnitMeetings(Unit* u);
+// Asks the human faction `to` what it accepts of the offer `from` has made: pushes OfferTreatyOrder.
+void askTreaty(int from, int to);
 bool noMoreMovementsLeft(int fid);
 void setUpFaction();
 bool endOfTurnForAllFactions();
@@ -121,8 +123,12 @@ bool canTradeWith(int faction, City* city);
 // A Transport stepping onto such a city's tile opens the trade (Transport::tradecityid) instead
 // of moving; a human also gets the commerce screen. Returns true when it handled it.
 bool engageTrade(Unit* unit, int lat, int lon);
-// The last naval unit on lat,lon, nullptr if none.
-Ship* findNavalUnit(int lat, int lon);
+// The ship on lat,lon this unit could board: of its own faction and with room; nullptr if none.
+Ship* findShipToBoard(Unit* passenger, int lat, int lon);
+// The ship that has this unit aboard, nullptr if none.
+Ship* shipCarrying(Unit* unit);
+// Takes the unit off the ship that carries it (if any), onto the tile where the ship is.
+void leaveShip(Unit* unit);
 // A land unit boards the ship on lat,lon (sentried, moves 0), if it is Shippable and there is room.
 bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon);
 // The ACTIVE ship moving onto free land unloads one passenger unit there (cargo stays aboard).

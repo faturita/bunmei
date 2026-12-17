@@ -18,6 +18,7 @@
 #include "../engine.h"
 #include "../automation.h"
 #include "../Faction.h"
+#include "../diplomacy.h"
 #include "../coordinator.h"
 #include "../City.h"
 #include "../units/Unit.h"
@@ -43,6 +44,7 @@
 #include "../units/Worker.h"
 
 extern Factions factions;
+extern DiplomacyTable diplomacy;
 extern Coordinator coordinator;
 extern std::unordered_map<int, Unit*> units;
 
@@ -74,6 +76,9 @@ void TestCase_003::init()
 
     for (int d = 0; d < TC003_CIVS; d++)
         factions.push_back(createFaction(d));
+    for (auto& f: factions)
+        f->autoPlayer = false;                      // The AI would move them before they are checked.
+    initDiplomacy(diplomacy, factions.size());
 
     // Same loop as gamekernel.cpp:initUnits().
     std::vector<coordinate> starts = pickFactionStartTiles((int)factions.size());

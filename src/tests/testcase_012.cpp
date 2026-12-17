@@ -14,9 +14,11 @@
 //       target is banked and spent whole on the next investment.
 //    D: chooseResearch() does not re-ask while the target is valid, does when forced.
 //    E: endOfYear() itself asks the human (the selector), and discovers nothing with no SCIENCE.
+//    F: a discovery in endOfYear() plays sounds/discovery.wav for the human, not for the AI.
 
 #include <stdio.h>
 #include <math.h>
+#include <string.h>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -40,6 +42,10 @@
 extern Map map;
 extern std::unordered_map<int, std::string> tiles;
 extern Factions factions;
+
+// The last sound asked for (sounds.cpp).
+struct SoundOrder { Vec3f source; char soundname[256]; };
+extern SoundOrder soundelement;
 extern DiplomacyTable diplomacy;
 extern DependencyEvaluationEngine dee;
 extern TechTree techtree;
@@ -211,7 +217,16 @@ int TestCase_012::check(int tick)
         REQUIRE(techtree.getResearchTarget(romans) == TECH_LANGUAGE, "endOfYear() lets the AI roll its target");
         REQUIRE(!techtree.graph(vikings).isDiscovered(TECH_HUNTING) && messages.size() == posted, "no SCIENCE (no cities): nothing is discovered");
 
-        printf("TC012: init, AI roll, selector + click, order checks, discoveries into the DEE, banking, re-ask, endOfYear.\n");
+        // ---- F ----
+        strcpy(soundelement.soundname, "");
+        techtree.graph(romans).invest(TECH_LANGUAGE, 1000);
+        endOfYear();
+        REQUIRE(techtree.graph(romans).isDiscovered(TECH_HUNTING) && strlen(soundelement.soundname) == 0, "the AI discovers in silence");
+        techtree.graph(vikings).invest(TECH_LANGUAGE, 1000);
+        endOfYear();
+        REQUIRE(techtree.graph(vikings).isDiscovered(TECH_HUNTING) && strcmp(soundelement.soundname, "sounds/discovery.wav") == 0, "the human's discovery plays its sound");
+
+        printf("TC012: init, AI roll, selector + click, order checks, discoveries into the DEE, banking, re-ask, endOfYear, sound.\n");
         haspassed = true;
         isdone = true;
         return 1;

@@ -21,8 +21,10 @@ void explosion(Vec3f source);
 void blocked();
 void win();
 void lose();
+void sink();
 void march();
 void built();
+void discovery();
 
 void intro();
 

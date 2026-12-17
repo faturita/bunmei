@@ -100,12 +100,32 @@ void autoPlayerCities()
     }    
 }
 
-// void autoPlayer()
-// {
-//     autoPlayerMoveUnits();
+// Answers the offers of the other factions: any agreement up to peace, never less than what
+// they already have.
+// @TODO: Decide according to the general plan, and make offers.
+void autoPlayerDiplomacy()
+{
+    int me = coordinator.a_f_id;
+    for (auto& f : factions)
+    {
+        if (f->id == me || !diplomacy[me][f->id].hasOfferFrom(f->id, year))
+            continue;
 
-//     autoPlayerCities();
-// }
+        CommandOrder co;
+        co.command = Command::OfferTreatyOrder;
+        co.parameters.factionid       = me;
+        co.parameters.targetfactionid = f->id;
+        co.parameters.status          = std::max((int)PEACE, diplomacy[me][f->id].status);
+        coordinator.push(co);
+    }
+}
+
+void autoPlayerTurn()
+{
+    autoPlayerDiplomacy();
+
+    autoPlayerCities();
+}
 
 void autoPlayerMoveUnits()
 {

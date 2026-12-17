@@ -7,11 +7,12 @@
 //    (0,2): PEACE (landSeizure=false, openBorders=false)  -> blocked, stays put
 //    (0,2): TRADE_AGREEMENT (openBorders=true only)       -> enters, does NOT seize
 //  Then, with a Roman warrior 3 tiles away:
-//    D: endOfYear() -> checkUnitMeetings(): the Romans' emissary dialog; a click on "Yes." (through
-//       processMouse(), so the dialog's own hit-testing) makes PEACE.
-//    E: 'k' -> "Make peace with Romans ?"; a click on "No." pushes SetDiplomacyOrder FOE, applied
-//       by the next update().
-//    F: SetDiplomacyOrder with the same faction twice, a bad status or an unknown faction changes nothing.
+//    D: endOfYear() -> checkUnitMeetings(): the Romans' emissary offers PEACE and the human is asked;
+//       a click on "Peace" (through processMouse(), so the dialog's own hit-testing) agrees on it.
+//    E: 'k' -> what to offer to the Romans; a click on "Declare WAR." pushes SetDiplomacyOrder FOE,
+//       applied by the next update().
+//    F: SetDiplomacyOrder with the same faction twice, a bad status, an unknown faction, or anything
+//       but war changes nothing.
 //  The Romans are an autoPlayer so only the human Vikings are asked (checkUnitMeetings() skips AI targets).
 
 #include <stdio.h>
@@ -187,40 +188,48 @@ int TestCase_007::check(int tick)
         diplomacy[vikings][romans].setStatus(NO_CONTACT);
         REQUIRE(!controller.query.active, "no dialog before the first contact");
         endOfYear();
-        REQUIRE(controller.query.active, "first contact must open the peace offer");
-        REQUIRE(controller.query.message == "An emissary from Romans offer you peace, would you accept it?", "the emissary message must be bunmei's");
-        REQUIRE(romanSongs == 1 && vikingSongs == 0, "first contact plays the offering faction's song");
     }
     if (tick == 210)
     {
-        // The dialog is drawn by now (drawHUD()); the click goes through processMouse().
+        // The offer went through the queue, and the dialog is drawn by now (drawHUD()).
+        REQUIRE(controller.query.active, "first contact must open the peace offer");
+        REQUIRE(controller.query.message == "An emissary from Romans offers you Peace. What do you accept?", "the emissary tells what is offered");
+        std::vector<std::string> answers = {"Peace", "Armistice", "Ceasefire", "Refuse."};
+        REQUIRE(controller.query.options == answers, "the answers go from the status offered down");
+        REQUIRE(romanSongs == 1 && vikingSongs == 0, "first contact plays the offering faction's song");
         clickOption(0);
         REQUIRE(!controller.query.active, "a click on an option must close the dialog");
-        REQUIRE(diplomacy[vikings][romans].status == PEACE && !diplomacy[romans][vikings].landSeizure, "\"Yes.\" must make PEACE, for both sides");
-        REQUIRE(messages.size() >= 2 && messages[0].msg == "Romans have declared peace with Vikings.", "the peace message must be posted");
+        REQUIRE(diplomacy[vikings][romans].status == NO_CONTACT, "the answer is a CommandOrder: nothing changes before update()");
+    }
+    if (tick == 215)
+    {
+        REQUIRE(diplomacy[vikings][romans].status == PEACE && !diplomacy[romans][vikings].landSeizure, "\"Peace\" must make PEACE, for both sides");
+        REQUIRE(messages.size() >= 2 && messages[0].msg == "Vikings have declared peace with Romans.", "the peace message must be posted");
 
         // ---- E: 'k' ----
         REQUIRE(coordinator.a_f_id == vikings && units.find(coordinator.a_u_id) != units.end(), "it must be the Vikings' turn with an active unit");
         coordinator.a_u_id = warrior;
         handleKeypress('k', 0, 0);
-        REQUIRE(controller.query.active && controller.query.message == "Make peace with Romans ?", "'k' must offer peace to the nearby Romans");
+        REQUIRE(controller.query.active && controller.query.message == "What shall we offer to Romans?", "'k' must negotiate with the nearby Romans");
+        REQUIRE(controller.query.options.size() == 9 && controller.query.options[0] == "Vassalage" && controller.query.options[4] == "Peace (current)" && controller.query.options[7] == "Declare WAR.", "every status can be offered, and war declared");
         REQUIRE(romanSongs == 2, "'k' plays the other faction's song");
     }
     if (tick == 220)
     {
-        clickOption(1);
-        REQUIRE(!controller.query.active, "a click on \"No.\" must close the dialog");
+        clickOption(7);
+        REQUIRE(!controller.query.active, "a click on \"Declare WAR.\" must close the dialog");
         REQUIRE(diplomacy[vikings][romans].status == PEACE, "the answer is a CommandOrder: nothing changes before update()");
     }
     if (tick == 230)
     {
-        REQUIRE(diplomacy[vikings][romans].status == FOE, "\"No.\" must lead to war (SetDiplomacyOrder FOE)");
+        REQUIRE(diplomacy[vikings][romans].status == FOE, "\"Declare WAR.\" must lead to war (SetDiplomacyOrder FOE)");
         REQUIRE(diplomacy[romans][vikings].landSeizure && diplomacy[romans][vikings].openBorders, "FOE flags come from the DefCon table");
         REQUIRE(messages[0].msg == "Vikings are at WAR with Romans.", "the war message must be posted");
 
         // ---- F: invalid orders ----
         pushDiplomacy(vikings, vikings, PEACE);
         pushDiplomacy(vikings, romans, 99);
+        pushDiplomacy(vikings, romans, PEACE);
         pushDiplomacy(vikings, 17, PEACE);
     }
     if (tick == 240)

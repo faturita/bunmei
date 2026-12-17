@@ -174,6 +174,16 @@ void lose()
     playthissound(Vec3f(0,0,0),"sounds/lose.wav");
 }
 
+void sink()
+{
+    playthissound(Vec3f(0,0,0),"sounds/sink.wav");
+}
+
+void discovery()
+{
+    playthissound(Vec3f(0,0,0),"sounds/discovery.wav");
+}
+
 void intro()
 {
     // @NOTE: bunmei plays sounds/babayetu.wav; bunmei2 has its own song (tools/songgen.cpp).

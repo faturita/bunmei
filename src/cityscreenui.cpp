@@ -469,7 +469,11 @@ void drawUnitsBoxRow(int cla, int clo, Unit* u, int loc)
         {
             int x = clo*16 + slot*8-32;
             if (slot < (int)cargo.size())
-                place(x,y,7,7,tiles[cargo[slot]->getId()].c_str());
+            {
+                // A passenger unit has its own icon: its id is not a resource's.
+                Unit* passenger = dynamic_cast<Unit*>(cargo[slot]);
+                place(x,y,7,7,passenger ? passenger->getAssetName() : tiles[cargo[slot]->getId()].c_str());
+            }
             place(x,y,7,7,"assets/assets/city/box.png");
         }
     }
