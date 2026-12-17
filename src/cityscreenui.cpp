@@ -152,6 +152,12 @@ const int COMMODITIES_STORAGE_ROWS = 5;
 coordinate clickedTile(0,0);
 bool tileWorkingIsActive = false;
 
+void enterCityScreen()
+{
+    changeIsActive = false;
+    selectionOffset = 0;
+}
+
 void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
 {
     printf("Click on City Screen %d,%d - %d, %d\n",lat,lon, lat2, lon2);
@@ -166,8 +172,14 @@ void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
             co.command = Command::PopulateBuildableOrder;
             co.parameters.cityid = controller.cityid;
             coordinator.push(co);
+
+            // From the top: a list scrolled before would put an item under this very click.
+            selectionOffset = 0;
         }
         changeIsActive = true;
+
+        // @NOTE: This click only opens the list. Going on, its row was read as a row of the list.
+        return;
     }
 
     if (changeIsActive)

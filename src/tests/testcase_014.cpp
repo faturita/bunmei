@@ -10,6 +10,9 @@
 //    D: a click on a worked tile frees it; a click on a free tile works it (AssignWorkTileOrder,
 //       pushed by the next drawn frame as bunmei does).
 //    E: ESC goes back to the map.
+//    F: with a list longer than the box: scroll it down, pick an item; then "Change" again must
+//       open the list, not pick something by itself (saves/game4: the scroll offset stayed).
+//       Neither does "Change" while the list is open and scrolled.  Leaving the screen with the list open and entering again shows it closed.
 //  The camera is put at mapzoom 2 on the city; clicks are tile offsets from the city converted
 //  to window pixels (whole tiles for lat/lon, half tiles for the Change list rows).
 
@@ -54,6 +57,7 @@ extern std::unordered_map<int, int> commodityxresource;
 extern std::vector<Message> messages;
 
 static int vikings = -1, settler = -1, w1 = -1, w2 = -1, cityid = -1, expected = -1;
+static std::string picked, before;
 static coordinate freed(0,0);
 
 TestCase_014::TestCase_014()
@@ -243,11 +247,64 @@ int TestCase_014::check(int tick)
         City *c = cities[cityid];
         REQUIRE(c->workingOn(freed.lat, freed.lon) && c->numberOfWorkingTiles() == 2, "a click on a free tile works it, within the allowance");
 
+        // ---- F ----
+        for (int tech = TECH_HUNTING; tech <= TECH_SHIP_BUILDING; tech++)
+            dee.regDep(factionContext(vikings), tech);
+        clickTile(4, 5);                            // "Change"
+    }
+    if (tick == 130)
+    {
+        City *c = cities[cityid];
+        REQUIRE(c->buildable.size() > 12, "with more technologies the list is longer than the box (9 rows)");
+        for (int i = 0; i < 3; i++)
+            clickAt(18*8, 18*8);                    // The list's down arrow.
+    }
+    if (tick == 135)
+        clickTile(4, 5);                            // "Change" while the list is open and scrolled.
+    if (tick == 140)
+    {
+        City *c = cities[cityid];
+        REQUIRE(std::string(c->productionQueue.front()->name) == "Settler", "a click on Change with the list open picks nothing either");
+        clickAt(6*16, 80);                          // The first row shown.
+    }
+    if (tick == 150)
+    {
+        City *c = cities[cityid];
+        picked = c->productionQueue.front()->name;
+        REQUIRE(picked == c->buildable[3]->name, "the list was scrolled 3 rows: the first row shown is the fourth item");
+        clickTile(4, 5);                            // "Change" again.
+    }
+    if (tick == 160)
+    {
+        City *c = cities[cityid];
+        REQUIRE(std::string(c->productionQueue.front()->name) == picked, "pressing Change must not pick anything by itself");
+        clickAt(6*16, 80);                          // The first row of the list, at the top again.
+    }
+    if (tick == 170)
+    {
+        City *c = cities[cityid];
+        REQUIRE(std::string(c->productionQueue.front()->name) == c->buildable[0]->name, "the list opens again from its top");
+        clickTile(4, 5);                            // Open it, and leave the screen like that.
+        handleKeypress(27, 0, 0);
+        resetzoom();
+        centermapinmap(0, 0);
+        clickTile(0, 0);
+    }
+    if (tick == 180)
+    {
+        REQUIRE(controller.view == 2, "the city screen opens again");
+        before = cities[cityid]->productionQueue.front()->name;
+        clickAt(6*16, 80 + 8*3);                    // Where the fourth item would be.
+    }
+    if (tick == 190)
+    {
+        REQUIRE(std::string(cities[cityid]->productionQueue.front()->name) == before, "the list starts closed: a click there picks nothing");
+
         // ---- E ----
         handleKeypress(27, 0, 0);
         REQUIRE(controller.view == 1, "ESC goes back to the map");
 
-        printf("TC014: open by click, Units box, Change list + pick, tile freed and worked, ESC.\n");
+        printf("TC014: open by click, Units box, Change list + pick, tile freed and worked, ESC, long list scrolled and opened again.\n");
         haspassed = true;
         isdone = true;
         return 1;

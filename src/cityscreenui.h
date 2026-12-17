@@ -9,6 +9,8 @@ class Unit;
 
 void drawCityScreen(int centerlatitude, int centerlongitude, City *city);
 void clickOnCityScreen(int lat, int lon, int lat2, int lon2);
+// A city screen is entered: its Change list starts closed, as it was never opened for this city.
+void enterCityScreen();
 
 // Tiles a rectangular border (top/bottom/left/right/corner .png set) in map space, 16px
 // tiles, from (clo+startleft, cla+starttop) to (clo+endright, cla+endbottom). Adjacent

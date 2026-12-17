@@ -639,6 +639,7 @@ void processMouse(int button, int state, int mods, int x, int y)
                                     printf("City %s %d %d,%d\n",c->name, c->id, c->latitude, c->longitude);
                                     controller.view = 2;
                                     controller.cityid = c->id;
+                                    enterCityScreen();
                                     openedCityUI = true;
                                     break;
                                 } else {
