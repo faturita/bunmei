@@ -252,7 +252,7 @@ struct StepRule
 {
     int faction;
     int terrain;
-    std::set<std::pair<int,int>> guarded;   // Tiles with somebody else's unit or city, only for unarmed units.
+    std::set<std::pair<int,int>> guarded;   // Tiles with a hostile (landSeizure) unit or city, only for unarmed units.
     std::set<std::pair<int,int>> markets;   // Foreign cities at peace, only for Transports: entering opens trade.
 
     bool operator()(int lat, int lon) const
@@ -264,8 +264,8 @@ struct StepRule
             return false;
 
         // An unarmed unit walks over empty hostile land, but it cannot fight whoever stands there.
-        bool hostile = !cell.isFreeLand() && !cell.isOwnedBy(faction) && diplomacy[faction][cell.getOwnedBy()].landSeizure;
-        return !(hostile && guarded.count({lat,lon}));
+        // As attack(): hostility comes from the faction standing there, not from the tile owner.
+        return !guarded.count({lat,lon});
     }
 };
 
@@ -275,9 +275,9 @@ StepRule stepRule(int faction, int terrain, bool armed)
     if (!armed)
     {
         for (auto& [k, u] : units)
-            if (u->faction != faction) rule.guarded.insert({u->latitude, u->longitude});
+            if (u->faction != faction && diplomacy[faction][u->faction].landSeizure) rule.guarded.insert({u->latitude, u->longitude});
         for (auto& [k, c] : cities)
-            if (c->faction != faction) rule.guarded.insert({c->latitude, c->longitude});
+            if (c->faction != faction && diplomacy[faction][c->faction].landSeizure) rule.guarded.insert({c->latitude, c->longitude});
     }
     return rule;
 }

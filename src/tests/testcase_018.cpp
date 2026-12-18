@@ -9,7 +9,8 @@
 //    B: the Roman Warrior fortifies in a Roman city.
 //    C: the other Settler is now too close: it walks away (GoTo) and founds a second city more
 //       than 3 tiles from the first.
-//    D: a Roman city of pop 2 with nothing to build is given a Settler (land is still free).
+//    D: a Roman city of pop 2 with nothing to build is given a Worker (nobody improves its tiles
+//       yet), and once there are Workers, a Settler (land is still free).
 //    E: /autoplayer on hands the Vikings to the computer (their Warrior moves by itself), the
 //       order with off gives them back.
 //    F: /newciv: a new civilization arises with its units, its diplomacy row, its tech graph.
@@ -38,6 +39,7 @@
 #include "../units/Unit.h"
 #include "../units/Warrior.h"
 #include "../units/Settler.h"
+#include "../units/Worker.h"
 
 extern Map map;
 extern std::unordered_map<int, std::string> tiles;
@@ -196,6 +198,18 @@ int TestCase_018::check(int tick)
         }
     }
     if (phase == 3 && !cities[first]->productionQueue.empty())
+    {
+        REQUIRE(std::string(cities[first]->productionQueue.front()->name) == "Worker", "a pop 2 AI city with no Worker around builds a Worker");
+
+        // One Worker per city: now the land is what the city has to go for.
+        City *c = cities[first];
+        placeUnit<Worker>(romans, c->latitude, c->longitude);
+        placeUnit<Worker>(romans, c->latitude, c->longitude);
+        c->setCityPop(2);
+        while (!c->productionQueue.empty()) c->productionQueue.pop();
+        phase = 31;
+    }
+    if (phase == 31 && !cities[first]->productionQueue.empty())
     {
         REQUIRE(std::string(cities[first]->productionQueue.front()->name) == "Settler", "a pop 2 AI city with free land around builds a Settler");
 

@@ -42,6 +42,7 @@
 #include "engine.h"
 #include "automation.h"
 #include "ai.h"
+#include "opus5_5.h"
 #include "Faction.h"
 #include "coordinator.h"
 #include "units/Unit.h"
@@ -360,7 +361,7 @@ void switchFaction()
     // Autoplayer
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
-        autoPlayerTurn();
+        miraPlayerTurn();
     }
 
     // @NOTE: Forcing the map centering only for the user player, not for the AI players.
@@ -398,7 +399,7 @@ void update(int value)
     // Autoplayer
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
-        autoPlayerMoveUnits();
+        miraPlayerMoveUnits();
     }
 
     adjustMovements();

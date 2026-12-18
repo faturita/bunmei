@@ -3,7 +3,7 @@
  * @NOTE: Links the shared engine (SCS in the Makefile) plus gamekernel.cpp, so it runs exactly the
  *   same world generation and the same turn as the game.  It must never link OpenGL, GLFW or STK.
  *
- * Usage: ./simulate [-seed S] [-mapsize N] [-civs N]
+ * Usage: ./simulate [-seed S] [-mapsize N] [-civs N] [-stats] [-versus]
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +17,7 @@
 #include "engine.h"
 #include "automation.h"
 #include "ai.h"
+#include "ai_mira.h"
 #include "savegame.h"
 #include <sys/stat.h>
 #include <iostream>
@@ -84,6 +85,30 @@ void discovery() {} // The "new technology" sound (engine.cpp:endOfYear).
 void blocked() {}   // The "cannot move there" sound (engine.cpp:moveForward/moveUnit).
 void peace() {}     void war() {}         // The diplomacy sounds (engine.cpp: first contact, SetDiplomacyOrder).
 
+// -stats: one line per faction every 100 years (and at the end), to compare AIs.
+// @NOTE: Off by default, so the plain output (and its md5 references) does not change.
+bool printStats = false;
+void statsLine()
+{
+    for (Faction* f : factions)
+    {
+        int ncities = 0, npop = 0, nunits = 0, ntechs = 0;
+        for (auto& [cid, c] : cities)
+            if (c->faction == f->id) { ncities++; npop += c->getCityPop(); }
+        for (auto& [uid, u] : units)
+            if (u->faction == f->id) nunits++;
+        for (int t : techtree.graph(f->id).getTechIds())
+            if (techtree.graph(f->id).isDiscovered(t)) ntechs++;
+        printf("STATS year %d faction %d %s cities %d pop %d units %d techs %d\n",
+               year, f->id, f->name, ncities, npop, nunits, ntechs);
+    }
+}
+
+// -versus: the factions with an odd id keep the old AI (ai.cpp), to play both in the same world.
+bool versus = false;
+static bool oldAI(int f) { return versus && f % 2 == 1; }
+static void playerTurn() { if (oldAI(coordinator.a_f_id)) autoPlayerTurn(); else miraPlayerTurn(); }
+
 // The turn.  Same place as bunmei's simulate.cpp:update(), without drawing.
 void update(int value)
 {
@@ -105,7 +130,7 @@ void update(int value)
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
         printf("Autoplayer for faction %d - %s\n", coordinator.a_f_id, factions[coordinator.a_f_id]->name);
-        autoPlayerMoveUnits();
+        if (oldAI(coordinator.a_f_id)) autoPlayerMoveUnits(); else miraPlayerMoveUnits();
     }
 
     processCommandOrders();
@@ -136,7 +161,7 @@ void update(int value)
             // Autoplayer
             if (factions[coordinator.a_f_id]->autoPlayer)
             {
-                autoPlayerTurn();
+                playerTurn();
             }
         }
 
@@ -153,7 +178,7 @@ void update(int value)
         // Autoplayer
         if (factions[coordinator.a_f_id]->autoPlayer)
         {
-            autoPlayerTurn();
+            playerTurn();
         }
     }
 }
@@ -204,6 +229,9 @@ int main(int argc, char *argv[])
     }
 
     record = isPresentCommandLineParameter(argc, argv, "-record");
+
+    printStats = isPresentCommandLineParameter(argc, argv, "-stats");
+    versus = isPresentCommandLineParameter(argc, argv, "-versus");
 
     initMap();
 
@@ -257,6 +285,8 @@ int main(int argc, char *argv[])
         {
             printf("Year %d\n", year);
             lastYear = year;
+            if (printStats && year % 100 == 0)
+                statsLine();
         }
 
         update(ticks);

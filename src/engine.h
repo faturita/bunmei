@@ -106,7 +106,8 @@ void moveUnit(Unit* unit, int lat, int lon);
 // The unit of another faction on lat,lon that defends it (the last one found), and how many
 // there are.
 Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id);
-// Moving onto a hostile (landSeizure) owned tile with a unit on it is an attack: the higher of
+// Moving onto a tile with a unit of a hostile (landSeizure) faction is an attack, whoever owns the
+// tile (a guest that entered under open borders included): the higher of
 // attack vs defense wins, a tie is a coin flip.  The loser is destroyed (its animation, then
 // cleanUnits()); a winning attacker takes the tile, or steps back when a city or more defenders
 // remain there.  Returns true when the move was a battle.  forceBreak: stop the move (a unit

@@ -106,6 +106,10 @@ The standard map size is 72x48.
 
 Latitud determines the relation to the equator, increasing towards south. Longitud are the meridians, increasing towards east.  (Zero, Zero) is the center of the scren.  But, the map can be shifted sideways on the screen, moving the zero,zero position. The northern and sourthern part of the map work like in a Oblate Spheroid, so going north from longitud L at the top, means coming from the north at longitud -L, symmetric in relation to the zero meridian.  Of course as long as is possible to make the movement according to the unit.  This can change sea warfare.  The map generation system depends on the size map and currently the generation procedure is very rough.
 
+## Map Naming
+
+First discoverers can name geographical features.  For instance a lonely mountain in the middle of a plain, must have a name.  Civilizations are connected to their land, and naming is a way to establish that connection. @TODO
+
 ## Civilizations and Factions
 
 There are several factions in the game.  Citynames are hardcoded as well as faction names.  They are setup when the game starts.  New civilizations can appear out of nowhere, and also as a split or schism from an existing civilization.
@@ -756,6 +760,13 @@ The AI needs:
 - Decide state religion if necessary.
 - Decide diplomacy according to the general plan.
 - Change general Tax balance according to the general plan.
+
+
+# Game Engine Mechanics
+
+- When a city is built it assigns the tiles to maximize food production.
+- A city can be built anywhere.
+
 
 
 # Remaining Open Questions without resolution (will be resolved in the future)

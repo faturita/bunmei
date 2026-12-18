@@ -58,6 +58,7 @@
 #include "diplomacy.h"
 #include "automation.h"
 #include "ai.h"
+#include "opus5_5.h"
 #include "dee.h"
 #include "technologies.h"
 
@@ -1115,22 +1116,22 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
     std::vector<int> unitstodelete;
     bool confirmed = false;
 
+    // Find the enemy unit located there
+    City* city = findCityAt(lat,lon);
+
+    int numberofdefenders = 0;
+    Unit *defender = getDefender(lat,lon,numberofdefenders,attacker->faction);
+
     // Attacking requires landSeizure with the defender's faction (README.md DefCon table):
     // an open-borders-only relation (trade agreement, coalition, vassalage) lets you walk in
     // but not fight.
-    bool hostile = !map.set(lat,lon).isFreeLand() && !map.set(lat,lon).isOwnedBy(attacker->faction) &&
-                   diplomacy[attacker->faction][map.set(lat,lon).getOwnedBy()].landSeizure;
+    // @NOTE: The defender's faction, NOT the tile owner's: a unit that walked in under open borders
+    //   stands as a guest on land that is not its own, and war must not make it untouchable.
+    int enemy = defender != nullptr ? defender->faction : (city != nullptr ? city->faction : -1);
+    bool hostile = enemy != -1 && diplomacy[attacker->faction][enemy].landSeizure;
 
     if (hostile)
     {
-        // Find the enemy unit located there
-        Unit *defender = nullptr;
-
-        City* city = findCityAt(lat,lon);
-
-        int numberofdefenders = 0;
-        defender = getDefender(lat,lon,numberofdefenders,attacker->faction);
-
         Unit *winner = nullptr;
         Unit *loser = nullptr;
 
@@ -2086,7 +2087,7 @@ void processCommandOrders()
             coordinator.a_f_id = (nextid != -1) ? nextid : factions.first();
             setUpFaction();
             if (factions[coordinator.a_f_id]->autoPlayer)
-                autoPlayerTurn();
+                miraPlayerTurn();
         }
         if (coordinator.v_f_id == id)
             coordinator.v_f_id = coordinator.a_f_id;
@@ -2325,7 +2326,7 @@ void processCommandOrders()
         if (!map.set(units[co.parameters.spawnid]->latitude,units[co.parameters.spawnid]->longitude).isUnassignedLand())
         {
             message(year, co.parameters.factionid, "City cannot be built here.  The land is already claimed by another city.");
-            return;
+            continue;       // A refused order is ignored; the rest of the queue goes on.
         }
 
 
