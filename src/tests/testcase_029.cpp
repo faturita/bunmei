@@ -8,6 +8,7 @@
 //    A: an Aztec Settler (attack 0) has no path onto the Worker's tile.
 //    B: the Aztec Warrior at (0,0) steps onto (0,1): it is a battle, the Worker is destroyed and the
 //       Warrior takes the tile, which stays Aztec.
+//    C: (saves/game1) the Aztec Settler at (2,0) walks into its own city at (2,1): no "cannot attack".
 
 #include <stdio.h>
 #include <string>
@@ -29,6 +30,9 @@
 #include "../units/Warrior.h"
 #include "../units/Settler.h"
 #include "../units/Worker.h"
+#include "../City.h"
+
+#include "../messages.h"
 
 extern Map map;
 extern std::unordered_map<int, std::string> tiles;
@@ -36,6 +40,8 @@ extern Factions factions;
 extern DiplomacyTable diplomacy;
 extern Coordinator coordinator;
 extern std::unordered_map<int, Unit*> units;
+extern std::unordered_map<int, City*> cities;
+extern std::vector<Message> messages;
 
 static int aztecs = -1, romans = -1, warrior = -1, settler = -1, worker = -1;
 static int phase = 0, mark = 0;
@@ -110,7 +116,9 @@ void TestCase_029::init()
 
     warrior = placeUnit<Warrior>(aztecs, 0, 0);
     settler = placeUnit<Settler>(aztecs, 2, 0);
-    units[settler]->fortify();
+    City *home = new City(&map, aztecs, getNextCityId(), 2, 1);
+    home->setName("Tenochtitlan");
+    cities[home->id] = home;
     worker  = placeUnit<Worker>(romans, 0, 1, false);   // The guest.
     units[worker]->fortify();
     int keeper = placeUnit<Warrior>(romans, -6, -6);    // Romans do not vanish with the Worker.
@@ -133,6 +141,15 @@ int TestCase_029::check(int tick)
         // ---- A ----
         REQUIRE(findPath(units[settler], 0, 1).empty(), "a Settler has no path onto a tile where a Roman stands");
 
+        // ---- C ----
+        CommandOrder walk;
+        walk.command = Command::MoveUnitTo;
+        walk.parameters.spawnid = settler;
+        walk.parameters.factionid = aztecs;
+        walk.parameters.latitude = 2;
+        walk.parameters.longitude = 1;
+        coordinator.push(walk);
+
         // ---- B ----
         CommandOrder co;
         co.command = Command::MoveUnitTo;
@@ -152,13 +169,18 @@ int TestCase_029::check(int tick)
                 "the Aztec Warrior destroys the Roman Worker on Aztec land");
         REQUIRE(w->latitude == 0 && w->longitude == 1, "the Warrior takes the tile");
         REQUIRE(map.set(0,1).isOwnedBy(aztecs), "the tile stays Aztec");
+
+        Unit *s = units[settler];
+        REQUIRE(s->latitude == 2 && s->longitude == 1, "the Settler walks into its own city");
+        for (auto &m : messages)
+            REQUIRE(m.msg.find("cannot attack") == std::string::npos, "entering our own city is no attack");
         phase = 2;
     }
     if (phase == 2 && units.find(worker) == units.end())
     {
         REQUIRE(map.set(0,1).isOwnedBy(aztecs), "the tile stays Aztec after the Worker is removed");
 
-        printf("TC029: no path onto the enemy guest for a Settler; the Warrior destroys it and holds the tile.\n");
+        printf("TC029: no path onto the enemy guest for a Settler; the Warrior destroys it and holds the tile; the Settler enters its own city.\n");
         haspassed = true;
         isdone = true;
         return 1;

@@ -26,7 +26,6 @@
 #include "units/Transport.h"
 
 #include "automation.h"
-#include "ai.h"
 
 
 extern DiplomacyTable diplomacy;
@@ -39,7 +38,7 @@ extern std::unordered_map<int, Unit*> units;
 extern std::unordered_map<int, City*> cities;
 extern Factions factions;
 
-void autoPlayerCities()
+void faturitaPlayerCities()
 {
     // Control city production.
     for(auto& [k,c]:cities)
@@ -103,7 +102,7 @@ void autoPlayerCities()
 // Answers the offers of the other factions: any agreement up to peace, never less than what
 // they already have.
 // @TODO: Decide according to the general plan, and make offers.
-void autoPlayerDiplomacy()
+void faturitaPlayerDiplomacy()
 {
     int me = coordinator.a_f_id;
     for (auto& f : factions)
@@ -120,14 +119,14 @@ void autoPlayerDiplomacy()
     }
 }
 
-void autoPlayerTurn()
+void faturitaPlayerTurn()
 {
-    autoPlayerDiplomacy();
+    faturitaPlayerDiplomacy();
 
-    autoPlayerCities();
+    faturitaPlayerCities();
 }
 
-void autoPlayerMoveUnits()
+void faturitaPlayerMoveUnits()
 {
     if (units.find(coordinator.a_u_id)!=units.end())
     {

@@ -16,8 +16,9 @@
 #include "mapgen.h"
 #include "engine.h"
 #include "automation.h"
-#include "ai.h"
-#include "ai_mira.h"
+//#include "ai.h"
+#include "opus5_5.h"
+#include "faturita.h"
 #include "savegame.h"
 #include <sys/stat.h>
 #include <iostream>
@@ -104,10 +105,11 @@ void statsLine()
     }
 }
 
+
 // -versus: the factions with an odd id keep the old AI (ai.cpp), to play both in the same world.
 bool versus = false;
 static bool oldAI(int f) { return versus && f % 2 == 1; }
-static void playerTurn() { if (oldAI(coordinator.a_f_id)) autoPlayerTurn(); else miraPlayerTurn(); }
+static void playerTurn() { if (oldAI(coordinator.a_f_id)) faturitaPlayerTurn(); else miraPlayerTurn(); }
 
 // The turn.  Same place as bunmei's simulate.cpp:update(), without drawing.
 void update(int value)
@@ -130,7 +132,7 @@ void update(int value)
     if (factions[coordinator.a_f_id]->autoPlayer)
     {
         printf("Autoplayer for faction %d - %s\n", coordinator.a_f_id, factions[coordinator.a_f_id]->name);
-        if (oldAI(coordinator.a_f_id)) autoPlayerMoveUnits(); else miraPlayerMoveUnits();
+        if (oldAI(coordinator.a_f_id)) faturitaPlayerMoveUnits(); else miraPlayerMoveUnits();
     }
 
     processCommandOrders();
@@ -232,6 +234,12 @@ int main(int argc, char *argv[])
 
     printStats = isPresentCommandLineParameter(argc, argv, "-stats");
     versus = isPresentCommandLineParameter(argc, argv, "-versus");
+
+    // @FIXME: move to a better approach.  The idea is to assign the functions to particular implementations.
+    //autoPlayerMoveUnits = faturitaPlayerMoveUnits;
+    //autoPlayerCities = faturitaPlayerCities;
+    //autoPlayerDiplomacy = faturitaPlayerDiplomacy;
+    //autoPlayerTurn = faturitaPlayerTurn;
 
     initMap();
 

@@ -1127,7 +1127,9 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
     // but not fight.
     // @NOTE: The defender's faction, NOT the tile owner's: a unit that walked in under open borders
     //   stands as a guest on land that is not its own, and war must not make it untouchable.
-    int enemy = defender != nullptr ? defender->faction : (city != nullptr ? city->faction : -1);
+    // getDefender() already skips our own units; our own city is no enemy either.
+    int enemy = defender != nullptr ? defender->faction :
+                (city != nullptr && city->faction != attacker->faction ? city->faction : -1);
     bool hostile = enemy != -1 && diplomacy[attacker->faction][enemy].landSeizure;
 
     if (hostile)
