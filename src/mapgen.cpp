@@ -291,77 +291,66 @@ void generateMap(int mapsize)
         }
 
 
+        // Rivers flow DOWNHILL to the sea.  The height of a land tile is its distance (in
+        // 4-neighbour steps) to the nearest water, measured once with a BFS from every ocean
+        // cell.  @NOTE: A plain random walk to the ocean never found the coast on the big
+        // continents of mapsize 2+ and filled them with a maze of river tiles (a grid).
+        int mapwidth = map.maxlon-map.minlon;
+        auto cellindex = [&](int lat, int lon) { return (lat-map.minlat)*mapwidth + (lon-map.minlon); };
+        std::vector<int> seadistance((map.maxlat-map.minlat)*mapwidth, -1);
+        std::queue<coordinate> frontier;
+        for(int lat=map.minlat;lat<map.maxlat;lat++)
+            for (int lon=map.minlon;lon<map.maxlon;lon++)
+                if (map.cell(lat,lon).code==OCEAN)
+                {
+                    seadistance[cellindex(lat,lon)] = 0;
+                    frontier.push(coordinate(lat,lon));
+                }
+        while (!frontier.empty())
+        {
+            coordinate c = frontier.front(); frontier.pop();
+            for(int dir=0;dir<4;dir++)
+            {
+                // One step north/south/east/west on the spheroid (dir 0..3).
+                coordinate n = map.worldStep(c.lat,c.lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                if (seadistance[cellindex(n.lat,n.lon)]<0)
+                {
+                    seadistance[cellindex(n.lat,n.lon)] = seadistance[cellindex(c.lat,c.lon)]+1;
+                    frontier.push(n);
+                }
+            }
+        }
+
         // Follow the sources and paint the rivers until they reach the ocean.
         for(auto &river:riversources)
         {
             int lat = river.lat;
             int lon = river.lon;
-            //printf("River upstream %d,%d\n",lat,lon) ;
 
-            int bioma = RIVER;
-
-            int dir=0;
-
-            int counter = 0;
-
-            // Rivers that start deep inside a big continent can wander for an extremely long
-            // time before touching the ocean (each step retries up to 100 candidates), which
-            // froze the generation on mapsize 2+.  Give the walk a budget that grows with the
-            // linear size of the map; a river that runs out of budget simply ends inland.
-            int rivermaxsteps = (int)(1000.0*sqrt((double)areascale));
-
+            // Every step goes to a random neighbour strictly closer to the sea, so a river
+            // ends in at most seadistance steps.  Joining another river ends it too (a tributary).
             while (map.cell(lat,lon).code==LAND)
             {
-                if (counter++ >= rivermaxsteps) break;
+                if (map.cell(lat,lon).bioma==RIVER) break;
+                map.cell(lat,lon).bioma = RIVER;
 
-                map.cell(lat,lon).bioma = bioma;
-
-                if (map.cell(map.worldStep(lat,lon,-1,0)).code==OCEAN)
+                int here = seadistance[cellindex(lat,lon)];
+                std::vector<coordinate> downhill;
+                for(int dir=0;dir<4;dir++)
                 {
-                    dir=0;
-                } else if (map.cell(map.worldStep(lat,lon,1,0)).code==OCEAN)
-                {
-                    dir=1;
-                } else if (map.cell(map.worldStep(lat,lon,0,1)).code==OCEAN)
-                {
-                    dir=2;
-                } else if (map.cell(map.worldStep(lat,lon,0,-1)).code==OCEAN)
-                {
-                    dir=3;
-                } else {
-                    int north,south,east,west;
-                    int c=100;
-                    do 
-                    {
-                        int llat = lat; int llon = lon;
-                        dir=getRandomInteger(0,3);
-                        // One step north/south/east/west on the spheroid (dir 0..3).
-                        coordinate step = map.worldStep(llat,llon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
-                        llat = step.lat; llon = step.lon;
-                        
-                        // RIVER is 0xa0
-                        int west = (map.cell(map.worldStep(llat,llon,0,-1)).bioma & 0xf0 ^ 0xa0)>0;west=west?0:1;
-                        int south = (map.cell(map.worldStep(llat,llon,1,0)).bioma & 0xf0 ^ 0xa0)>0;south=south?0:1;
-                        int east = (map.cell(map.worldStep(llat,llon,0,1)).bioma & 0xf0 ^ 0xa0)>0;east=east?0:1;
-                        int north = (map.cell(map.worldStep(llat,llon,-1,0)).bioma & 0xf0 ^ 0xa0)>0;north=north?0:1;
-
-                        //printf("Neighbours %d\n",north+south+east+west) ;
-
-                        if ((north+south+east+west)<=2 || c--==0)
-                        {
-                            break;
-                        }
-
-                    } while (true);
-
+                    coordinate n = map.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                    int there = seadistance[cellindex(n.lat,n.lon)];
+                    // A river next to us, not upstream, takes this one in: no twin rivers side by side.
+                    // @NOTE: our own path is strictly downhill, so our previous tile is the only one with there>here.
+                    if (there>0 && there<=here && map.cell(n.lat,n.lon).bioma==RIVER) { downhill.assign(1,n); break; }
+                    if (there<here) downhill.push_back(n);
                 }
-                //if (!keepsearching) break;
-                // One step north/south/east/west on the spheroid (dir 0..3).
-                coordinate step = map.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                // A land cell has a land BFS parent or an ocean neighbour: there is always a way down.
+                assert(downhill.size()>0);
+                coordinate step = downhill[getRandomInteger(0,downhill.size()-1)];
                 lat = step.lat; lon = step.lon;
-                //if (counter++==4) break;
 
-                if (map.cell(lat,lon).code==OCEAN) 
+                if (map.cell(lat,lon).code==OCEAN)
                 {
                     map.cell(lat,lon).bioma = RIVER;
                 }
