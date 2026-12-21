@@ -78,7 +78,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -87,7 +87,7 @@ static int placeCity(int faction, int lat, int lon, const char *name)
     City *c = new City(&map, faction, getNextCityId(), lat, lon);
     c->setName(name);
     cities[c->id] = c;
-    map.set(lat,lon).setCityOwnership(faction, c->id);
+    map.cell(lat,lon).setCityOwnership(faction, c->id);
     return c->id;
 }
 
@@ -101,8 +101,8 @@ void TestCase_025::init()
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            map.set(lat,lon) = mapcell((abs(lat) <= 8 && abs(lon) <= 8) ? LAND : OCEAN);
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell((abs(lat) <= 8 && abs(lon) <= 8) ? LAND : OCEAN);
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -245,7 +245,7 @@ int TestCase_025::check(int tick)
         board(w3);
         REQUIRE(shipCarrying(units[w3]) == nullptr, "no ship in port, no boarding");
         int visitor = placeUnit<Trireme>(romans, 0, 8);
-        map.set(0,8).setCityOwnership(vikings, port);
+        map.cell(0,8).setCityOwnership(vikings, port);
         board(w3);
         REQUIRE(dynamic_cast<Ship*>(units[visitor])->manifest() == 0, "a foreign ship is not boarded");
         units[visitor]->latitude = 8; units[visitor]->longitude = 20;
@@ -275,7 +275,7 @@ int TestCase_025::check(int tick)
     {
         Ship *ship = dynamic_cast<Ship*>(units[boat]);
         REQUIRE(units.find(w2) == units.end() && ship->manifest() == 1, "nor a killed one");
-        REQUIRE(map.set(0,8).isOwnedBy(vikings), "the city keeps its tile");
+        REQUIRE(map.cell(0,8).isOwnedBy(vikings), "the city keeps its tile");
         travel(boat, 0, 10);
         REQUIRE(isAt(boat, 0, 10), "the ship sails on");
 
@@ -289,10 +289,10 @@ int TestCase_025::check(int tick)
         REQUIRE(shipCarrying(units[w3]) == ship, "waking up at sea does not leave the ship");
         step(w3, 2, 8);
         REQUIRE(isAt(w3, 2, 8) && shipCarrying(units[w3]) == nullptr, "a passenger that walks off at sea leaves the ship");
-        REQUIRE(map.set(1,9).isOwnedBy(vikings), "and the ship keeps its tile");
+        REQUIRE(map.cell(1,9).isOwnedBy(vikings), "and the ship keeps its tile");
         step(w3, 1, 9);
         step(boat, 1, 8);
-        REQUIRE(isAt(w3, 1, 8) && shipCarrying(units[w3]) == nullptr && map.set(1,9).isOwnedBy(vikings), "the ship lands it, and keeps its tile");
+        REQUIRE(isAt(w3, 1, 8) && shipCarrying(units[w3]) == nullptr && map.cell(1,9).isOwnedBy(vikings), "the ship lands it, and keeps its tile");
         step(boat, 1, 10);
         REQUIRE(isAt(w3, 1, 8), "the landed unit stays on land");
 

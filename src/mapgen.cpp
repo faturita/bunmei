@@ -33,7 +33,7 @@ static std::vector<std::vector<coordinate>> findBodies(int code) {
 
     for (int lat = m.minlat; lat < m.maxlat; ++lat) {
         for (int lon = m.minlon; lon < m.maxlon; ++lon) {
-            if (m(lat, lon).code == code && visited.count({lat, lon}) == 0) {
+            if (m.cell(lat, lon).code == code && visited.count({lat, lon}) == 0) {
                 std::vector<coordinate> body;
                 std::queue<coordinate> q;
                 q.push(coordinate(lat, lon));
@@ -47,12 +47,11 @@ static std::vector<std::vector<coordinate>> findBodies(int code) {
                     int dlon[] = {0, 0, 1, -1};
                     for (int d = 0; d < 4; ++d)
                     {
-                        coordinate co = m.displacement(c.lat,c.lon,dlat[d],dlon[d]);
+                        coordinate co = m.worldStep(c.lat,c.lon,dlat[d],dlon[d]);
                         int nlat = co.lat;
                         int nlon = co.lon;
-                        if (nlat >= m.minlat && nlat < m.maxlat &&
-                            nlon >= m.minlon && nlon < m.maxlon &&
-                            m(nlat, nlon).code == code &&
+                        // worldStep() keeps it in the world: a body continues across the seam and the poles.
+                        if (m.cell(nlat, nlon).code == code &&
                             visited.count({nlat, nlon}) == 0) {
                             q.push(coordinate(nlat, nlon));
                             visited.insert({nlat, nlon});
@@ -75,10 +74,10 @@ int tagLakeCells(const std::vector<coordinate>& body)
     int tagged = 0;
     for (const coordinate& c : body)
     {
-        int bioma = map.peek(c.lat,c.lon).bioma;
+        int bioma = map.cell(c.lat,c.lon).bioma;
         if (bioma == 0 || bioma == OCEANBIOMA)
         {
-            map.set(c.lat,c.lon).bioma = LAKE;
+            map.cell(c.lat,c.lon).bioma = LAKE;
             tagged++;
         }
     }
@@ -91,7 +90,7 @@ void assignProductionRates(Map &mmp)
     for(int lat=mmp.minlat;lat<mmp.maxlat;lat++)
         for (int lon=mmp.minlon;lon<mmp.maxlon;lon++)
         {
-            mapcell &cell = mmp.set(lat,lon);
+            mapcell &cell = mmp.cell(lat,lon);
 
             std::array<int,CORE_RESOURCE_COUNT> rates = tileBaseProductionRates(productionrates, cell.code, cell.bioma, cell.resource);
 
@@ -137,37 +136,37 @@ void generateMap(int mapsize)
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
-                map.set(lat,lon) = mapcell(OCEAN);
+                map.cell(lat,lon) = mapcell(OCEAN);
             }
 
         // for(int lat=-3;lat<=3;lat++)
         //     for (int lon=-3;lon<=3;lon++)
         //     {
-        //         map.set(lat,lon) = mapcell(1);
+        //         map.cell(lat,lon) = mapcell(1);
         //     }
 
-        // map.set(0,-4).bioma = 0xa0;
-        // map.set(0,-3).bioma = 0xa0;
-        // map.set(0,-2).bioma = 0xa0;
-        // map.set(0,-1).bioma = 0xa0;
+        // map.cell(0,-4).bioma = 0xa0;
+        // map.cell(0,-3).bioma = 0xa0;
+        // map.cell(0,-2).bioma = 0xa0;
+        // map.cell(0,-1).bioma = 0xa0;
 
-        // map.set(0,4).bioma = 0xa0;
-        // map.set(0,3).bioma = 0xa0;
-        // map.set(0,2).bioma = 0xa0;
-        // map.set(0,1).bioma = 0xa0;
+        // map.cell(0,4).bioma = 0xa0;
+        // map.cell(0,3).bioma = 0xa0;
+        // map.cell(0,2).bioma = 0xa0;
+        // map.cell(0,1).bioma = 0xa0;
 
-        // map.set(-4,0).bioma = 0xa0;
-        // map.set(-3,0).bioma = 0xa0;
-        // map.set(-2,0).bioma = 0xa0;
-        // map.set(-1,0).bioma = 0xa0;
+        // map.cell(-4,0).bioma = 0xa0;
+        // map.cell(-3,0).bioma = 0xa0;
+        // map.cell(-2,0).bioma = 0xa0;
+        // map.cell(-1,0).bioma = 0xa0;
 
 
-        // map.set(4,0).bioma = 0xa0;
-        // map.set(3,0).bioma = 0xa0;
-        // map.set(2,0).bioma = 0xa0;
-        // map.set(1,0).bioma = 0xa0;
+        // map.cell(4,0).bioma = 0xa0;
+        // map.cell(3,0).bioma = 0xa0;
+        // map.cell(2,0).bioma = 0xa0;
+        // map.cell(1,0).bioma = 0xa0;
 
-        // map.set(0,0).bioma = 0xa0;
+        // map.cell(0,0).bioma = 0xa0;
 
 
         // The world generation constants below (landmass seeds, fill repetitions, biomas,
@@ -193,12 +192,11 @@ void generateMap(int mapsize)
             for(int stretch=0;stretch<areascale;stretch++)
             while (getRandomInteger(0,100)>2)
             {
-                map.set(lat,lon) = mapcell(LAND);
+                map.cell(lat,lon) = mapcell(LAND);
                 int dir=getRandomInteger(0,3);
-                if (dir==0) lat-=1;
-                if (dir==1) lat+=1;
-                if (dir==2) lon+=1;
-                if (dir==3) lon-=1;
+                // One step north/south/east/west on the spheroid (dir 0..3).
+                coordinate step = map.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                lat = step.lat; lon = step.lon;
             }
             //landmassseeds.push_back(coordinate(lat,lon));
         }
@@ -215,14 +213,14 @@ void generateMap(int mapsize)
             int lon = getRandomInteger(map.minlon,map.maxlon-1);
 
             int north,south,east,west;
-            north = map(lat-1,lon).code;
-            south = map(lat+1,lon).code;
-            east  = map(lat,lon+1).code;
-            west  = map(lat,lon-1).code;
+            north = map.cell(map.worldStep(lat,lon,-1,0)).code;
+            south = map.cell(map.worldStep(lat,lon,1,0)).code;
+            east  = map.cell(map.worldStep(lat,lon,0,1)).code;
+            west  = map.cell(map.worldStep(lat,lon,0,-1)).code;
 
             if (energy>0) if ((south+north+east+west)>=1)
             {
-                map.set(lat,lon) = mapcell(LAND);
+                map.cell(lat,lon) = mapcell(LAND);
                 energy--;
             }
         }
@@ -232,14 +230,14 @@ void generateMap(int mapsize)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
                 int north,south,east,west;
-                north = map(lat-1,lon).code;
-                south = map(lat+1,lon).code;
-                east  = map(lat,lon+1).code;
-                west  = map(lat,lon-1).code;
+                north = map.cell(map.worldStep(lat,lon,-1,0)).code;
+                south = map.cell(map.worldStep(lat,lon,1,0)).code;
+                east  = map.cell(map.worldStep(lat,lon,0,1)).code;
+                west  = map.cell(map.worldStep(lat,lon,0,-1)).code;
 
                 if (energy>0) if ((south+north+east+west)>=3)
                 {
-                    map.set(lat,lon) = mapcell(LAND);
+                    map.cell(lat,lon) = mapcell(LAND);
                 }
             }
 
@@ -256,14 +254,13 @@ void generateMap(int mapsize)
 
             while (getRandomInteger(0,100)>2)
             {
-                if (map(lat,lon).code==LAND)
+                if (map.cell(lat,lon).code==LAND)
                 {
-                    map.set(lat,lon).bioma = bioma;
+                    map.cell(lat,lon).bioma = bioma;
                     int dir=getRandomInteger(0,3);
-                    if (dir==0) lat-=1;
-                    if (dir==1) lat+=1;
-                    if (dir==2) lon+=1;
-                    if (dir==3) lon-=1;
+                    // One step north/south/east/west on the spheroid (dir 0..3).
+                    coordinate step = map.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                    lat = step.lat; lon = step.lon;
                 }
 
             }
@@ -273,9 +270,9 @@ void generateMap(int mapsize)
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
-                if (map(lat,lon).code==OCEAN)
+                if (map.cell(lat,lon).code==OCEAN)
                 {
-                    map.set(lat,lon).bioma = OCEANBIOMA;
+                    map.cell(lat,lon).bioma = OCEANBIOMA;
                 }
             }
 
@@ -287,7 +284,7 @@ void generateMap(int mapsize)
             int lat = getRandomInteger(map.minlat,map.maxlat-1);
             int lon = getRandomInteger(map.minlon,map.maxlon-1);
 
-            if (map(lat,lon).code==LAND)
+            if (map.cell(lat,lon).code==LAND)
             {
                 riversources.push_back(coordinate(lat,lon));
             }
@@ -313,22 +310,22 @@ void generateMap(int mapsize)
             // linear size of the map; a river that runs out of budget simply ends inland.
             int rivermaxsteps = (int)(1000.0*sqrt((double)areascale));
 
-            while (map(lat,lon).code==LAND)
+            while (map.cell(lat,lon).code==LAND)
             {
                 if (counter++ >= rivermaxsteps) break;
 
-                map.set(lat,lon).bioma = bioma;
+                map.cell(lat,lon).bioma = bioma;
 
-                if (map.north(lat,lon).code==OCEAN)
+                if (map.cell(map.worldStep(lat,lon,-1,0)).code==OCEAN)
                 {
                     dir=0;
-                } else if (map.south(lat,lon).code==OCEAN)
+                } else if (map.cell(map.worldStep(lat,lon,1,0)).code==OCEAN)
                 {
                     dir=1;
-                } else if (map.east(lat,lon).code==OCEAN)
+                } else if (map.cell(map.worldStep(lat,lon,0,1)).code==OCEAN)
                 {
                     dir=2;
-                } else if (map.west(lat,lon).code==OCEAN)
+                } else if (map.cell(map.worldStep(lat,lon,0,-1)).code==OCEAN)
                 {
                     dir=3;
                 } else {
@@ -338,16 +335,15 @@ void generateMap(int mapsize)
                     {
                         int llat = lat; int llon = lon;
                         dir=getRandomInteger(0,3);
-                        if (dir==0) llat-=1;
-                        if (dir==1) llat+=1;
-                        if (dir==2) llon+=1;
-                        if (dir==3) llon-=1;
+                        // One step north/south/east/west on the spheroid (dir 0..3).
+                        coordinate step = map.worldStep(llat,llon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                        llat = step.lat; llon = step.lon;
                         
                         // RIVER is 0xa0
-                        int west = (map.west(llat,llon).bioma & 0xf0 ^ 0xa0)>0;west=west?0:1;
-                        int south = (map.south(llat,llon).bioma & 0xf0 ^ 0xa0)>0;south=south?0:1;
-                        int east = (map.east(llat,llon).bioma & 0xf0 ^ 0xa0)>0;east=east?0:1;
-                        int north = (map.north(llat,llon).bioma & 0xf0 ^ 0xa0)>0;north=north?0:1;
+                        int west = (map.cell(map.worldStep(llat,llon,0,-1)).bioma & 0xf0 ^ 0xa0)>0;west=west?0:1;
+                        int south = (map.cell(map.worldStep(llat,llon,1,0)).bioma & 0xf0 ^ 0xa0)>0;south=south?0:1;
+                        int east = (map.cell(map.worldStep(llat,llon,0,1)).bioma & 0xf0 ^ 0xa0)>0;east=east?0:1;
+                        int north = (map.cell(map.worldStep(llat,llon,-1,0)).bioma & 0xf0 ^ 0xa0)>0;north=north?0:1;
 
                         //printf("Neighbours %d\n",north+south+east+west) ;
 
@@ -360,15 +356,14 @@ void generateMap(int mapsize)
 
                 }
                 //if (!keepsearching) break;
-                if (dir==0) lat-=1;
-                if (dir==1) lat+=1;
-                if (dir==2) lon+=1;
-                if (dir==3) lon-=1;
+                // One step north/south/east/west on the spheroid (dir 0..3).
+                coordinate step = map.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+                lat = step.lat; lon = step.lon;
                 //if (counter++==4) break;
 
-                if (map(lat,lon).code==OCEAN) 
+                if (map.cell(lat,lon).code==OCEAN) 
                 {
-                    map.set(lat,lon).bioma = RIVER;
+                    map.cell(lat,lon).bioma = RIVER;
                 }
             }
         }
@@ -377,9 +372,9 @@ void generateMap(int mapsize)
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
-                if (map(lat,lon).code==LAND && map(lat,lon).bioma==0)       // Skip all the first biomas which are river mouths
+                if (map.cell(lat,lon).code==LAND && map.cell(lat,lon).bioma==0)       // Skip all the first biomas which are river mouths
                 {
-                    map.set(lat,lon).bioma = LANDBIOMA;
+                    map.cell(lat,lon).bioma = LANDBIOMA;
                 }
             }
             
@@ -393,7 +388,7 @@ void generateMap(int mapsize)
             int lat = getRandomInteger(map.minlat,map.maxlat-1);
             int lon = getRandomInteger(map.minlon,map.maxlon-1);
 
-            if (map(lat,lon).code==LAND)
+            if (map.cell(lat,lon).code==LAND)
             {
                 resourcelocations.push_back(coordinate(lat,lon));
                 
@@ -406,7 +401,7 @@ void generateMap(int mapsize)
             int lat = getRandomInteger(map.minlat,map.maxlat-1);
             int lon = getRandomInteger(map.minlon,map.maxlon-1);
 
-            if (map(lat,lon).code==OCEAN)
+            if (map.cell(lat,lon).code==OCEAN)
             {
                 resourcelocations.push_back(coordinate(lat,lon));
                 
@@ -419,21 +414,21 @@ void generateMap(int mapsize)
                 int lat = resource.lat;
                 int lon = resource.lon;
 
-                std::vector<int> available_resources = resourcesxbioma[map(lat,lon).bioma];
+                std::vector<int> available_resources = resourcesxbioma[map.cell(lat,lon).bioma];
 
                 if (available_resources.size()>0)
                 {
                     int res = available_resources[getRandomInteger(0,available_resources.size()-1)];
 
-                    map.set(lat,lon).resource = res;
+                    map.cell(lat,lon).resource = res;
                 }
             }
 
 
-        //map.set(-8,-4).code = 0;
-        //map.set(-8,-4).bioma = 0xa0;
+        //map.cell(-8,-4).code = 0;
+        //map.cell(-8,-4).bioma = 0xa0;
 
-        //map.set(4,4).resource = 0x106;
+        //map.cell(4,4).resource = 0x106;
 
 
 
@@ -441,16 +436,16 @@ void generateMap(int mapsize)
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
-                if (map(lat,lon).code==LAND && map(lat,lon).bioma>5)       // Skip all the first biomas which are river mouths
+                if (map.cell(lat,lon).code==LAND && map.cell(lat,lon).bioma>5)       // Skip all the first biomas which are river mouths
                 {
-                    int bioma = map(lat,lon).bioma;
+                    int bioma = map.cell(lat,lon).bioma;
 
                     int biom = bioma & 0xf0;
 
-                    int b1 = (map.west(lat,lon).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
-                    int b2 = (map.south(lat,lon).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
-                    int b3 = (map.east(lat,lon).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
-                    int b4 = (map.north(lat,lon).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
+                    int b1 = (map.cell(map.worldStep(lat,lon,0,-1)).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
+                    int b2 = (map.cell(map.worldStep(lat,lon,1,0)).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
+                    int b3 = (map.cell(map.worldStep(lat,lon,0,1)).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
+                    int b4 = (map.cell(map.worldStep(lat,lon,-1,0)).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
 
                     //printf(" %x %x %x %x: %x\n",b4,b3,b2,b1, b4<<3 | b3<<2 | b2<<1 | b1);
 
@@ -458,7 +453,7 @@ void generateMap(int mapsize)
 
                     //printf("Lat %d Lon %d Bioma: %x\n",lat,lon,bioma);
 
-                    map.set(lat,lon).bioma = bioma;
+                    map.cell(lat,lon).bioma = bioma;
 
                 }
             }
@@ -468,22 +463,22 @@ void generateMap(int mapsize)
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
-                if (map(lat,lon).code==OCEAN && map(lat,lon).bioma==RIVER)
+                if (map.cell(lat,lon).code==OCEAN && map.cell(lat,lon).bioma==RIVER)
                 {
                     int biom = 0xa0;  // 0xa0 is RIVER
-                    int b1 = (map.west(lat,lon).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
-                    int b2 = (map.south(lat,lon).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
-                    int b3 = (map.east(lat,lon).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
-                    int b4 = (map.north(lat,lon).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
+                    int b1 = (map.cell(map.worldStep(lat,lon,0,-1)).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
+                    int b2 = (map.cell(map.worldStep(lat,lon,1,0)).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
+                    int b3 = (map.cell(map.worldStep(lat,lon,0,1)).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
+                    int b4 = (map.cell(map.worldStep(lat,lon,-1,0)).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
 
                     //printf(" %x %x %x %x: %x\n",b4,b3,b2,b1, b4<<3 | b3<<2 | b2<<1 | b1);
 
                     int val = (b4<<3 | b3<<2 | b2<<1 | b1);
 
-                    if (b1) map.set(lat,lon).bioma = RIVER_MOUTH_W;
-                    if (b2) map.set(lat,lon).bioma = RIVER_MOUTH_S;
-                    if (b3) map.set(lat,lon).bioma = RIVER_MOUTH_E;
-                    if (b4) map.set(lat,lon).bioma = RIVER_MOUTH_N;
+                    if (b1) map.cell(lat,lon).bioma = RIVER_MOUTH_W;
+                    if (b2) map.cell(lat,lon).bioma = RIVER_MOUTH_S;
+                    if (b3) map.cell(lat,lon).bioma = RIVER_MOUTH_E;
+                    if (b4) map.cell(lat,lon).bioma = RIVER_MOUTH_N;
 
                 }
             }
@@ -495,7 +490,7 @@ void generateMap(int mapsize)
         int landcount = 0;
         for(int lat=map.minlat;lat<map.maxlat;lat++)
             for (int lon=map.minlon;lon<map.maxlon;lon++)
-                if (map(lat,lon).code==LAND) landcount++;
+                if (map.cell(lat,lon).code==LAND) landcount++;
         int totalcells = (map.maxlat-map.minlat)*(map.maxlon-map.minlon);
         printf("Generated world: %d land cells of %d (%d%%)\n",landcount,totalcells,landcount*100/totalcells);
     }

@@ -1,6 +1,8 @@
 #ifndef MAPMODEL_H
 #define MAPMODEL_H
 
+#include <cassert>
+
 #include "math/yamathutil.h"
 #include "coordinate.h"
 #include "resources.h"
@@ -489,6 +491,16 @@ class MapCylindrical
 
 };
 
+// The map of the game.  Two coordinate models (faturita, 2026-12-19):
+//   WORLD MODEL (coordinate): (lat,lon), (0,0) is the centre of the world, lat in [minlat,maxlat) and
+//     lon in [minlon,maxlon).  Every (lat,lon) of the engine is in it; nothing outside has a meaning.
+//     Its arithmetic is spheroidal: one step past a pole mirrors the lon around the meridian
+//     ((23,-23) one step south is (23,22)), a step past the seam wraps it.  Only worldStep() does it.
+//   MAP SCREEN MODEL (MapScreenCoordinate): the World Model shifted by the view offset
+//     (offsetlat, offsetlon), so (0,0) is where the map is centred on the screen.  worldToMap() and
+//     mapToWorld() are the only conversions.  The SCREEN (zoom, pixels) is left to the renderer/GLSL.
+// @NOTE: toCenterInZeroZero() is the ONLY code that knows the pole and seam arithmetic, and cell()
+//   the only one that knows how the World Model is stored in the arrays.  Keep it that way.
 class MapSpheroid
 {
     private:
@@ -524,14 +536,24 @@ class MapSpheroid
             offsetlon = lon;
         }
 
-        // Get the map cell at the SCREEN coordinates lat, lon.  For instance (zero,zero) is what should be at the center of the screen.
-        mapcell &operator()(int lat, int lon)
-        {
-            int val = lat+offsetlat;
-            val = ((int)val+0);
-            lat = clipped(val,minlat,maxlat-1);
+        // ---- World Model ----
 
-            lon = lon + 0 + offsetlon;
+        bool inWorld(int lat, int lon) const
+        {
+            return lat >= minlat && lat < maxlat && lon >= minlon && lon < maxlon;
+        }
+
+        bool inWorld(coordinate c) const
+        {
+            return inWorld(c.lat, c.lon);
+        }
+
+        // Brings the result of any (lat,lon) arithmetic back into the World Model, the range centred
+        // in (0,0): past a pole the lat stays on the last row and the lon mirrors, past the seam it wraps.
+        coordinate toCenterInZeroZero(int lat, int lon) const
+        {
+            int val = lat;
+            lat = clipped(val,minlat,maxlat-1);
 
             if (val>=maxlat) {
                 lon=lon*(-1)-1;
@@ -541,247 +563,69 @@ class MapSpheroid
             if ((val-lat)<0) {
                 lon=lon*(-1)-1;
                 lat=minlat;
-            }     
-
-            coordinate s = coordinate(lat,lon);   
-            
-            lat = s.lat;
-            lon = s.lon;
-
-            lon += abs(minlon);
-
-            lon = rotclipped(lon,0,maxlon-minlon-1);
-
-            lon -= abs(minlon);
-
-            coordinate c = coordinate(lat,lon);
-
-            int row=lat+abs(minlat),col=lon+abs(minlon);
-            row = clipped(row,0,maxlat-minlat-1);
-            col = clipped(col,0,maxlon-minlon-1);
-            return map[row][col];
-        }
-
-
-        // Set/Get the value of the map cell at the given lat,lon using lat,lon arithmetics without screen OFFSET.
-        //   (you can use this function when you can have lat,lon arithmetics that span the spheroid map)
-        mapcell &peek(int lat, int lon)
-        {
-            int val = lat;
-            val = ((int)val+0);
-            lat = clipped(val,minlat,maxlat-1);
-
-            lon = lon + 0;
-
-            if (val>=maxlat) {
-                lon=lon*(-1)-1;
-                lat=maxlat-1;
             }
 
-            if ((val-lat)<0) {
-                lon=lon*(-1)-1;
-                lat=minlat;
-            }     
-
-            coordinate s = coordinate(lat,lon);   
-            
-            lat = s.lat;
-            lon = s.lon;
-
             lon += abs(minlon);
-
             lon = rotclipped(lon,0,maxlon-minlon-1);
-
-            lon -= abs(minlon);
-
-            coordinate c = coordinate(lat,lon);
-
-            int row=lat+abs(minlat),col=lon+abs(minlon);
-            row = clipped(row,0,maxlat-minlat-1);
-            col = clipped(col,0,maxlon-minlon-1);
-            return map[row][col];
-        }
-
-        mapcell &set(int lat, int lon)
-        {
-            int val = lat;
-            val = ((int)val+0);
-            lat = clipped(val,minlat,maxlat-1);
-
-            lon = lon + 0;
-
-            if (val>=maxlat) {
-                lon=lon*(-1)-1;
-                lat=maxlat-1;
-            }
-
-            if ((val-lat)<0) {
-                lon=lon*(-1)-1;
-                lat=minlat;
-            }     
-
-            coordinate s = coordinate(lat,lon);   
-            
-            lat = s.lat;
-            lon = s.lon;
-
-            lon += abs(minlon);
-
-            lon = rotclipped(lon,0,maxlon-minlon-1);
-
-            lon -= abs(minlon);
-
-            coordinate c = coordinate(lat,lon);
-
-            int row=lat+abs(minlat),col=lon+abs(minlon);
-            row = clipped(row,0,maxlat-minlat-1);
-            col = clipped(col,0,maxlon-minlon-1);
-            return map[row][col];
-        }
-
-        mapcell &operator()(coordinate c)
-        {
-            return operator()(c.lat,c.lon);
-        }
-
-        mapcell &south(int lat, int lon)
-        {
-            return operator()(lat+1,lon);
-        }
-
-        mapcell &north(int lat, int lon)
-        {
-            return operator()(lat-1,lon);
-        }
-
-        mapcell &west(int lat, int lon)
-        {
-            return operator()(lat,lon-1);
-        }
-
-        mapcell &east(int lat, int lon)
-        {
-            return operator()(lat,lon+1);
-        }
-
-        coordinate isouth(int lat, int lon)
-        {
-            return coordinate(lat+1,lon);
-        }
-
-        coordinate inorth(int lat, int lon)
-        {
-            return coordinate(lat-1,lon);
-        }
-
-        coordinate iwest(int lat, int lon)
-        {
-            return coordinate(lat,lon-1);
-        }
-
-        coordinate ieast(int lat, int lon)
-        {
-            return coordinate(lat,lon+1);
-        }
-
-
-        // Convert offset lat,lon (zero,zero can be shifted) to screen fixed lat,lon (zero,zero is the center of the screen)
-        coordinate to_screen(int lat, int lon)
-        {
-            lat = lat - offsetlat;
-            lon = lon - offsetlon;
-
-            lon += abs(minlon);
-
-            lon = rotclipped(lon,0,maxlon-minlon-1);
-
             lon -= abs(minlon);
 
             return coordinate(lat,lon);
         }
 
-        // Convert SCREEN lat,lon (zero,zero is the center of the screen) to REAL lat,lon
-        coordinate to_real(int lat, int lon)
+        coordinate toCenterInZeroZero(coordinate c) const
         {
-            lat = lat + offsetlat;
-            lon = lon + offsetlon;
+            return toCenterInZeroZero(c.lat, c.lon);
+        }
+
+        // The tile dlat,dlon away from lat,lon, with the spheroid arithmetic.
+        coordinate worldStep(int lat, int lon, int dlat, int dlon) const
+        {
+            return toCenterInZeroZero(lat+dlat, lon+dlon);
+        }
+
+        coordinate worldStep(coordinate c, int dlat, int dlon) const
+        {
+            return worldStep(c.lat, c.lon, dlat, dlon);
+        }
+
+        // The cell at a World Model lat,lon.  Anything outside is a bug of the caller: use worldStep().
+        mapcell &cell(int lat, int lon)
+        {
+            assert(inWorld(lat,lon) || !"cell(): (lat,lon) outside the World Model, use worldStep() for arithmetic");
+            return map[lat-minlat][lon-minlon];
+        }
+
+        mapcell &cell(coordinate c)
+        {
+            return cell(c.lat, c.lon);
+        }
+
+        // ---- Map Screen Model ----
+
+        // Where a World Model tile is drawn: the view offset removed, the lon kept inside the map.
+        MapScreenCoordinate worldToMap(coordinate c) const
+        {
+            assert(inWorld(c) || !"worldToMap(): the coordinate is not in the World Model");
+
+            int lat = c.lat - offsetlat;
+            int lon = c.lon - offsetlon;
 
             lon += abs(minlon);
-
             lon = rotclipped(lon,0,maxlon-minlon-1);
-
             lon -= abs(minlon);
 
-            return coordinate(lat,lon);
+            return MapScreenCoordinate(lat,lon);
         }
 
-        coordinate adjust(int lat, int lon, int i, int j) 
+        // The World Model tile drawn at a Map Screen position.
+        coordinate mapToWorld(MapScreenCoordinate s) const
         {
-            int val = lat;
-            val = ((int)val+i); // val is 24
-            lat = clipped(val,minlat,maxlat-1); // lat is clipped to 23
-
-            lon = lon + j; // lon is 35
-
-            if (val>=maxlat) {
-                lon=lon*(-1)-1; // -35
-                lat=maxlat-1; // lat is clipped to 23
-            }
-
-            if ((val-lat)<0) {
-                lon=lon*(-1)-1;
-                lat=minlat;
-            }     
-
-            lon += abs(minlon);  // -35 + 36 = 1
-
-            lon = rotclipped(lon,0,maxlon-minlon-1);
-
-            lon -= abs(minlon);
-
-            return coordinate(lat,lon);
-        
+            return toCenterInZeroZero(s.lat + offsetlat, s.lon + offsetlon);
         }
 
-        // Convert SCREEN lat,lon (zero,zero is the center of the screen) to REAL lat,lon
-        coordinate to_real_without_offset(int lat, int lon)
+        mapcell &mapCell(MapScreenCoordinate s)
         {
-            lat = lat;
-            lon = lon;
-
-            lon += abs(minlon);
-
-            lon = rotclipped(lon,0,maxlon-minlon-1);
-
-            lon -= abs(minlon);
-
-            return coordinate(lat,lon);
-        }
-
-        coordinate to_real_without_offset(coordinate c)
-        {
-            return to_real_without_offset(c.lat,c.lon);
-        }
-
-        coordinate displacement(int lat, int lon, int pitch, int roll)
-        {
-            int val = lat;
-            val = ((int)val+pitch);
-            lat = clipped(val,minlat,maxlat-1);
-
-            lon = lon + roll;
-
-            if (val>=maxlat) {
-                lon=lon*(-1)-1;
-                lat=maxlat-1;
-            }
-
-            if ((val-lat)<0) {
-                lon=lon*(-1)-1;
-                lat=minlat;
-            }     
-
-            return coordinate(lat,lon);       
+            return cell(mapToWorld(s));
         }
 
 };

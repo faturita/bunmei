@@ -91,10 +91,10 @@ void TestCase_007::init()
     // An island around the map centre, default bioma (1 move per tile), as TC019.
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
-            map.set(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon) = mapcell(LAND);
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
     factions.push_back(createFaction(findFactionDefinition("Romans")));
@@ -109,11 +109,11 @@ void TestCase_007::init()
     initDiplomacy(diplomacy, factions.size());
 
     // Roman-owned tiles east of the Viking warrior: ownership alone is what evaluateLandEntry() checks.
-    map.set(0,1).setOwnedBy(romans);
-    map.set(0,2).setOwnedBy(romans);
+    map.cell(0,1).setOwnedBy(romans);
+    map.cell(0,2).setOwnedBy(romans);
 
     warrior = placeWarrior(vikings, 0, 0)->id;
-    map.set(0,0).setOwnedBy(vikings);
+    map.cell(0,0).setOwnedBy(vikings);
 
     coordinator.a_f_id = vikings;
     coordinator.v_f_id = vikings;
@@ -161,7 +161,7 @@ int TestCase_007::check(int tick)
     if (tick == 100)
     {
         REQUIRE(u->latitude == 0 && u->longitude == 1, "NO_CONTACT: the warrior must enter the Roman tile (0,1)");
-        REQUIRE(map.set(0,1).isOwnedBy(vikings), "NO_CONTACT: the entered tile must be seized");
+        REQUIRE(map.cell(0,1).isOwnedBy(vikings), "NO_CONTACT: the entered tile must be seized");
 
         // ---- B: PEACE blocks ----
         diplomacy[vikings][romans].setStatus(PEACE);
@@ -171,7 +171,7 @@ int TestCase_007::check(int tick)
     if (tick == 150)
     {
         REQUIRE(u->latitude == 0 && u->longitude == 1, "PEACE: the move onto Roman land must be blocked");
-        REQUIRE(map.set(0,2).isOwnedBy(romans), "PEACE: the blocked tile must stay Roman");
+        REQUIRE(map.cell(0,2).isOwnedBy(romans), "PEACE: the blocked tile must stay Roman");
 
         // ---- C: TRADE_AGREEMENT opens the borders, no seizure ----
         diplomacy[vikings][romans].setStatus(TRADE_AGREEMENT);
@@ -181,7 +181,7 @@ int TestCase_007::check(int tick)
     if (tick == 200)
     {
         REQUIRE(u->latitude == 0 && u->longitude == 2, "TRADE_AGREEMENT: the warrior must enter (0,2)");
-        REQUIRE(map.set(0,2).isOwnedBy(romans) && !map.set(0,2).isOwnedBy(vikings), "TRADE_AGREEMENT: the tile must not be seized");
+        REQUIRE(map.cell(0,2).isOwnedBy(romans) && !map.cell(0,2).isOwnedBy(vikings), "TRADE_AGREEMENT: the tile must not be seized");
 
         // ---- D: first contact ----
         roman = placeWarrior(romans, 0, 5)->id;

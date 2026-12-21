@@ -72,7 +72,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -86,20 +86,20 @@ void TestCase_017::init()
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            map.set(lat,lon) = mapcell(OCEAN);
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon).setVisible(0);
         }
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon).setVisible(0);
         }
     for (int lat = -8; lat <= 6; lat++)
     {
-        map.set(lat,2) = mapcell(OCEAN);
-        map.set(lat,2).setVisible(0);
+        map.cell(lat,2) = mapcell(OCEAN);
+        map.cell(lat,2).setVisible(0);
     }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -122,7 +122,7 @@ void TestCase_017::init()
 int TestCase_017::check(int tick)
 {
     Unit *w = units[warrior];
-    if (map.peek(w->latitude, w->longitude).code != LAND) wet = true;
+    if (map.cell(w->latitude, w->longitude).code != LAND) wet = true;
 
     if (tick == 50)
     {
@@ -176,7 +176,7 @@ int TestCase_017::check(int tick)
         std::vector<coordinate> path = findPath(units[trireme], 0, 8);
         REQUIRE(!path.empty(), "the Trireme has a path to the coast");
         coordinate next = path.back();
-        REQUIRE(next.lon == 11 && next.lat >= -1 && next.lat <= 1 && map.peek(next.lat,next.lon).code == OCEAN, "the Trireme's path to the coast goes through the sea, one tile closer (ties: any of the three)");
+        REQUIRE(next.lon == 11 && next.lat >= -1 && next.lat <= 1 && map.cell(next.lat,next.lon).code == OCEAN, "the Trireme's path to the coast goes through the sea, one tile closer (ties: any of the three)");
 
         printf("TC017: land mass, path round water, 'G' + click walked over turns, unreachable target dropped, naval path.\n");
         haspassed = true;

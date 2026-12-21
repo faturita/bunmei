@@ -239,7 +239,7 @@ static void resumeUnitWork(Unit* u, int kind)
     if (kind == 0)
         return;
 
-    int effort = getImprovementEffort(improvementeffort, kind, map.peek(u->latitude, u->longitude).bioma);
+    int effort = getImprovementEffort(improvementeffort, kind, map.cell(u->latitude, u->longitude).bioma);
 
     switch (kind)
     {
@@ -669,13 +669,13 @@ void loadCities(std::istream& in)
         // snapshot/restore it around construction so this placeholder claim doesn't corrupt
         // whatever legitimately occupies it (including this very city, if it turns out to
         // actually be located at (0,0)).
-        // peek(), NOT map(0,0): operator() adds the viewing faction's map offset while the
-        // restore below goes through set(), which does not -- so with the view scrolled this
+        // cell(), NOT the Map Screen mapCell(): that one adds the viewing faction's map offset while the
+        // restore below does not -- so with the view scrolled this
         // snapshotted one tile and wrote it over a DIFFERENT one. Latent today (the offset is
         // still 0 this early in loadWorldModelling), but the two sides must match.
-        mapcell origin_snapshot = map.peek(0,0);
+        mapcell origin_snapshot = map.cell(0,0);
         City* c = new City(&map, 0, 0, 0, 0); // Temporary values
-        map.set(0,0) = origin_snapshot;
+        map.cell(0,0) = origin_snapshot;
         in.read(reinterpret_cast<char*>(&c->id), sizeof(c->id));
         bool isCapital;
         in.read(reinterpret_cast<char*>(&isCapital), sizeof(isCapital));
@@ -689,6 +689,7 @@ void loadCities(std::istream& in)
         in.read(reinterpret_cast<char*>(&c->faction), sizeof(c->faction));
         in.read(reinterpret_cast<char*>(&c->latitude), sizeof(c->latitude));
         in.read(reinterpret_cast<char*>(&c->longitude), sizeof(c->longitude));
+        assert(map.inWorld(c->latitude, c->longitude) || !"savegame: a city outside the World Model (mapmodel.h)");
         int pop;
         in.read(reinterpret_cast<char*>(&pop), sizeof(pop));
         c->setCityPop(pop);
@@ -890,6 +891,9 @@ void loadUnits(std::istream& in)
         in.read(reinterpret_cast<char*>(&u->faction), sizeof(u->faction));
         in.read(reinterpret_cast<char*>(&u->latitude), sizeof(u->latitude));
         in.read(reinterpret_cast<char*>(&u->longitude), sizeof(u->longitude));
+        // A unit outside the World Model is a corrupt save (spanish1 kept one from the key move that
+        // did not wrap the seam, fixed 2026-12-19): stop here, where the cause is clear.
+        assert(map.inWorld(u->latitude, u->longitude) || !"savegame: a unit outside the World Model (mapmodel.h)");
         in.read(reinterpret_cast<char*>(&u->availablemoves), sizeof(u->availablemoves));
 
         // Load unit name

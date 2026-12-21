@@ -77,7 +77,7 @@ template <class T> static Unit* placeUnit(int lat, int lon)
     u->faction = vikings;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(vikings);
+    map.cell(lat,lon).setOwnedBy(vikings);
     return u;
 }
 
@@ -94,19 +94,19 @@ void TestCase_008::init()
     // A grassland island around the map centre.
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
         }
 
     // (-3,0) hills with a river west; (-2,0) grassland with a river west; (4,0) marble.
-    map.set(-3,0).bioma = HILLS;
-    map.set(-3,-1).bioma = RIVER;
-    map.set(-2,-1).bioma = RIVER;
-    map.set(4,0).resource = MARBLE;
+    map.cell(-3,0).bioma = HILLS;
+    map.cell(-3,-1).bioma = RIVER;
+    map.cell(-2,-1).bioma = RIVER;
+    map.cell(4,0).resource = MARBLE;
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
     vikings = factions.first();
@@ -124,7 +124,7 @@ void TestCase_008::init()
 
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
-            map.set(lat,lon).setVisible(vikings);
+            map.cell(lat,lon).setVisible(vikings);
 
     coordinator.a_f_id = vikings;
     coordinator.v_f_id = vikings;
@@ -166,7 +166,7 @@ int TestCase_008::check(int tick)
         REQUIRE(units[roadW]->isRoading(), "'r' must put the worker to build a road");
         REQUIRE(units[riverW]->isIrrigating(), "'I' beside a river must be accepted");
         REQUIRE(units[quarryW]->isQuarrying(), "'U' on marble must be accepted");
-        REQUIRE(!map.set(0,0).hasRoad() && !map.set(-2,0).hasIrrigation() && !map.set(4,0).hasQuarry(), "improvements take several turns, not one order");
+        REQUIRE(!map.cell(0,0).hasRoad() && !map.cell(-2,0).hasIrrigation() && !map.cell(4,0).hasQuarry(), "improvements take several turns, not one order");
 
         REQUIRE(!units[dryW]->isWorking() && posted("Cannot build an irrigation here: no river, oasis, lake or irrigated tile nearby."), "irrigation with no water nearby must be refused");
         REQUIRE(!units[hillsW]->isWorking() && posted("Cannot build an irrigation here: unsuitable terrain."), "irrigation on hills must be refused, river or not");
@@ -182,10 +182,10 @@ int TestCase_008::check(int tick)
     {
         // ---- B: effort 9 (quarry too), a Worker spends 2 moves a year: 5 years of work ----
         REQUIRE(year - startYear >= 5, "the improvements must take several turns of work");
-        REQUIRE(map.set(0,0).hasRoad() && !units[roadW]->isWorking(), "the road must be built after enough turns, and the worker idle");
-        REQUIRE(map.set(-2,0).hasIrrigation() && !units[riverW]->isWorking(), "the irrigation must be built after enough turns");
-        REQUIRE(map.set(4,0).hasQuarry() && !units[quarryW]->isWorking(), "the quarry must be built after enough turns");
-        REQUIRE(map.set(0,0).improvements == ROAD && map.set(4,0).improvements == QUARRY, "each finalizer builds only its own improvement");
+        REQUIRE(map.cell(0,0).hasRoad() && !units[roadW]->isWorking(), "the road must be built after enough turns, and the worker idle");
+        REQUIRE(map.cell(-2,0).hasIrrigation() && !units[riverW]->isWorking(), "the irrigation must be built after enough turns");
+        REQUIRE(map.cell(4,0).hasQuarry() && !units[quarryW]->isWorking(), "the quarry must be built after enough turns");
+        REQUIRE(map.cell(0,0).improvements == ROAD && map.cell(4,0).improvements == QUARRY, "each finalizer builds only its own improvement");
         REQUIRE(tileHasWaterOasisOrIrrigationNearby(-2,1) && !tileHasWaterOasisOrIrrigationNearby(-5,4), "irrigation extends from an irrigated tile, not from dry land");
 
         // ---- C ----
@@ -214,7 +214,7 @@ int TestCase_008::check(int tick)
     }
     if (phase == 3 && tick == mark + 2)
     {
-        REQUIRE(!units[roadW]->isWorking() && !map.set(0,0).hasMine(), "selecting a working unit must interrupt it, with no mine built");
+        REQUIRE(!units[roadW]->isWorking() && !map.cell(0,0).hasMine(), "selecting a working unit must interrupt it, with no mine built");
         printf("TC008: 3 improvements built over several turns, 3 refusals + warrior ignored, already built, interrupt.\n");
         haspassed = true;
         isdone = true;

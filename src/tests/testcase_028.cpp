@@ -65,7 +65,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -80,8 +80,8 @@ void TestCase_028::init()
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -97,7 +97,7 @@ void TestCase_028::init()
 
     refused = placeUnit<Settler>(vikings, 0, 0);
     settler = placeUnit<Settler>(vikings, 0, 10);
-    map.set(0,0).setCityOwnership(romans, 99);         // Land worked by a (Roman) city.
+    map.cell(0,0).setCityOwnership(romans, 99);         // Land worked by a (Roman) city.
 
     coordinator.a_f_id = vikings;
     coordinator.v_f_id = vikings;

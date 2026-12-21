@@ -71,7 +71,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -84,13 +84,13 @@ void TestCase_021::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -105,7 +105,7 @@ void TestCase_021::init()
     initDiplomacy(diplomacy, factions.size());
 
     for (int lat = -8; lat <= 6; lat++)
-        map.set(lat,2).setCityOwnership(romans, 99);    // Worked by a city: culture does not free it each year.
+        map.cell(lat,2).setCityOwnership(romans, 99);    // Worked by a city: culture does not free it each year.
 
     settler = placeUnit<Settler>(vikings, 0, 0);
     roman   = placeUnit<Warrior>(romans, 0, 2);
@@ -182,7 +182,7 @@ int TestCase_021::check(int tick)
         setStatus(PEACE);
         REQUIRE(!s->path.empty(), "the rest of the path is kept in the unit");
         for (int lat = s->latitude - 1; lat <= s->latitude + 1; lat++)
-            map.set(lat,6).setCityOwnership(romans, 99);
+            map.cell(lat,6).setCityOwnership(romans, 99);
         phase = 3;
     }
     if (phase == 3 && !s->isAuto())
@@ -191,7 +191,7 @@ int TestCase_021::check(int tick)
 
         // ---- E ----
         for (int lat = -8; lat <= 8; lat++)
-            map.set(lat,2).setCityOwnership(romans, 99);
+            map.cell(lat,2).setCityOwnership(romans, 99);
         s->availablemoves = s->getUnitMoves();
         sendSettler(0, 0);
         phase = 4;

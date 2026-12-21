@@ -200,14 +200,14 @@ void buildMapMesh()
     // Water or Land
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
-            placeTile(lon,lat,TILE_SIZE,map.peek(lat,lon).code);
+            placeTile(lon,lat,TILE_SIZE,map.cell(lat,lon).code);
 
     // Biomas, including biomas on ocean (like river mouths). Skip the ones that would just
     // repeat the base sprite (open ocean over ocean).
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            mapcell &cell = map.peek(lat,lon);
+            mapcell &cell = map.cell(lat,lon);
             if (cell.bioma == 0) continue;
             if (tiles.count(cell.bioma) && tiles.count(cell.code) && tiles[cell.bioma] == tiles[cell.code]) continue;
             placeTile(lon,lat,TILE_SIZE,cell.bioma);
@@ -218,31 +218,31 @@ void buildMapMesh()
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            mapcell &cell = map.peek(lat,lon);
+            mapcell &cell = map.cell(lat,lon);
             if (cell.code != LAND) continue;
 
-            if (map.peek(lat+1,lon).code == OCEAN)
+            if (map.cell(map.worldStep(lat, lon, 1, 0)).code == OCEAN)
             {
                 int clat = lat+1, clon = lon;
                 bool mouth = (cell.bioma & 0xf2) == 0xa2;
                 place(lat, lon, 16*clon-4, 16*clat-8, 8, mouth ? "assets/assets/terrain/coast_sm1.png" : "assets/assets/terrain/coast_s2.png");
                 place(lat, lon, 16*clon+4, 16*clat-8, 8, mouth ? "assets/assets/terrain/coast_sm2.png" : "assets/assets/terrain/coast_s2.png");
             }
-            if (map.peek(lat-1,lon).code == OCEAN)
+            if (map.cell(map.worldStep(lat, lon, -1, 0)).code == OCEAN)
             {
                 int clat = lat-1, clon = lon;
                 bool mouth = (cell.bioma & 0xf8) == 0xa8;
                 place(lat, lon, 16*clon-4, 16*clat+8, 8, mouth ? "assets/assets/terrain/coast_nm2.png" : "assets/assets/terrain/coast_n2.png");
                 place(lat, lon, 16*clon+4, 16*clat+8, 8, mouth ? "assets/assets/terrain/coast_nm1.png" : "assets/assets/terrain/coast_n2.png");
             }
-            if (map.peek(lat,lon+1).code == OCEAN)
+            if (map.cell(map.worldStep(lat, lon, 0, 1)).code == OCEAN)
             {
                 int clat = lat, clon = lon+1;
                 bool mouth = (cell.bioma & 0xf4) == 0xa4;
                 place(lat, lon, 16*clon-8, 16*clat-4, 8, mouth ? "assets/assets/terrain/coast_em2.png" : "assets/assets/terrain/coast_e5.png");
                 place(lat, lon, 16*clon-8, 16*clat+4, 8, mouth ? "assets/assets/terrain/coast_em1.png" : "assets/assets/terrain/coast_e5.png");
             }
-            if (map.peek(lat,lon-1).code == OCEAN)
+            if (map.cell(map.worldStep(lat, lon, 0, -1)).code == OCEAN)
             {
                 int clat = lat, clon = lon-1;
                 bool mouth = (cell.bioma & 0xf1) == 0xa1;
@@ -255,7 +255,7 @@ void buildMapMesh()
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            mapcell &cell = map.peek(lat,lon);
+            mapcell &cell = map.cell(lat,lon);
             if (cell.bioma == 0 || cell.resource <= 0) continue;
             placeTile(lon,lat,cell.resource == SEAL ? 7 : 15,cell.resource);
         }
@@ -303,7 +303,7 @@ void drawMap(const glm::mat4 &vp, float viewMinX, float viewMaxX, bool fog)
     float mapMinX = map.minlon*TILE_SIZE - TILE_SIZE/2;
     float mapMaxX = mapMinX + mapWidth;
 
-    // @NOTE: Screen offset (bunmei's 'f'/'g'): real lon r shows at screen lon r-offsetlon, as map.to_screen().
+    // @NOTE: Screen offset (bunmei's 'f'/'g'): real lon r shows at screen lon r-offsetlon, as map.worldToMap().
     // The instances stay in REAL coordinates; the offset is folded into [0,mapWidth) so k=-2..2 still covers the view.
     float offsetX = fmodf(-map.offsetlon*TILE_SIZE, mapWidth);
     if (offsetX < 0) offsetX += mapWidth;
@@ -496,7 +496,7 @@ void drawUnits(const glm::mat4 &vp, float viewMinX, float viewMaxX)
     for (auto& [k,u] : units)
     {
         // Foreign units are hidden on tiles the active faction has not explored yet.
-        if (!map.peek(u->latitude,u->longitude).isVisible(coordinator.v_f_id))
+        if (!map.cell(u->latitude,u->longitude).isVisible(coordinator.v_f_id))
             continue;
 
         // @NOTE: Show the units that are not currently being controlled, except if they are in the same lat,lon.
@@ -506,7 +506,7 @@ void drawUnits(const glm::mat4 &vp, float viewMinX, float viewMaxX)
 
     for (auto& [k, c] : cities)
     {
-        if (map.peek(c->latitude,c->longitude).isVisible(coordinator.v_f_id))
+        if (map.cell(c->latitude,c->longitude).isVisible(coordinator.v_f_id))
             drawCity(c);
     }
 
@@ -515,7 +515,7 @@ void drawUnits(const glm::mat4 &vp, float viewMinX, float viewMaxX)
     {
         if (u->faction == coordinator.a_f_id)
         {
-            if (coordinator.a_u_id== u->id && map.peek(u->latitude,u->longitude).isVisible(coordinator.v_f_id))
+            if (coordinator.a_u_id== u->id && map.cell(u->latitude,u->longitude).isVisible(coordinator.v_f_id))
             {
                 if (!u->movementCompleted() || u->isFortified())
                     drawUnit(u);
@@ -598,7 +598,7 @@ static void placeImprovement(int lat, int lon, int key)
 // @NOTE: bunmei draws the single-icon improvements BEFORE the resources and the roads after
 //   them.  The resources are in the static mesh, drawn first, so a tile's resource is placed
 //   again over its improvement icons: every sprite stays on its own tile, so the picture is
-//   bunmei's.  Roads use map.peek() (REAL, wraps), bunmei used screen-space map.west() etc.
+//   bunmei's.  Roads use World Model steps (map.worldStep()), bunmei used Map Screen map.west() etc.
 static void refreshImprovements()
 {
     improvementInstances.clear();
@@ -609,7 +609,7 @@ static void refreshImprovements()
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            mapcell &cell = map.peek(lat,lon);
+            mapcell &cell = map.cell(lat,lon);
             if ((cell.improvements & 0xf3) == 0) continue;
             if ((cell.improvements & 0x01) == 0x01) placeImprovement(lat,lon,0xe0);
             if ((cell.improvements & 0x02) == 0x02) placeImprovement(lat,lon,0xf0);
@@ -631,16 +631,16 @@ static void refreshImprovements()
             for(int lon=map.minlon;lon<map.maxlon;lon++)
             {
                 int bit = bits[k];
-                if ((map.peek(lat,lon).improvements & bit) != bit) continue;
+                if ((map.cell(lat,lon).improvements & bit) != bit) continue;
 
-                if ((map.peek(lat,lon-1).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x1);  // W
-                if ((map.peek(lat+1,lon).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x2);  // S
-                if ((map.peek(lat,lon+1).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x4);  // E
-                if ((map.peek(lat-1,lon).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x8);  // N
-                if ((map.peek(lat+1,lon-1).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x3);  // SW
-                if ((map.peek(lat+1,lon+1).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x6);  // SE
-                if ((map.peek(lat-1,lon-1).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x9);  // NW
-                if ((map.peek(lat-1,lon+1).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0xc);  // NE
+                if ((map.cell(map.worldStep(lat, lon, 0, -1)).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x1);  // W
+                if ((map.cell(map.worldStep(lat, lon, 1, 0)).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x2);  // S
+                if ((map.cell(map.worldStep(lat, lon, 0, 1)).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x4);  // E
+                if ((map.cell(map.worldStep(lat, lon, -1, 0)).improvements   & bit) == bit) placeImprovement(lat,lon,base[k]+0x8);  // N
+                if ((map.cell(map.worldStep(lat, lon, 1, -1)).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x3);  // SW
+                if ((map.cell(map.worldStep(lat, lon, 1, 1)).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x6);  // SE
+                if ((map.cell(map.worldStep(lat, lon, -1, -1)).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0x9);  // NW
+                if ((map.cell(map.worldStep(lat, lon, -1, 1)).improvements & bit) == bit) placeImprovement(lat,lon,base[k]+0xc);  // NE
             }
 
     glBindBuffer(GL_ARRAY_BUFFER, improvementVBO);
@@ -667,7 +667,7 @@ void refreshMapOverlays(bool showLandOwnership)
     std::vector<unsigned char> visible(w*h);
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
-            visible[(lat-map.minlat)*w + (lon-map.minlon)] = map.peek(lat,lon).isVisible(coordinator.v_f_id) ? 255 : 0;
+            visible[(lat-map.minlat)*w + (lon-map.minlon)] = map.cell(lat,lon).isVisible(coordinator.v_f_id) ? 255 : 0;
 
     if (!visibilityTexture)
     {
@@ -688,12 +688,12 @@ void refreshMapOverlays(bool showLandOwnership)
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            if (map.peek(lat,lon).isVisible(coordinator.v_f_id))
+            if (map.cell(lat,lon).isVisible(coordinator.v_f_id))
             {
-                if (!(map.peek(lat+1,lon).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_s.png",0,0,0,overlayInstances);
-                if (!(map.peek(lat-1,lon).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_n.png",0,0,0,overlayInstances);
-                if (!(map.peek(lat,lon-1).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_w.png",0,0,0,overlayInstances);
-                if (!(map.peek(lat,lon+1).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_e.png",0,0,0,overlayInstances);
+                if (!(map.cell(map.worldStep(lat, lon, 1, 0)).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_s.png",0,0,0,overlayInstances);
+                if (!(map.cell(map.worldStep(lat, lon, -1, 0)).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_n.png",0,0,0,overlayInstances);
+                if (!(map.cell(map.worldStep(lat, lon, 0, -1)).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_w.png",0,0,0,overlayInstances);
+                if (!(map.cell(map.worldStep(lat, lon, 0, 1)).isVisible(coordinator.v_f_id))) placeThisUnit(lat,lon,16,"assets/assets/map/fog_e.png",0,0,0,overlayInstances);
             }
         }
 
@@ -702,9 +702,9 @@ void refreshMapOverlays(bool showLandOwnership)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
             if (showLandOwnership)
-            if (!map.peek(lat,lon).isFreeLand())
+            if (!map.cell(lat,lon).isFreeLand())
             {
-                int faction = map.peek(lat,lon).getOwnedBy();
+                int faction = map.cell(lat,lon).getOwnedBy();
                 // @NOTE: has(): bunmei assumes every owner is a live faction; a lost one would crash here.
                 if (!factions.has(faction)) continue;
                 int red = factions[faction]->red;

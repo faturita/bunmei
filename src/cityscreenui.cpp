@@ -998,7 +998,7 @@ void drawCityScreen(int cla, int clo, City *city)
 
                 for(int i=0;i<sizeof(ALL_CORE_RESOURCES)/sizeof(int);i++)
                 {
-                    float resourceProductionRate = map.peek(la,lo).getResourceProductionRate(i);   // REAL coordinates here.
+                    float resourceProductionRate = map.cell(la,lo).getResourceProductionRate(i);   // REAL coordinates here.
 
                     std::vector<int> resourceProductionRateVector;
 

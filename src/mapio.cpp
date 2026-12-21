@@ -22,13 +22,13 @@ void saveMap(const std::string &path)
 
     for (int lat = map.minlat; lat < map.maxlat; lat++) {
         for (int lon = map.minlon; lon < map.maxlon; lon++) {
-            // peek(), NOT map(lat,lon): operator() adds the viewing faction's map offset
+            // cell(), the World Model, NOT the Map Screen Model: mapCell() adds the viewing faction's map offset
             // (shifted with 'f'/'g'), so a map saved while the view was scrolled was written
             // out rotated by that offset while the lat/lon LABELS stayed unshifted -- and
-            // loadMap below reads those labels straight into map.set(), which has no offset.
+            // loadMap below reads those labels straight into map.cell(), which has no offset.
             // Reloading then put the terrain back rotated under units and cities, which are
             // saved at their true coordinates. Save and load must both be offset-free.
-            auto &cell = map.peek(lat, lon);
+            auto &cell = map.cell(lat, lon);
             out.write(reinterpret_cast<const char*>(&lat), sizeof(lat));
             out.write(reinterpret_cast<const char*>(&lon), sizeof(lon));
             out.write(reinterpret_cast<const char*>(&cell.code), sizeof(cell.code));
@@ -84,7 +84,7 @@ void loadMap(const std::string &path)
             in.read(reinterpret_cast<char*>(&file_lon), sizeof(file_lon));
             if (!in) break;
 
-            auto &cell = map.set(file_lat, file_lon);
+            auto &cell = map.cell(file_lat, file_lon);
 
             int code;
             int bioma;

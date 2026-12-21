@@ -112,7 +112,7 @@ static int countUnits(int faction, int subtype)
 // what grows a city), mines on hills and mountains, roads everywhere (+1 shield, +1 trade).
 static Command wantedImprovement(int lat, int lon)
 {
-    mapcell &cell = map.peek(lat, lon);
+    mapcell &cell = map.cell(lat, lon);
     if (cell.code != LAND)
         return Command::None;
 
@@ -153,7 +153,7 @@ static bool findWork(Unit* w, coordinate &found)
             {
                 if (!c->workingOn(i, j))
                     continue;
-                coordinate t = map.adjust(c->latitude, c->longitude, i, j);
+                coordinate t = map.worldStep(c->latitude, c->longitude, i, j);
                 if (wantedImprovement(t.lat, t.lon) == Command::None || reserved(t, w->id))
                     continue;
 
@@ -179,8 +179,8 @@ static int spotValue(coordinate s)
     for (int i = -3; i <= 3; i++)
         for (int j = -3; j <= 3; j++)
         {
-            coordinate t = map.adjust(s.lat, s.lon, i, j);
-            mapcell &cell = map.peek(t.lat, t.lon);
+            coordinate t = map.worldStep(s.lat, s.lon, i, j);
+            mapcell &cell = map.cell(t.lat, t.lon);
             if (cell.belongsToCity())
                 continue;
 
@@ -202,12 +202,12 @@ static bool feeds(coordinate s)
     for (int i = -3; i <= 3; i++)
         for (int j = -3; j <= 3; j++)
         {
-            coordinate t = map.adjust(s.lat, s.lon, i, j);
-            if ((i != 0 || j != 0) && !map.peek(t.lat, t.lon).belongsToCity())
-                best = std::max(best, map.peek(t.lat, t.lon).getResourceProductionRate(FOOD));
+            coordinate t = map.worldStep(s.lat, s.lon, i, j);
+            if ((i != 0 || j != 0) && !map.cell(t.lat, t.lon).belongsToCity())
+                best = std::max(best, map.cell(t.lat, t.lon).getResourceProductionRate(FOOD));
         }
-    coordinate c = map.adjust(s.lat, s.lon, 0, 0);
-    return map.peek(c.lat, c.lon).getResourceProductionRate(FOOD) + best >= 2;
+    coordinate c = map.toCenterInZeroZero(s.lat, s.lon);
+    return map.cell(c.lat, c.lon).getResourceProductionRate(FOOD) + best >= 2;
 }
 
 // The best city spot within MIRA_SPOT_SEARCH steps over land the faction may enter, worth its
@@ -216,7 +216,7 @@ static bool bestCitySpot(Unit* s, coordinate &spot)
 {
     std::map<std::pair<int,int>, int> dist;
     std::queue<coordinate> q;
-    coordinate start = map.adjust(s->latitude, s->longitude, 0, 0);
+    coordinate start = map.toCenterInZeroZero(s->latitude, s->longitude);
     q.push(start);
     dist[{start.lat, start.lon}] = 0;
 
@@ -235,10 +235,10 @@ static bool bestCitySpot(Unit* s, coordinate &spot)
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++)
             {
-                coordinate n = map.adjust(c.lat, c.lon, i, j);
+                coordinate n = map.worldStep(c.lat, c.lon, i, j);
                 if (dist.count({n.lat, n.lon}))
                     continue;
-                mapcell &cell = map.peek(n.lat, n.lon);
+                mapcell &cell = map.cell(n.lat, n.lon);
                 if (cell.code != LAND || evaluateLandEntry(s->faction, cell) == LandEntry::BLOCKED)
                     continue;
                 dist[{n.lat, n.lon}] = d + 1;
@@ -306,8 +306,8 @@ static std::set<std::pair<int,int>> landmass(coordinate from)
 {
     std::set<std::pair<int,int>> seen;
     std::queue<coordinate> q;
-    coordinate start = map.adjust(from.lat, from.lon, 0, 0);
-    if (map.peek(start.lat, start.lon).code != LAND)
+    coordinate start = map.toCenterInZeroZero(from.lat, from.lon);
+    if (map.cell(start.lat, start.lon).code != LAND)
         return seen;
     q.push(start);
     seen.insert({start.lat, start.lon});
@@ -317,8 +317,8 @@ static std::set<std::pair<int,int>> landmass(coordinate from)
         for (int i = -1; i <= 1; i++)
             for (int j = -1; j <= 1; j++)
             {
-                coordinate n = map.adjust(c.lat, c.lon, i, j);
-                if (map.peek(n.lat, n.lon).code == LAND && seen.insert({n.lat, n.lon}).second)
+                coordinate n = map.worldStep(c.lat, c.lon, i, j);
+                if (map.cell(n.lat, n.lon).code == LAND && seen.insert({n.lat, n.lon}).second)
                     q.push(n);
             }
     }
@@ -330,8 +330,8 @@ static bool coastal(coordinate c)
     for (int i = -1; i <= 1; i++)
         for (int j = -1; j <= 1; j++)
         {
-            coordinate n = map.adjust(c.lat, c.lon, i, j);
-            if (map.peek(n.lat, n.lon).code == OCEAN)
+            coordinate n = map.worldStep(c.lat, c.lon, i, j);
+            if (map.cell(n.lat, n.lon).code == OCEAN)
                 return true;
         }
     return false;
@@ -347,7 +347,7 @@ static bool overseasSpot(coordinate from, coordinate &spot)
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            if (home.count({lat, lon}) || map.peek(lat, lon).code != LAND || !map.peek(lat, lon).isFreeLand())
+            if (home.count({lat, lon}) || map.cell(lat, lon).code != LAND || !map.cell(lat, lon).isFreeLand())
                 continue;
             int dlat = abs(lat - from.lat);
             int dlon = abs(lon - from.lon);
@@ -479,7 +479,7 @@ static int chooseProduction(City* c)
         for (int j = -3; j <= 3 && !work; j++)
             if (c->workingOn(i, j))
             {
-                coordinate t = map.adjust(c->latitude, c->longitude, i, j);
+                coordinate t = map.worldStep(c->latitude, c->longitude, i, j);
                 work = wantedImprovement(t.lat, t.lon) != Command::None;
             }
 
@@ -555,8 +555,8 @@ static void miraTiles(int me)
 {
     auto yield = [](City* c, int i, int j, int r)
     {
-        coordinate t = map.adjust(c->latitude, c->longitude, i, j);
-        return map.peek(t.lat, t.lon).getResourceProductionRate(r);
+        coordinate t = map.worldStep(c->latitude, c->longitude, i, j);
+        return map.cell(t.lat, t.lon).getResourceProductionRate(r);
     };
     auto better = [&](City* c, int ui, int uj, int wi, int wj)
     {
@@ -682,7 +682,7 @@ static void moveSettler(Unit* s)
     // No land left: the people go back home.  A faction with no home (it started on an islet
     // too small for a good spot) founds its city right here: the sea feeds it too.
     City* home = closestCity(s, false);
-    if (home == nullptr && getNumberOfCities(s->faction) == 0 && map.peek(s->latitude, s->longitude).isUnassignedLand())
+    if (home == nullptr && getNumberOfCities(s->faction) == 0 && map.cell(s->latitude, s->longitude).isUnassignedLand())
     {
         unitOrder(Command::BuildCityOrder, s);
         return;
@@ -704,7 +704,7 @@ static void moveWorker(Unit* w)
     if ((it != workerTarget.end() && it->second == here) || !reserved(here, w->id))
     {
         Command c = wantedImprovement(here.lat, here.lon);
-        mapcell &cell = map.peek(here.lat, here.lon);
+        mapcell &cell = map.cell(here.lat, here.lon);
         if (c != Command::None && cell.f_id_owner == w->faction && cell.belongsToCity())
         {
             workerTarget.insert_or_assign(w->id, here);

@@ -127,7 +127,7 @@ Tree buildGenericTraversalTree(Condition condition)
                         if (i==0 && j==0)
                             continue;
 
-                        coordinate s = map.adjust(lat,lon,i,j);
+                        coordinate s = map.worldStep(lat,lon,i,j);
 
                         int latt = s.lat;
                         int lonn = s.lon;
@@ -154,7 +154,7 @@ int determineLandMass(coordinate c)
 {
 
     Tree tree = buildGenericTraversalTree([](int lat, int lon) {
-        return map.peek(lat,lon).code == LAND;
+        return map.cell(lat,lon).code == LAND;
     });
 
     // Ok, now with the Tree I can start on the coordinate c and count how many nodes are reachable.
@@ -189,11 +189,11 @@ Tree buildTraversalTree(int faction)
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            if (map.peek(lat,lon).code == LAND &&
+            if (map.cell(lat,lon).code == LAND &&
                 (
-                map.peek(lat,lon).isUnassignedLand() ||
-                map.peek(lat,lon).getOwnedBy() == faction ||
-                (map.peek(lat,lon).getOwnedBy() != faction && diplomacy[faction][map.peek(lat,lon).getOwnedBy()].landSeizure)
+                map.cell(lat,lon).isUnassignedLand() ||
+                map.cell(lat,lon).getOwnedBy() == faction ||
+                (map.cell(lat,lon).getOwnedBy() != faction && diplomacy[faction][map.cell(lat,lon).getOwnedBy()].landSeizure)
                 ) )
                 auto v = add_vertex({lat,lon,0,0}, tree);
         }
@@ -204,11 +204,11 @@ Tree buildTraversalTree(int faction)
     for(int lat=map.minlat;lat<map.maxlat;lat++)
         for(int lon=map.minlon;lon<map.maxlon;lon++)
         {
-            if (map.peek(lat,lon).code == LAND &&
+            if (map.cell(lat,lon).code == LAND &&
                 (
-                map.peek(lat,lon).isUnassignedLand() ||
-                map.peek(lat,lon).getOwnedBy() == faction ||
-                (map.peek(lat,lon).getOwnedBy() != faction && diplomacy[faction][map.peek(lat,lon).getOwnedBy()].landSeizure)
+                map.cell(lat,lon).isUnassignedLand() ||
+                map.cell(lat,lon).getOwnedBy() == faction ||
+                (map.cell(lat,lon).getOwnedBy() != faction && diplomacy[faction][map.cell(lat,lon).getOwnedBy()].landSeizure)
                 ) )
             {
                 auto start = find_if(vv, [&, lat,lon](auto vd) { return tree[vd].lat == lat && tree[vd].lon == lon; });
@@ -219,16 +219,16 @@ Tree buildTraversalTree(int faction)
                         if (i==0 && j==0)
                             continue;
 
-                        coordinate s = map.adjust(lat,lon,i,j);
+                        coordinate s = map.worldStep(lat,lon,i,j);
 
                         int latt = s.lat;
                         int lonn = s.lon;
 
-                        if (map.peek(latt,lonn).code == LAND &&
+                        if (map.cell(latt,lonn).code == LAND &&
                         (
-                        map.peek(latt,lonn).isUnassignedLand() ||
-                        map.peek(latt,lonn).getOwnedBy() == faction ||
-                        (map.peek(latt,lonn).getOwnedBy() != faction && diplomacy[faction][map.peek(latt,lonn).getOwnedBy()].landSeizure)
+                        map.cell(latt,lonn).isUnassignedLand() ||
+                        map.cell(latt,lonn).getOwnedBy() == faction ||
+                        (map.cell(latt,lonn).getOwnedBy() != faction && diplomacy[faction][map.cell(latt,lonn).getOwnedBy()].landSeizure)
                         ) )
                         {
                             auto end = find_if(vv, [&, latt,lonn,i,j](auto vd) { return tree[vd].lat == latt && tree[vd].lon == lonn; });
@@ -257,7 +257,7 @@ struct StepRule
 
     bool operator()(int lat, int lon) const
     {
-        mapcell &cell = map.peek(lat,lon);
+        mapcell &cell = map.cell(lat,lon);
         if (cell.code != terrain || evaluateLandEntry(faction, cell) == LandEntry::BLOCKED)
             return false;
         if (markets.count({lat,lon}))
@@ -296,10 +296,10 @@ StepRule stepRule(Unit* unit)
 // ship at sea a land unit boards.
 bool isOneShotTarget(Unit* unit, coordinate target)
 {
-    if (unit->getMovementType() == OCEANTYPE && map.peek(target.lat,target.lon).code == LAND)
+    if (unit->getMovementType() == OCEANTYPE && map.cell(target.lat,target.lon).code == LAND)
         return true;
 
-    if (unit->getMovementType() == LANDTYPE && map.peek(target.lat,target.lon).code == OCEAN)
+    if (unit->getMovementType() == LANDTYPE && map.cell(target.lat,target.lon).code == OCEAN)
         return findShipToBoard(unit, target.lat, target.lon) != nullptr;
 
     City* city = findCityAt(target.lat, target.lon);
@@ -309,7 +309,7 @@ bool isOneShotTarget(Unit* unit, coordinate target)
 // Can the unit start walking from where it is?  On its own terrain, or a ship docked in a city.
 bool canSetOff(Unit* unit, const StepRule &rule)
 {
-    return map.peek(unit->latitude,unit->longitude).code == rule.terrain || unit->getMovementType() == OCEANTYPE;
+    return map.cell(unit->latitude,unit->longitude).code == rule.terrain || unit->getMovementType() == OCEANTYPE;
 }
 
 // Cheapest path (Dijkstra over travelCost()) from the unit to the closest of the goals, as the list
@@ -327,7 +327,7 @@ std::vector<coordinate> searchPath(Unit* unit, const std::vector<coordinate> &go
     std::vector<int> pred(size, -1);
     std::vector<bool> goal(size, false);
     for (auto &c : goals)
-        goal[key(map.adjust(c.lat,c.lon,0,0))] = true;
+        goal[key(map.toCenterInZeroZero(c.lat,c.lon))] = true;
 
     std::priority_queue<std::pair<double,int>, std::vector<std::pair<double,int>>, std::greater<std::pair<double,int>>> open;
     int source = key(unit->getCoordinate());
@@ -352,7 +352,7 @@ std::vector<coordinate> searchPath(Unit* unit, const std::vector<coordinate> &go
         for (int i=-1; i<=1; i++)
             for (int j=-1; j<=1; j++)
             {
-                coordinate n = map.adjust(t.lat,t.lon,i,j);
+                coordinate n = map.worldStep(t.lat,t.lon,i,j);
                 int nk = key(n);
                 if (nk == k || !canEnter(n.lat,n.lon)) continue;
 
@@ -378,7 +378,7 @@ std::vector<coordinate> findPath(Unit* unit, int targetlat, int targetlon)
         return {};
 
     // Normalize the target into real map coordinates (the spheroid wraps).
-    coordinate target = map.adjust(targetlat,targetlon,0,0);
+    coordinate target = map.toCenterInZeroZero(targetlat,targetlon);
     bool oneshot = isOneShotTarget(unit, target);
 
     auto canEnter = [&](int lat, int lon) {
@@ -463,9 +463,9 @@ bool cityCloserThan(int lat, int lon, int mindist)
 // A good spot for a new city: free land, far enough from other cities, and with enough free land around to grow.
 bool isGoodCitySpot(int lat, int lon)
 {
-    coordinate n = map.adjust(lat,lon,0,0);
+    coordinate n = map.toCenterInZeroZero(lat,lon);
 
-    if (map.peek(n.lat,n.lon).code != LAND || !map.peek(n.lat,n.lon).isUnassignedLand())
+    if (map.cell(n.lat,n.lon).code != LAND || !map.cell(n.lat,n.lon).isUnassignedLand())
         return false;
 
     if (cityCloserThan(n.lat,n.lon,CITY_SPACING))
@@ -475,8 +475,8 @@ bool isGoodCitySpot(int lat, int lon)
     for(int i=-3;i<=3;i++)
         for(int j=-3;j<=3;j++)
         {
-            coordinate s = map.adjust(n.lat,n.lon,i,j);
-            if (map.peek(s.lat,s.lon).code == LAND && map.peek(s.lat,s.lon).isUnassignedLand())
+            coordinate s = map.worldStep(n.lat,n.lon,i,j);
+            if (map.cell(s.lat,s.lon).code == LAND && map.cell(s.lat,s.lon).isUnassignedLand())
                 freeland++;
         }
 
@@ -492,7 +492,7 @@ coordinate findCitySpot(coordinate from, int faction, bool &found)
     std::queue<coordinate> q;
     StepRule canEnter = stepRule(faction, LAND, false);
 
-    coordinate start = map.adjust(from.lat,from.lon,0,0);
+    coordinate start = map.toCenterInZeroZero(from.lat,from.lon);
     q.push(start);
     visited.insert({start.lat,start.lon});
 
@@ -512,7 +512,7 @@ coordinate findCitySpot(coordinate from, int faction, bool &found)
                 if (i==0 && j==0)
                     continue;
 
-                coordinate s = map.adjust(c.lat,c.lon,i,j);
+                coordinate s = map.worldStep(c.lat,c.lon,i,j);
 
                 if (canEnter(s.lat,s.lon) && visited.count({s.lat,s.lon})==0)
                 {
@@ -532,7 +532,7 @@ bool canTakeStep(Unit* unit, coordinate step)
     bool neighbour = false;
     for (int i=-1; i<=1; i++)
         for (int j=-1; j<=1; j++)
-            if (map.adjust(unit->latitude,unit->longitude,i,j) == step) neighbour = true;
+            if (map.worldStep(unit->latitude,unit->longitude,i,j) == step) neighbour = true;
 
     if (!neighbour) return false;
     if (step == unit->target && isOneShotTarget(unit, step)) return true;
@@ -601,7 +601,7 @@ std::vector<coordinate> pickFactionStartTiles(int count)
     std::vector<coordinate> land;
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            if (map.set(lat, lon).code == LAND)
+            if (map.cell(lat, lon).code == LAND)
                 land.push_back(coordinate(lat, lon));
 
     std::vector<coordinate> starts;

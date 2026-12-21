@@ -190,7 +190,7 @@ void ensureActiveUnitInView()
     if (mapFitsScreen()) return;
 
     setMapCenter();
-    coordinate c = map.to_screen(it->second->latitude, it->second->longitude);
+    MapScreenCoordinate c = map.worldToMap(coordinate(it->second->latitude, it->second->longitude));
 
     float mapWidth = (map.maxlon - map.minlon) * TILE_SIZE;
     float dx = fmodf(c.lon * TILE_SIZE - cx + mapWidth * 1.5f, mapWidth) - mapWidth / 2;
@@ -203,12 +203,12 @@ void ensureActiveUnitInView()
         centermapinmap(c.lat, c.lon);
 }
 
-// Returns Real Lat,Lon of the current center of the screen (this can be compared to real locations of units and cities)
+// Returns the World Model Lat,Lon of the current center of the screen (this can be compared to the locations of units and cities)
 coordinate getCurrentCenter()
 {
     int lon = (int)floorf((cx + TILE_SIZE/2)/TILE_SIZE);
     int lat = (int)floorf((cy + TILE_SIZE/2)/TILE_SIZE);
-    return map.to_real(lat,lon);
+    return map.mapToWorld(MapScreenCoordinate(lat,lon));
 }
 
 void offsetFromTile(int x, int y, int lat, int lon, float &dx, float &dy)
@@ -218,7 +218,7 @@ void offsetFromTile(int x, int y, int lat, int lon, float &dx, float &dy)
     float wx = cx + (float)(x/(double)ww - 0.5)*width/mapzoom;
     float wy = cy + (float)(y/(double)wh - 0.5)*height/mapzoom;
 
-    coordinate s = map.to_screen(lat,lon);
+    MapScreenCoordinate s = map.worldToMap(coordinate(lat,lon));
     float mapWidth = (map.maxlon-map.minlon)*TILE_SIZE;
     dx = fmodf(wx - s.lon*TILE_SIZE + mapWidth*1.5f, mapWidth) - mapWidth/2;
     dy = wy - s.lat*TILE_SIZE;
@@ -307,7 +307,7 @@ void setupWorldModelling()
             for (int lon=map.minlon;lon<map.maxlon;lon++)
             {
                 for (auto& f : factions)
-                    map.set(lat,lon).setVisible(f->id);
+                    map.cell(lat,lon).setVisible(f->id);
             }
 
     // @NOTE: The world as this run starts it, before any command: saves/initmatch.sav plus the
@@ -320,15 +320,14 @@ void adjustMovements()
 {
     if ( (coordinator.a_u_id != CONTROLLING_NONE) && units.find(coordinator.a_u_id) != units.end() && (controller.registers.pitch!=0 || controller.registers.roll !=0) )
     {
-        // Receives real latitude and longitude (contained in the unit)
+        // Receives World Model latitude and longitude (contained in the unit)
         int lon = units[coordinator.a_u_id]->longitude;
         int lat = units[coordinator.a_u_id]->latitude;
 
-        // Affect the coordinates according to the desired movement.
-        coordinate s = map.displacement(lat,lon,controller.registers.pitch,controller.registers.roll);
+        // Affect the coordinates according to the desired movement (spheroid step: the pole and the seam).
+        coordinate s = map.worldStep(lat,lon,controller.registers.pitch,controller.registers.roll);
         lat = s.lat;
         lon = s.lon;
-        coordinate c = map.to_real_without_offset(s);
 
         CommandOrder co;
         co.command = Command::MoveUnitTo;
@@ -369,8 +368,7 @@ void switchFaction()
         if (units.find(coordinator.a_u_id)!=units.end())
         {
             map.setCenter(factions[coordinator.a_f_id]->vmapoffset,factions[coordinator.a_f_id]->mapoffset);
-            coordinate c(units[coordinator.a_u_id]->latitude,units[coordinator.a_u_id]->longitude);
-            c = map.to_screen(c.lat,c.lon);
+            MapScreenCoordinate c = map.worldToMap(coordinate(units[coordinator.a_u_id]->latitude,units[coordinator.a_u_id]->longitude));
             centermapinmap(c.lat, c.lon);
             resetzoom();
         }  
@@ -558,7 +556,7 @@ int main(int argc, char *argv[])
     if (units.find(coordinator.a_u_id) != units.end())
     {
         setMapCenter();
-        coordinate c = map.to_screen(units[coordinator.a_u_id]->latitude, units[coordinator.a_u_id]->longitude);
+        MapScreenCoordinate c = map.worldToMap(coordinate(units[coordinator.a_u_id]->latitude, units[coordinator.a_u_id]->longitude));
         cx = c.lon*TILE_SIZE;
         cy = c.lat*TILE_SIZE;
         mapzoom = 1;

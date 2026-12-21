@@ -85,7 +85,7 @@ City::City(Map *mn, int pfaction, int pid, int platitude, int plongitude)
 
     // We are working on the city location and one more
     // Assignment of the land to this city.
-    map->peek(latitude+0, longitude+0).setCityOwnership(faction, id);
+    map->cell(latitude, longitude).setCityOwnership(faction, id);
     assignWorkingTile();
 
 }
@@ -188,7 +188,7 @@ void City::reAssignWorkingTiles(int new_f_id)
         {
             if (workingOn(lat,lon))
             {
-                map->peek(latitude+lat, longitude+lon).setCityOwnership(new_f_id, id);
+                map->cell(map->worldStep(latitude, longitude, lat, lon)).setCityOwnership(new_f_id, id);
             }
         }       
 }
@@ -208,7 +208,7 @@ void City::deAssignWorkingTile()
         {
             if (workingOn(lat,lon) && !(lat==0 && lon==0) && numberOfWorkingTiles()>(pop+1))
             {
-                map->peek(latitude+lat, longitude+lon).releaseCityOwnership();
+                map->cell(map->worldStep(latitude, longitude, lat, lon)).releaseCityOwnership();
 
                 return;
             }
@@ -245,7 +245,7 @@ bool City::assignTile(coordinate c)
     if (occupied(c.lat, c.lon))
         return false;                                   // someone else's land
 
-    map->peek(latitude+c.lat, longitude+c.lon).setCityOwnership(faction, id);
+    map->cell(map->worldStep(latitude, longitude, c.lat, c.lon)).setCityOwnership(faction, id);
     return true;
 }
 
@@ -262,7 +262,7 @@ bool City::deAssignTile(coordinate c)
     if (!workingOn(c.lat, c.lon))
         return false;                                   // not assigned: nothing to give up
 
-    map->peek(latitude+c.lat, longitude+c.lon).releaseCityOwnership();
+    map->cell(map->worldStep(latitude, longitude, c.lat, c.lon)).releaseCityOwnership();
     return true;
 }
 
@@ -277,7 +277,7 @@ void City::assignWorkingTile()
         {
             if (!occupied(lat, lon) && !workingOn(lat,lon) && numberOfWorkingTiles()<(pop+1)) 
             {
-                int production = map->peek(latitude+lat, longitude+lon).getResourceProductionRate(FOOD);
+                int production = map->cell(map->worldStep(latitude, longitude, lat, lon)).getResourceProductionRate(FOOD);
                 if (production>max)
                 {
                     max = production;
@@ -294,7 +294,7 @@ void City::assignWorkingTile()
     //    {
     //        if (!occupied(lat, lon) && !workingOn(lat,lon) && numberOfWorkingTiles()<(pop+1)) 
     //        {
-    //            map->peek(latitude+lat, longitude+lon).setCityOwnership(faction, id);
+    //            map->cell(map->worldStep(latitude, longitude, lat, lon)).setCityOwnership(faction, id);
     //            return;   
     //        }
     //    }    
@@ -312,12 +312,12 @@ void City::assignWorkingTile(coordinate c)
         if (!workingOn(c.lat,c.lon) && numberOfWorkingTiles()<(pop+1))        // Everybody can work on the fields (on the available fields)
         {
             // Assignment of the land to this city.
-            map->peek(latitude+c.lat, longitude+c.lon).setCityOwnership(faction, id);
+            map->cell(map->worldStep(latitude, longitude, c.lat, c.lon)).setCityOwnership(faction, id);
         }
         else
         {
             // Release of the land from this city
-            map->peek(latitude+c.lat, longitude+c.lon).releaseCityOwnership();
+            map->cell(map->worldStep(latitude, longitude, c.lat, c.lon)).releaseCityOwnership();
         }
     }
 }
@@ -339,13 +339,13 @@ void City::assignWorkingTile(coordinate c)
 // Lat Lon are RELATIVE to the city here.
 bool City::workingOn(int lat, int lon)
 {
-    return map->peek(latitude+lat,longitude+lon).belongsToCity(faction, id);
+    return map->cell(map->worldStep(latitude, longitude, lat, lon)).belongsToCity(faction, id);
 }
 
 bool City::occupied(int lat, int lon)
 {
 
-    return map->peek(latitude+lat,longitude+lon).isOccupied(faction,id);
+    return map->cell(map->worldStep(latitude, longitude, lat, lon)).isOccupied(faction,id);
 
 }
 
@@ -368,7 +368,7 @@ int City::getProductionRate(int r_id)
         {
             if (workingOn(lat,lon))
             {
-                production_rate += map->peek(latitude+lat,longitude+lon).getResourceProductionRate(r_id);
+                production_rate += map->cell(map->worldStep(latitude, longitude, lat, lon)).getResourceProductionRate(r_id);
             }
         }
 
@@ -388,7 +388,7 @@ int City::getCommodityProductionRate(int commodity_id)
     for(int lat=-3;lat<=3;lat++)
         for(int lon=-3;lon<=3;lon++)
         {
-            mapcell &cell = map->peek(latitude+lat, longitude+lon);
+            mapcell &cell = map->cell(map->worldStep(latitude, longitude, lat, lon));
 
             if (cell.resource == 0)
                 continue;

@@ -56,7 +56,7 @@ int TestCase_001::check(int year)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
             cells++;
-            if (map.peek(lat, lon).code == LAND) land++;
+            if (map.cell(lat, lon).code == LAND) land++;
         }
     if (land == 0 || land == cells)
     {
@@ -65,7 +65,7 @@ int TestCase_001::check(int year)
     }
 
     // Longitude wraps (the map is a spheroid): one step east of the last column is the first one.
-    if (&map.peek(0, map.maxlon) != &map.peek(0, map.minlon))
+    if (&map.cell(0, map.maxlon) != &map.cell(0, map.minlon))
     {
         message = "longitude must wrap around";
         return 0;

@@ -92,7 +92,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -116,19 +116,19 @@ void TestCase_016::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
             for (int r : ALL_CORE_RESOURCES)
-                map.set(lat,lon).addResourceProductionRate((r == FOOD || r == SHIELDS || r == TRADE) ? 2 : 0);
+                map.cell(lat,lon).addResourceProductionRate((r == FOOD || r == SHIELDS || r == TRADE) ? 2 : 0);
         }
     for (int lat = -10; lat <= 10; lat++)
         for (int lon = -10; lon <= 12; lon++)
-            map.set(lat,lon).setVisible(0);
-    map.set(1,1).resource = IRON;
+            map.cell(lat,lon).setVisible(0);
+    map.cell(1,1).resource = IRON;
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
     factions.push_back(createFaction(findFactionDefinition("Romans")));
@@ -209,7 +209,7 @@ int TestCase_016::check(int tick)
         // ---- A ----
         City *k = cities[kattegat];
         REQUIRE(k->getCommodityProductionRate(iron) == 0, "iron needs a Mine on the IRON tile");
-        map.set(1,1).buildMine();
+        map.cell(1,1).buildMine();
         REQUIRE(k->getCommodityProductionRate(iron) == 1, "with the Mine the tile gives one iron a year");
         endOfYear();
         REQUIRE(k->resources[iron] == 1, "a year gathers the iron into the city");
@@ -317,7 +317,7 @@ int TestCase_016::check(int tick)
     if (tick == 125)
     {
         REQUIRE(at(trireme, 3, 9) && at(warrior, 3, 8) && !units[warrior]->isSentry(), "the Warrior lands on the free coast; the Trireme stays at sea");
-        REQUIRE(map.peek(3,8).isOwnedBy(vikings), "the landed unit holds its tile");
+        REQUIRE(map.cell(3,8).isOwnedBy(vikings), "the landed unit holds its tile");
         key(settler, 'c');
     }
     if (tick == 130)

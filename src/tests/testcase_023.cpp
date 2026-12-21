@@ -79,7 +79,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -88,7 +88,7 @@ static int placeCity(int faction, int lat, int lon, const char *name)
     City *c = new City(&map, faction, getNextCityId(), lat, lon);
     c->setName(name);
     cities[c->id] = c;
-    map.set(lat,lon).setCityOwnership(faction, c->id);
+    map.cell(lat,lon).setCityOwnership(faction, c->id);
     return c->id;
 }
 
@@ -102,13 +102,13 @@ void TestCase_023::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -130,7 +130,7 @@ void TestCase_023::init()
     for (int lat = -7; lat <= -5; lat++)
         for (int lon = -1; lon <= 1; lon++)
             if (lat != -6 || lon != 0)
-                map.set(lat,lon).setCityOwnership(romans, 99);   // Not Roma's: it would release the tiles it cannot work.
+                map.cell(lat,lon).setCityOwnership(romans, 99);   // Not Roma's: it would release the tiles it cannot work.
 
     wagon   = placeUnit<Wagon>(vikings, 0, 0);
     trireme = placeUnit<Trireme>(vikings, 8, 10);
@@ -209,10 +209,10 @@ int TestCase_023::check(int tick)
 
         // ---- A ----
         REQUIRE(findPath(units[wagon], -6, 0).empty(), "at PEACE, a city surrounded by its own land cannot be reached");
-        map.set(-5,1).releaseOwner();
-        map.set(-5,1).f_id_owner = FREE_LAND;
-        map.set(-5,1).owners = 0;
-        map.set(-5,1).c_id_owner = UNASSIGNED_LAND;
+        map.cell(-5,1).releaseOwner();
+        map.cell(-5,1).f_id_owner = FREE_LAND;
+        map.cell(-5,1).owners = 0;
+        map.cell(-5,1).c_id_owner = UNASSIGNED_LAND;
         REQUIRE(!findPath(units[wagon], -6, 0).empty(), "one free tile next to the city is enough");
 
         // ---- B ----
@@ -271,13 +271,13 @@ int TestCase_023::check(int tick)
 
         // ---- C ----
         travel(trireme, 8, 8);
-        REQUIRE(tradingWith(trireme) == ostia && map.peek(units[trireme]->latitude, units[trireme]->longitude).code == OCEAN, "a Trireme opens trade from the sea");
+        REQUIRE(tradingWith(trireme) == ostia && map.cell(units[trireme]->latitude, units[trireme]->longitude).code == OCEAN, "a Trireme opens trade from the sea");
 
         // ---- E ----
         diplomacy[vikings][romans].setStatus(TRADE_AGREEMENT);
         travel(wagon, -5, 0);
-        map.set(-6,-1).bioma = MOUNTAINS;            // The way through Roma would be the cheapest.
-        map.set(-6,1).bioma = MOUNTAINS;
+        map.cell(-6,-1).bioma = MOUNTAINS;            // The way through Roma would be the cheapest.
+        map.cell(-6,1).bioma = MOUNTAINS;
         std::vector<coordinate> path = findPath(units[wagon], -7, 0);
         REQUIRE(units[wagon]->latitude == -5 && !path.empty(), "open borders: the Wagon enters Roman land");
         for (coordinate c : path)

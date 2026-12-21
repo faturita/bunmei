@@ -92,9 +92,9 @@ int TestCase_004::check(int year)
         Unit *u = units[nextUnitId(f->id)];
         for (int dlat=-1; dlat<=1; dlat++)
             for (int dlon=-1; dlon<=1; dlon++)
-                REQUIRE(map.peek(u->latitude+dlat, u->longitude+dlon).isVisible(f->id), "a faction must see the tiles around its starting units");
-        REQUIRE(!map.peek(u->latitude+3, u->longitude).isVisible(f->id) || !map.peek(u->latitude, u->longitude+3).isVisible(f->id) ||
-                !map.peek(u->latitude-3, u->longitude).isVisible(f->id), "a faction must not see far from its units at the start");
+                REQUIRE(map.cell(map.worldStep(u->latitude, u->longitude, dlat, dlon)).isVisible(f->id), "a faction must see the tiles around its starting units");
+        REQUIRE(!map.cell(map.worldStep(u->latitude, u->longitude, 3, 0)).isVisible(f->id) || !map.cell(map.worldStep(u->latitude, u->longitude, 0, 3)).isVisible(f->id) ||
+                !map.cell(map.worldStep(u->latitude, u->longitude, -3, 0)).isVisible(f->id), "a faction must not see far from its units at the start");
     }
 
     // Exactly the 3x3 around the start is explored (no -nofog in a testcase).  Compared as cells,
@@ -103,17 +103,17 @@ int TestCase_004::check(int year)
     std::set<mapcell*> around;
     for (int dlat=-1; dlat<=1; dlat++)
         for (int dlon=-1; dlon<=1; dlon++)
-            around.insert(&map.peek(vu->latitude+dlat, vu->longitude+dlon));
+            around.insert(&map.cell(map.worldStep(vu->latitude, vu->longitude, dlat, dlon)));
     int explored = 0;
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            bool sees = map.peek(lat,lon).isVisible(coordinator.v_f_id);
+            bool sees = map.cell(lat,lon).isVisible(coordinator.v_f_id);
             explored += sees;
-            REQUIRE(sees == (around.count(&map.peek(lat,lon)) == 1), "the watching faction must have explored exactly the 3x3 around its start");
+            REQUIRE(sees == (around.count(&map.cell(lat,lon)) == 1), "the watching faction must have explored exactly the 3x3 around its start");
         }
     REQUIRE(explored == 9, "the watching faction must start with 9 explored tiles");
-    REQUIRE(!map.peek(0,0).isVisible(-1) && !map.peek(0,0).isVisible(TC004_CIVS+5), "unknown factions see nothing");
+    REQUIRE(!map.cell(0,0).isVisible(-1) && !map.cell(0,0).isVisible(TC004_CIVS+5), "unknown factions see nothing");
 
     // revealAround uses the unit's vision range: a Scout sees 2 tiles away.
     Scout *scout = new Scout();
@@ -122,26 +122,26 @@ int TestCase_004::check(int year)
     int seen = 0;
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            seen += map.peek(lat,lon).isVisible(scout->faction);
-    REQUIRE(seen == 25 && map.peek(2,-2).isVisible(scout->faction) && !map.peek(3,0).isVisible(scout->faction), "a Scout reveals the 5x5 around it");
+            seen += map.cell(lat,lon).isVisible(scout->faction);
+    REQUIRE(seen == 25 && map.cell(2,-2).isVisible(scout->faction) && !map.cell(3,0).isVisible(scout->faction), "a Scout reveals the 5x5 around it");
 
     // ---- 2) Land ownership: each start tile is owned by its faction, by its 3 units ----
     for (auto& f: factions)
     {
         Unit *u = units[nextUnitId(f->id)];
-        mapcell &cell = map.peek(u->latitude, u->longitude);
+        mapcell &cell = map.cell(u->latitude, u->longitude);
         REQUIRE(cell.isOwnedBy(f->id) && !cell.isFreeLand() && cell.owners == 3, "the start tile is owned by its faction, once per unit on it");
-        REQUIRE(map.peek(u->latitude+1, u->longitude+1).getOwnedBy() != f->id || map.peek(u->latitude+1, u->longitude+1).owners > 0, "only tiles with units are owned");
+        REQUIRE(map.cell(map.worldStep(u->latitude, u->longitude, 1, 1)).getOwnedBy() != f->id || map.cell(map.worldStep(u->latitude, u->longitude, 1, 1)).owners > 0, "only tiles with units are owned");
     }
     int owned = 0;
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            owned += !map.peek(lat,lon).isFreeLand();
+            owned += !map.cell(lat,lon).isFreeLand();
     REQUIRE(owned == TC004_CIVS, "only the start tiles are owned at the start");
 
     // A unit leaving releases its share; the tile frees itself when the last one leaves (bunmei's moveForward()).
     Unit *u0 = units[nextUnitId(coordinator.v_f_id)];
-    mapcell &start = map.peek(u0->latitude, u0->longitude);
+    mapcell &start = map.cell(u0->latitude, u0->longitude);
     start.releaseOwner(); start.releaseOwner();
     REQUIRE(start.isOwnedBy(coordinator.v_f_id) && start.owners == 1, "the tile stays owned while one unit remains");
     start.releaseOwner();
@@ -153,10 +153,10 @@ int TestCase_004::check(int year)
     for (auto& f: factions)
         if (f->id != coordinator.v_f_id)
             REQUIRE(f->mapoffset == 0, "the other factions keep their own map offset");
-    // SCREEN vs REAL with the offset on: map(lat,lon) is the cell at real lon+offset.
-    REQUIRE(&map(3, 5) == &map.peek(3, 5+TC004_OFFSET), "map(lat,lon) must be real (lat, lon+mapoffset)");
-    coordinate sc = map.to_screen(3, 5+TC004_OFFSET);
-    REQUIRE(sc.lat == 3 && sc.lon == 5, "to_screen must undo the faction's offset");
+    // MAP SCREEN vs WORLD with the offset on: the Map Screen (lat,lon) is the World cell at lon+offset.
+    REQUIRE(&map.mapCell(MapScreenCoordinate(3, 5)) == &map.cell(map.worldStep(3, 5, 0, TC004_OFFSET)), "mapCell(lat,lon) must be the World (lat, lon+mapoffset)");
+    MapScreenCoordinate sc = map.worldToMap(coordinate(3, 5+TC004_OFFSET));
+    REQUIRE(sc.lat == 3 && sc.lon == 5, "worldToMap must undo the faction's offset");
 
     printf("TC004: fog (9 tiles explored by %s, Scout 25), %d owned start tiles, map offset %d.\n",
            factions[coordinator.v_f_id]->name, owned, map.offsetlon);

@@ -70,12 +70,12 @@ void TestCase_010::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -92,7 +92,7 @@ void TestCase_010::init()
     w->faction = vikings;
     w->availablemoves = w->getUnitMoves();
     units[w->id] = w;
-    map.set(0,0).setOwnedBy(vikings);
+    map.cell(0,0).setOwnedBy(vikings);
 
     coordinator.a_f_id = vikings;
     coordinator.v_f_id = vikings;

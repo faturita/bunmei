@@ -421,8 +421,7 @@ void handleKeypress(unsigned char key, int x, int y) {
         {
             if (units.find(coordinator.a_u_id) != units.end())
             {
-                coordinate c(units[coordinator.a_u_id]->latitude,units[coordinator.a_u_id]->longitude);
-                c = map.to_screen(c.lat,c.lon);
+                MapScreenCoordinate c = map.worldToMap(coordinate(units[coordinator.a_u_id]->latitude,units[coordinator.a_u_id]->longitude));
                 centermapinmap(c.lat, c.lon);
                 resetzoom();
             }
@@ -632,61 +631,55 @@ void processMouse(int button, int state, int mods, int x, int y)
                         // cityscreenui.cpp), so the map click here does one or the other.
                         bool openedCityUI = false;
 
-                        for (auto& [k,c] : cities)
+                        coordinate co = getCurrentCenter();
+                        // @NOTE: We needed to center the map always in the same value for the cities and transform that
+                        //    into the screen coordinates.
+                        MapScreenCoordinate c2 = map.worldToMap(co);
+                        centermapinmap(c2.lat, c2.lon);
+
+                        City* c = findCityAt(co.lat, co.lon);
+                        if (c != nullptr)
                         {
-                            coordinate co = getCurrentCenter();
-                            // @NOTE: We needed to center the map always in the same value for the cities and transform that
-                            //    into the screen coordinates.
-                            coordinate c2 = map.to_screen(co.lat,co.lon);
-                            centermapinmap(c2.lat, c2.lon);
-                            if (co.lat == c->latitude && co.lon == c->longitude)
+                            if (coordinator.a_f_id == c->faction)
                             {
-                                if (coordinator.a_f_id == c->faction)
-                                {
-                                    printf("City %s %d %d,%d\n",c->name, c->id, c->latitude, c->longitude);
-                                    controller.view = 2;
-                                    controller.cityid = c->id;
-                                    enterCityScreen();
-                                    openedCityUI = true;
-                                    break;
-                                } else {
-                                    printf("This is not your city\n"); //@FIXME debug message
-                                }
+                                printf("City %s %d %d,%d\n",c->name, c->id, c->latitude, c->longitude);
+                                controller.view = 2;
+                                controller.cityid = c->id;
+                                enterCityScreen();
+                                openedCityUI = true;
+                            } else {
+                                printf("This is not your city\n"); //@FIXME debug message
                             }
                         }
 
 
                         if (!openedCityUI)
-                        for (auto& [k,u] : units)
+                        for (Unit* u : unitsAt(getCurrentCenter()))
                         {
-                            coordinate co = getCurrentCenter();
-                            if (co.lat == u->latitude && co.lon == u->longitude)
+                            // A working unit's availablemoves gets zeroed every turn by
+                            // processWork() (bunmei.cpp), same as a fresh BuildRoadOrder
+                            // etc. would: it must stay clickable regardless, exactly like
+                            // a fortified/sentried unit (whose moves also just sit there).
+                            if (coordinator.a_f_id == u->faction && (u->availablemoves>0 || u->isWorking()))
                             {
-                                // A working unit's availablemoves gets zeroed every turn by
-                                // processWork() (bunmei.cpp), same as a fresh BuildRoadOrder
-                                // etc. would: it must stay clickable regardless, exactly like
-                                // a fortified/sentried unit (whose moves also just sit there).
-                                if (coordinator.a_f_id == u->faction && (u->availablemoves>0 || u->isWorking()))
-                                {
-                                    printf("Unit %s %d %d,%d\n",u->name, u->id, u->latitude, u->longitude);
+                                printf("Unit %s %d %d,%d\n",u->name, u->id, u->latitude, u->longitude);
 
-                                    // Command pattern: selecting a unit is a game action, so
-                                    // it goes through the queue like every other one rather
-                                    // than calling engine.cpp:activateUnit() from here --
-                                    // the AI and a remote player have no other way in. The
-                                    // test above stays as the LOCAL hint that produces the
-                                    // "not your unit" message; the handler re-checks
-                                    // ownership itself, because that is the half that has to
-                                    // hold when the caller is across a network.
-                                    CommandOrder co;
-                                    co.command = Command::ActivateUnitOrder;
-                                    co.parameters.spawnid   = u->id;
-                                    co.parameters.factionid = coordinator.a_f_id;
-                                    coordinator.push(co);
-                                    break;
-                                } else {
-                                    printf("This is not your unit\n"); //@FIXME debug message
-                                }
+                                // Command pattern: selecting a unit is a game action, so
+                                // it goes through the queue like every other one rather
+                                // than calling engine.cpp:activateUnit() from here --
+                                // the AI and a remote player have no other way in. The
+                                // test above stays as the LOCAL hint that produces the
+                                // "not your unit" message; the handler re-checks
+                                // ownership itself, because that is the half that has to
+                                // hold when the caller is across a network.
+                                CommandOrder co;
+                                co.command = Command::ActivateUnitOrder;
+                                co.parameters.spawnid   = u->id;
+                                co.parameters.factionid = coordinator.a_f_id;
+                                coordinator.push(co);
+                                break;
+                            } else {
+                                printf("This is not your unit\n"); //@FIXME debug message
                             }
                         }
 

@@ -223,7 +223,7 @@ void placeFactionUnits(Faction* f, coordinate c)
     settler->availablemoves = settler->getUnitMoves();
 
     units[settler->id] = settler;
-    map.set(c.lat,c.lon).setOwnedBy(f->id);
+    map.cell(c.lat,c.lon).setOwnedBy(f->id);
 
 
     Warrior *warrior = new Warrior();
@@ -235,7 +235,7 @@ void placeFactionUnits(Faction* f, coordinate c)
 
 
     units[warrior->id] = warrior;
-    map.set(c.lat,c.lon).setOwnedBy(f->id);
+    map.cell(c.lat,c.lon).setOwnedBy(f->id);
 
     Settler *settler2 = new Settler();
     settler2->longitude = c.lon;
@@ -246,7 +246,7 @@ void placeFactionUnits(Faction* f, coordinate c)
 
 
     units[settler2->id] = settler2;
-    map.set(c.lat,c.lon).setOwnedBy(f->id);
+    map.cell(c.lat,c.lon).setOwnedBy(f->id);
 }
 
 void welcomeFaction(Faction* f)
@@ -315,9 +315,9 @@ void spreadCulture()
                 for (int dlon=-1; dlon<=1; dlon++)
                 {
                     if (dlat == 0 && dlon == 0) continue;
-                    coordinate n = map.adjust(t.first, t.second, dlat, dlon);
+                    coordinate n = map.worldStep(t.first, t.second, dlat, dlon);
                     std::pair<int,int> nt(n.lat, n.lon);
-                    if (nt == t || map.peek(n.lat, n.lon).code != LAND) continue;
+                    if (nt == t || map.cell(n.lat, n.lon).code != LAND) continue;
 
                     float nd = d + travelCost(t.first, t.second, n.lat, n.lon);
                     if (nd <= reach && (dist.find(nt) == dist.end() || nd < dist[nt]))
@@ -337,7 +337,7 @@ void spreadCulture()
     for (int lat=map.minlat; lat<map.maxlat; lat++)
         for (int lon=map.minlon; lon<map.maxlon; lon++)
         {
-            mapcell &cell = map.peek(lat, lon);
+            mapcell &cell = map.cell(lat, lon);
             if (cell.code != LAND || occupied.count({lat, lon})) continue;
 
             // 2. Allegiance: nobody's heat above the threshold means free land; otherwise each
@@ -379,6 +379,7 @@ int getNextCityId()
 
 City* findCityAt(int lat, int lon)
 {
+    assert(map.inWorld(lat,lon) || !"findCityAt(): not a World Model coordinate");
     City* city = nullptr;
     for (auto& [k, c] : cities) 
     {
@@ -388,6 +389,17 @@ City* findCityAt(int lat, int lon)
         }
     }
     return city;
+}
+
+// See engine.h.
+std::vector<Unit*> unitsAt(coordinate c)
+{
+    assert(map.inWorld(c) || !"unitsAt(): not a World Model coordinate");
+    std::vector<Unit*> here;
+    for (auto& [k, u] : units)
+        if (u->latitude == c.lat && u->longitude == c.lon)
+            here.push_back(u);
+    return here;
 }
 
 // The city that acts as a faction's coin treasury for trade (commerce screen buy/sell):
@@ -470,9 +482,8 @@ int nextUnitId(int faction)
     return id;
 }
 
-// REAL coordinates and map.peek(), not the screen-space map() the renderer used: this runs
-// from the movement path, where coordinates are real (see the REAL vs SCREEN note in
-// PROJECT.md). peek() wraps, so a unit at the map edge reveals across the seam.
+// World Model coordinates (mapmodel.h): worldStep() wraps, so a unit at the map edge reveals
+// across the seam (and past a pole).
 //
 // The radius is per unit, not a constant here -- see Unit::visionRange.
 void revealAround(Unit* unit)
@@ -485,7 +496,7 @@ void revealAround(Unit* unit)
 
     for (int dlat=-r; dlat<=r; dlat++)
         for (int dlon=-r; dlon<=r; dlon++)
-            map.peek(unit->latitude+dlat, unit->longitude+dlon).setVisible(unit->faction);
+            map.cell(map.worldStep(unit->latitude, unit->longitude, dlat, dlon)).setVisible(unit->faction);
 }
 
 // Every unit reveals its surroundings. Called once when a world is set up or loaded, and once
@@ -726,7 +737,7 @@ void endOfYear()
 
         c->setCityPop(0);
         c->deAssignWorkingTile();
-        map.set(c->latitude, c->longitude).releaseCityOwnership();  // The removing of the 0,0 tile.
+        map.cell(c->latitude, c->longitude).releaseCityOwnership();  // The removing of the 0,0 tile.
         int f_id = c->faction;
         cities.erase(c->id);
         delete c;
@@ -875,7 +886,7 @@ void activateUnit(Unit* u)
     coordinator.a_u_id = u->id;
 
     // Waking up a passenger in port takes it off the ship. At sea there is nowhere to go.
-    if (map.set(u->latitude,u->longitude).code == LAND)
+    if (map.cell(u->latitude,u->longitude).code == LAND)
         leaveShip(u);
 
     if (u->isFortified())
@@ -947,8 +958,8 @@ int nextMovableUnitId(int f_id)
 // connected by a road or a railroad, which override the terrain cost.
 float travelCost(int fromlat, int fromlon, int tolat, int tolon)
 {
-    mapcell &from = map.peek(fromlat,fromlon);
-    mapcell &to   = map.peek(tolat,tolon);
+    mapcell &from = map.cell(fromlat,fromlon);
+    mapcell &to   = map.cell(tolat,tolon);
 
     if (from.hasRailroad() && to.hasRailroad())
         return RAILROAD_MOVEMENT_COST;
@@ -985,30 +996,30 @@ void completePendingMove(Unit* unit)
     coordinate t = unit->getPendingMove();
     unit->clearPendingMove();
 
-    if (!((map.set(t.lat,t.lon).code==LAND && unit->getMovementType()==LANDTYPE) ||
-        (map.set(t.lat,t.lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
+    if (!((map.cell(t.lat,t.lon).code==LAND && unit->getMovementType()==LANDTYPE) ||
+        (map.cell(t.lat,t.lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
         return;
 
-    LandEntry entry = evaluateLandEntry(unit->faction, map.set(t.lat,t.lon));
+    LandEntry entry = evaluateLandEntry(unit->faction, map.cell(t.lat,t.lon));
     if (entry == LandEntry::BLOCKED)
         return;
 
     // A plain move cannot end on an enemy unit or an enemy city (combat and capture are
     // resolved by moveUnit at the moment the order is given, not here).
-    for (auto& [k, u] : units)
-        if (u->latitude == t.lat && u->longitude == t.lon && u->faction != unit->faction)
+    for (Unit* u : unitsAt(t))
+        if (u->faction != unit->faction)
             return;
 
-    for (auto& [k, c] : cities)
-        if (c->latitude == t.lat && c->longitude == t.lon && c->faction != unit->faction)
-            return;
+    City* there = findCityAt(t.lat, t.lon);
+    if (there != nullptr && there->faction != unit->faction)
+        return;
 
     leaveShip(unit);
-    map.set(unit->latitude, unit->longitude).releaseOwner();
+    map.cell(unit->latitude, unit->longitude).releaseOwner();
     unit->update(t.lat,t.lon);
 
     if (entry == LandEntry::ENTER_AND_CLAIM)
-        map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
+        map.cell(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
 
     // endOfYear() runs updateFogOfWar() BEFORE completing pending moves, so a unit arriving
     // here has to reveal for itself or it stays blind until the following year.
@@ -1021,12 +1032,12 @@ Unit* getDefender(int lat, int lon, int &numberofdefenders, int f_id)
 {
     Unit* defender = nullptr;
     numberofdefenders = 0;
-    for (auto& [k, u] : units) 
+    for (Unit* u : unitsAt(coordinate(lat,lon)))
     {
-        if (u->latitude == lat && u->longitude == lon && u->faction != f_id)
+        if (u->faction != f_id)
         {
             // At sea the ship defends, its passengers do not (they sink with it).
-            if (map.set(lat,lon).code == OCEAN && u->getMovementType() != OCEANTYPE)
+            if (map.cell(lat,lon).code == OCEAN && u->getMovementType() != OCEANTYPE)
                 continue;
 
             // @NOTE: How to pick which defender.  This should be rule-based.
@@ -1051,7 +1062,7 @@ static void sinkPassengers(Unit* unit)
         while (Unit* passenger = ship->unboardUnit())
         {
             passenger->wakeUp();
-            map.set(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+            map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
         }
         return;
     }
@@ -1095,7 +1106,7 @@ void cleanUnits()
 
         sinkPassengers(u);
         leaveShip(u);       // Or the ship would keep a deleted passenger.
-        map.set(u->latitude, u->longitude).releaseOwner();
+        map.cell(u->latitude, u->longitude).releaseOwner();
 
         units.erase(u->id);
         delete u;
@@ -1175,12 +1186,12 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
         {
             // The attacker wins, move forward capturing the new tile.
             leaveShip(attacker);
-            map.set(attacker->latitude, attacker->longitude).releaseOwner();
+            map.cell(attacker->latitude, attacker->longitude).releaseOwner();
 
             // Confirm the change
             attacker->update(lat,lon);
 
-            map.set(attacker->latitude, attacker->longitude).setOwnedBy(attacker->faction);
+            map.cell(attacker->latitude, attacker->longitude).setOwnedBy(attacker->faction);
 
             attacker->availablemoves=0;
 
@@ -1203,7 +1214,7 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
         if (winner == defender)
         {
             leaveShip(attacker);
-            map.set(attacker->latitude, attacker->longitude).releaseOwner();
+            map.cell(attacker->latitude, attacker->longitude).releaseOwner();
 
             attacker->availablemoves=0;
 
@@ -1231,7 +1242,7 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
         return false;
 
     // Move into an empty city.
-    if (map.set(lat,lon).belongsToCity())
+    if (map.cell(lat,lon).belongsToCity())
     {
         // Find the city located there
         City *city = findCityAt(lat,lon);
@@ -1255,11 +1266,11 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
                 }
 
                 leaveShip(invader);
-                map.set(invader->latitude, invader->longitude).releaseOwner();
+                map.cell(invader->latitude, invader->longitude).releaseOwner();
 
                 invader->update(lat,lon);
 
-                map.set(invader->latitude, invader->longitude).setOwnedBy(invader->faction);
+                map.cell(invader->latitude, invader->longitude).setOwnedBy(invader->faction);
 
                 invader->availablemoves=0;   
 
@@ -1271,9 +1282,9 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
 
                 // Units caught inside the city could not defend it (or it would not have been
                 // captured): they are captured too and flip to the conquering faction.
-                for (auto& [k, u] : units)
+                for (Unit* u : unitsAt(coordinate(lat,lon)))
                 {
-                    if (u->latitude == lat && u->longitude == lon && u->faction != invader->faction)
+                    if (u->faction != invader->faction)
                     {
                         losers.insert(u->faction);
                         u->faction = invader->faction;
@@ -1315,7 +1326,7 @@ bool engageTrade(Unit* unit, int lat, int lon)
     Transport* transport = dynamic_cast<Transport*>(unit);
     if (transport == nullptr)
         return false;
-    if (!map.set(lat,lon).belongsToCity())
+    if (!map.cell(lat,lon).belongsToCity())
         return false;
 
     City* city = findCityAt(lat,lon);
@@ -1349,13 +1360,13 @@ bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon)
         Shippable* shippablepassenger = dynamic_cast<Shippable*>(passenger);
         if (shippablepassenger!=nullptr && navalunit->board(shippablepassenger))
         {
-            map.set(passenger->latitude, passenger->longitude).releaseOwner();
+            map.cell(passenger->latitude, passenger->longitude).releaseOwner();
 
             passenger->update(lat,lon);
             passenger->sentry();
 
             // @FIXME: Check what is the meaning of this here....
-            //map.set(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+            //map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
 
             passenger->availablemoves=0;
 
@@ -1375,12 +1386,12 @@ bool moveOntoNavalUnit(Unit* passenger, Ship* navalunit, int lat, int lon)
 bool land(Unit* navalunit, int lat, int lon)
 {
     // Chek if navalunit is actually a boat, and that we are moving towards a place where is land.
-    if (map.set(lat,lon).code == LAND)
+    if (map.cell(lat,lon).code == LAND)
     {
         if(Ship* trireme = dynamic_cast<Ship*>(units[coordinator.a_u_id]))
         {
             // @FIXME: Check that there are no enemy units and that there are cities and there are no places controlled by cities.
-            if (!map.set(lat,lon).isFreeLand())
+            if (!map.cell(lat,lon).isFreeLand())
                 return false;
 
             // unboardUnit() (not unboard()) skips over any resource cargo (Commodity/MfgGood)
@@ -1392,7 +1403,7 @@ bool land(Unit* navalunit, int lat, int lon)
                 passenger->wakeUp();
                 passenger->update(lat,lon);
 
-                map.set(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+                map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
 
                 passenger->availablemoves=0;
 
@@ -1410,7 +1421,7 @@ bool land(Unit* navalunit, int lat, int lon)
 // everything it is shipping is unboarded and awakened (enemy cities go through captureCity).
 bool dockInCity(Unit* navalunit, int lat, int lon)
 {
-    if (navalunit->getMovementType()!=OCEANTYPE || map.set(lat,lon).code != LAND || !map.set(lat,lon).belongsToCity())
+    if (navalunit->getMovementType()!=OCEANTYPE || map.cell(lat,lon).code != LAND || !map.cell(lat,lon).belongsToCity())
         return false;
 
     City* city = findCityAt(lat,lon);
@@ -1420,12 +1431,12 @@ bool dockInCity(Unit* navalunit, int lat, int lon)
 
     if (Ship* trireme = dynamic_cast<Ship*>(navalunit))
     {
-        map.set(trireme->latitude, trireme->longitude).releaseOwner();
+        map.cell(trireme->latitude, trireme->longitude).releaseOwner();
 
         // Trireme::update also moves the passengers onto the city tile.
         trireme->update(lat,lon);
 
-        map.set(trireme->latitude, trireme->longitude).setOwnedBy(trireme->faction);
+        map.cell(trireme->latitude, trireme->longitude).setOwnedBy(trireme->faction);
 
         trireme->availablemoves--;
 
@@ -1436,7 +1447,7 @@ bool dockInCity(Unit* navalunit, int lat, int lon)
         {
             passenger->wakeUp();
 
-            map.set(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+            map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
 
             passenger->availablemoves=0;
         }
@@ -1454,10 +1465,10 @@ Ship* findShipToBoard(Unit* passenger, int lat, int lon)
     if (dynamic_cast<Shippable*>(passenger) == nullptr)
         return nullptr;
 
-    for (auto& [k, u] : units)
+    for (Unit* u : unitsAt(coordinate(lat,lon)))
     {
         Ship* ship = dynamic_cast<Ship*>(u);
-        if (ship != nullptr && u->latitude == lat && u->longitude == lon &&
+        if (ship != nullptr &&
             u->faction == passenger->faction && ship->manifest() < ship->capacity())
             return ship;
     }
@@ -1490,19 +1501,19 @@ void leaveShip(Unit* unit)
     }
 
     // Boarding released the tile, now the unit stands on it again.
-    map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
+    map.cell(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
 }
 
 bool moveForward(Unit* unit, int lat, int lon)
 {
     // @FIXME: I am checking consistency again here...
-    if (!((map.set(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
-        (map.set(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
+    if (!((map.cell(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
+        (map.cell(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) ))
     {
         return false;
     }
 
-    LandEntry entry = evaluateLandEntry(unit->faction, map.set(lat,lon));
+    LandEntry entry = evaluateLandEntry(unit->faction, map.cell(lat,lon));
 
     if (entry == LandEntry::BLOCKED)
     {
@@ -1528,7 +1539,7 @@ bool moveForward(Unit* unit, int lat, int lon)
         }
 
         leaveShip(unit);        // A passenger that walks off its ship.
-        map.set(unit->latitude, unit->longitude).releaseOwner();
+        map.cell(unit->latitude, unit->longitude).releaseOwner();
 
         // Normal, regular movement....
         unit->update(lat,lon);
@@ -1536,7 +1547,7 @@ bool moveForward(Unit* unit, int lat, int lon)
         unit->availablemoves -= cost;
 
         if (entry == LandEntry::ENTER_AND_CLAIM)
-            map.set(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
+            map.cell(unit->latitude, unit->longitude).setOwnedBy(unit->faction);
 
         printf("Move forward condition\n");
         return true;
@@ -1549,6 +1560,7 @@ bool moveForward(Unit* unit, int lat, int lon)
 // Lat, lon are expressed in real map units.
 void moveUnit(Unit* unit, int lat, int lon)
 {
+    assert(map.inWorld(lat,lon) || !"moveUnit(): the target is not a World Model coordinate");
     if (unit->availablemoves>0)
     {
         // Moving on ends the trade it had open.
@@ -1557,14 +1569,14 @@ void moveUnit(Unit* unit, int lat, int lon)
 
         // A ship at sea is boarded by stepping onto it. One docked in a city is not: entering the
         // city is just that, and boarding there takes its own order (BoardShipOrder).
-        Ship* navalunit = (map.set(lat,lon).code==OCEAN) ? findShipToBoard(unit,lat,lon) : nullptr;
+        Ship* navalunit = (map.cell(lat,lon).code==OCEAN) ? findShipToBoard(unit,lat,lon) : nullptr;
 
 
         // @NOTE: moving into a ship
-        if ((map.set(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
-            (map.set(lat,lon).code==OCEAN && navalunit!=nullptr) ||
-            (map.set(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) || 
-            (map.set(lat,lon).code==LAND && unit->getMovementType()==OCEANTYPE)) // Allow ocean units to land
+        if ((map.cell(lat,lon).code==LAND && unit->getMovementType()==LANDTYPE) || 
+            (map.cell(lat,lon).code==OCEAN && navalunit!=nullptr) ||
+            (map.cell(lat,lon).code==OCEAN && unit->getMovementType()==OCEANTYPE) || 
+            (map.cell(lat,lon).code==LAND && unit->getMovementType()==OCEANTYPE)) // Allow ocean units to land
         {
             bool forceBreak = false;
             bool handled =
@@ -1806,13 +1818,11 @@ static int requestedQuantity(const CommandOrder& co)
 // See engine.h.  Verbatim from bunmei.
 bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon)
 {
-    // peek(), NOT map.north/south/east/west: those go through Map::operator(), which adds the
-    // viewing faction's map offset (Faction::mapoffset, shifted with 'f'/'g') because they are
-    // meant for SCREEN coordinates -- map.cpp's drawing loops. lat/lon here are the worker's
-    // REAL coordinates, so using them read tiles `offset` columns away and irrigation was
-    // refused next to a river whenever the player had scrolled the map.
-    mapcell neighbours[4] = { map.peek(lat-1,lon), map.peek(lat+1,lon),
-                              map.peek(lat,lon+1), map.peek(lat,lon-1) };
+    // World Model steps, never the Map Screen Model: lat/lon here are the worker's World
+    // coordinates; with the view offset irrigation was once refused next to a river whenever
+    // the player had scrolled the map.
+    mapcell neighbours[4] = { map.cell(map.worldStep(lat,lon,-1,0)), map.cell(map.worldStep(lat,lon,1,0)),
+                              map.cell(map.worldStep(lat,lon,0,1)), map.cell(map.worldStep(lat,lon,0,-1)) };
 
     for (auto &n : neighbours)
     {
@@ -1833,11 +1843,20 @@ void processCommandOrders()
     CommandOrder co = coordinator.pop();
     if (record) recordCommandOrder(co);
 
+    // The one door through which coordinates come into the engine (keys, clicks, AIs, remote
+    // players): an order outside the World Model (mapmodel.h) means nothing and is refused here.
+    // Orders without coordinates carry (0,0), which is always in the world.
+    if (!map.inWorld(co.parameters.latitude, co.parameters.longitude))
+    {
+        printf("Order %d refused: (%d,%d) is not a World Model coordinate.\n", (int)co.command, co.parameters.latitude, co.parameters.longitude);
+        continue;
+    }
+
     if (co.command == Command::MoveUnitTo)
     {
         if (units.find(co.parameters.spawnid) != units.end())
         {
-            printf("Lat %d Lon %d  -> (%d,%d) Land %d  Bioma  %x  \n",units[co.parameters.spawnid]->latitude,units[co.parameters.spawnid]->longitude, co.parameters.latitude,co.parameters.longitude, map.set(co.parameters.latitude,co.parameters.longitude).code, map.set(co.parameters.latitude,co.parameters.longitude).bioma);
+            printf("Lat %d Lon %d  -> (%d,%d) Land %d  Bioma  %x  \n",units[co.parameters.spawnid]->latitude,units[co.parameters.spawnid]->longitude, co.parameters.latitude,co.parameters.longitude, map.cell(co.parameters.latitude,co.parameters.longitude).code, map.cell(co.parameters.latitude,co.parameters.longitude).bioma);
 
             // Now move the unit if it is possible.
             moveUnit(units[co.parameters.spawnid],co.parameters.latitude,co.parameters.longitude);
@@ -1851,42 +1870,42 @@ void processCommandOrders()
     // and coordinator.a_u_id may already have moved on, so these run before the unit guard below.
     if (co.command == Command::BuildRoad)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildRoad();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildRoad();
         continue;
     }
     if (co.command == Command::BuildMine)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildMine();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildMine();
         continue;
     }
     if (co.command == Command::BuildIrrigation)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildIrrigation();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildIrrigation();
         continue;
     }
     if (co.command == Command::BuildRailroad)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildRailroad();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildRailroad();
         continue;
     }
     if (co.command == Command::BuildQuarry)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildQuarry();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildQuarry();
         continue;
     }
     if (co.command == Command::BuildCamp)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildCamp();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildCamp();
         continue;
     }
     if (co.command == Command::BuildDerrick)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildDerrick();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildDerrick();
         continue;
     }
     if (co.command == Command::BuildPlantation)
     {
-        map.set(co.parameters.latitude, co.parameters.longitude).buildPlantation();
+        map.cell(co.parameters.latitude, co.parameters.longitude).buildPlantation();
         continue;
     }
     if (co.command == Command::AssignWorkTileOrder)
@@ -2008,13 +2027,9 @@ void processCommandOrders()
         coordinate start(0,0);
         for (coordinate c : pickFactionStartTiles(100))
         {
-            if (!map.peek(c.lat, c.lon).isFreeLand() || findCityAt(c.lat, c.lon) != nullptr)
+            if (!map.cell(c.lat, c.lon).isFreeLand() || findCityAt(c.lat, c.lon) != nullptr)
                 continue;
-            bool occupied = false;
-            for (auto& [k, u] : units)
-                if (u->latitude == c.lat && u->longitude == c.lon)
-                    occupied = true;
-            if (occupied)
+            if (!unitsAt(c).empty())
                 continue;
             start = c;
             found = true;
@@ -2066,7 +2081,7 @@ void processCommandOrders()
         for (int lat = map.minlat; lat < map.maxlat; lat++)
             for (int lon = map.minlon; lon < map.maxlon; lon++)
             {
-                mapcell &cell = map.set(lat, lon);
+                mapcell &cell = map.cell(lat, lon);
                 if (cell.isOwnedBy(id))
                 {
                     cell.f_id_owner = FREE_LAND;
@@ -2325,7 +2340,7 @@ void processCommandOrders()
     if (co.command == Command::BuildCityOrder)
     {
         // You cannot build a city in a land CLAIMED already by another city.
-        if (!map.set(units[co.parameters.spawnid]->latitude,units[co.parameters.spawnid]->longitude).isUnassignedLand())
+        if (!map.cell(units[co.parameters.spawnid]->latitude,units[co.parameters.spawnid]->longitude).isUnassignedLand())
         {
             message(year, co.parameters.factionid, "City cannot be built here.  The land is already claimed by another city.");
             continue;       // A refused order is ignored; the rest of the queue goes on.
@@ -2375,7 +2390,7 @@ void processCommandOrders()
 
         // @FIXME: Disband the settler unit.
         Unit *settler = units[co.parameters.spawnid];
-        map.set(settler->latitude,settler->longitude).releaseOwner();
+        map.cell(settler->latitude,settler->longitude).releaseOwner();
         units.erase(co.parameters.spawnid);
         delete settler;
 
@@ -2395,7 +2410,7 @@ void processCommandOrders()
         Unit *unit = units[co.parameters.spawnid];
         sinkPassengers(unit);
         leaveShip(unit);
-        map.set(unit->latitude,unit->longitude).releaseOwner();
+        map.cell(unit->latitude,unit->longitude).releaseOwner();
         int f_id = unit->faction;
         units.erase(co.parameters.spawnid);
         delete unit;
@@ -2430,7 +2445,7 @@ void processCommandOrders()
 
             // Disbanded the same way a Settler is when it founds a city (BuildCityOrder).
             leaveShip(unit);
-            map.set(unit->latitude,unit->longitude).releaseOwner();
+            map.cell(unit->latitude,unit->longitude).releaseOwner();
             units.erase(co.parameters.spawnid);
             delete unit;
 
@@ -2451,7 +2466,7 @@ void processCommandOrders()
         }
         else
         {
-            // goTo() normalizes the target through map.adjust(), so a destination off the
+            // goTo() normalizes the target through map.worldStep(), so a destination off the
             // edge of the map wraps rather than being stored out of range.
             unit->goTo(co.parameters.latitude, co.parameters.longitude);
         }
@@ -2523,13 +2538,13 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasRoad())
+            if (map.cell(worker->latitude,worker->longitude).hasRoad())
             {
                 message(year, co.parameters.factionid, "Cannot build a road here: already built.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, ROAD, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, ROAD, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->roading(effort);
                 worker->availablemoves = 0;
 
@@ -2540,11 +2555,11 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasIrrigation())
+            if (map.cell(worker->latitude,worker->longitude).hasIrrigation())
             {
                 message(year, co.parameters.factionid, "Cannot build an irrigation here: already irrigated.");
             }
-            else if (!tileBiomaAllowsImprovement(improvementbiomarestrictions, IRRIGATION, map.set(worker->latitude,worker->longitude).bioma))
+            else if (!tileBiomaAllowsImprovement(improvementbiomarestrictions, IRRIGATION, map.cell(worker->latitude,worker->longitude).bioma))
             {
                 message(year, co.parameters.factionid, "Cannot build an irrigation here: unsuitable terrain.");
             }
@@ -2554,7 +2569,7 @@ void processCommandOrders()
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, IRRIGATION, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, IRRIGATION, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->irrigating(effort);
                 worker->availablemoves = 0;
 
@@ -2565,13 +2580,13 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasMine())
+            if (map.cell(worker->latitude,worker->longitude).hasMine())
             {
                 message(year, co.parameters.factionid, "Cannot build a mine here: already built.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, MINE, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, MINE, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->mining(effort);
                 worker->availablemoves = 0;
 
@@ -2582,13 +2597,13 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasRailroad())
+            if (map.cell(worker->latitude,worker->longitude).hasRailroad())
             {
                 message(year, co.parameters.factionid, "Cannot build a railroad here: already built.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, RAILROAD, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, RAILROAD, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->railroading(effort);
                 worker->availablemoves = 0;
 
@@ -2599,17 +2614,17 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasQuarry())
+            if (map.cell(worker->latitude,worker->longitude).hasQuarry())
             {
                 message(year, co.parameters.factionid, "Cannot build a quarry here: already built.");
             }
-            else if (!tileHasRequiredResource(improvementresources, QUARRY, map.set(worker->latitude,worker->longitude).resource))
+            else if (!tileHasRequiredResource(improvementresources, QUARRY, map.cell(worker->latitude,worker->longitude).resource))
             {
                 message(year, co.parameters.factionid, "Cannot build a quarry here: no marble.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, QUARRY, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, QUARRY, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->quarrying(effort);
                 worker->availablemoves = 0;
 
@@ -2620,17 +2635,17 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasCamp())
+            if (map.cell(worker->latitude,worker->longitude).hasCamp())
             {
                 message(year, co.parameters.factionid, "Cannot build a camp here: already built.");
             }
-            else if (!tileHasRequiredResource(improvementresources, CAMP, map.set(worker->latitude,worker->longitude).resource))
+            else if (!tileHasRequiredResource(improvementresources, CAMP, map.cell(worker->latitude,worker->longitude).resource))
             {
                 message(year, co.parameters.factionid, "Cannot build a camp here: no doe, game or seal.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, CAMP, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, CAMP, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->camping(effort);
                 worker->availablemoves = 0;
 
@@ -2641,17 +2656,17 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasDerrick())
+            if (map.cell(worker->latitude,worker->longitude).hasDerrick())
             {
                 message(year, co.parameters.factionid, "Cannot build a derrick here: already built.");
             }
-            else if (!tileHasRequiredResource(improvementresources, DERRICK, map.set(worker->latitude,worker->longitude).resource))
+            else if (!tileHasRequiredResource(improvementresources, DERRICK, map.cell(worker->latitude,worker->longitude).resource))
             {
                 message(year, co.parameters.factionid, "Cannot build a derrick here: no oil.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, DERRICK, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, DERRICK, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->derricking(effort);
                 worker->availablemoves = 0;
 
@@ -2662,17 +2677,17 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.set(worker->latitude,worker->longitude).hasPlantation())
+            if (map.cell(worker->latitude,worker->longitude).hasPlantation())
             {
                 message(year, co.parameters.factionid, "Cannot build a plantation here: already built.");
             }
-            else if (!tileHasRequiredResource(improvementresources, PLANTATION, map.set(worker->latitude,worker->longitude).resource))
+            else if (!tileHasRequiredResource(improvementresources, PLANTATION, map.cell(worker->latitude,worker->longitude).resource))
             {
                 message(year, co.parameters.factionid, "Cannot build a plantation here: no grapes, sugar, tobacco or cotton.");
             }
             else
             {
-                int effort = getImprovementEffort(improvementeffort, PLANTATION, map.set(worker->latitude,worker->longitude).bioma);
+                int effort = getImprovementEffort(improvementeffort, PLANTATION, map.cell(worker->latitude,worker->longitude).bioma);
                 worker->planting(effort);
                 worker->availablemoves = 0;
 
@@ -3075,12 +3090,11 @@ void reSetCities()
         factions[c->faction]->pop += c->getCityPop();
         c->noDefense(); // Set the city as defenseless, and then check if there are units defending it.
 
-        for(auto& [k, u] : units)
+        for (Unit* u : unitsAt(c->getCoordinate()))
         {
             // Only units of the city's own faction that can actually fight defend the city:
             // a settler (defense 0) cannot hold a city, it is captured with it.
-            if (u->latitude == c->latitude && u->longitude == c->longitude &&
-                u->faction == c->faction && u->getDefense() > 0)
+            if (u->faction == c->faction && u->getDefense() > 0)
             {
                 c->setDefense();
                 break;
@@ -3090,7 +3104,7 @@ void reSetCities()
         // @FIXME: This is a workaround
         if (!c->workingOn(0,0))
         {
-            map.set(c->latitude+0, c->longitude+0).setCityOwnership(c->faction, c->id);
+            map.cell(c->latitude, c->longitude).setCityOwnership(c->faction, c->id);
         }
         c->deAssignWorkingTile();
 

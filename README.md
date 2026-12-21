@@ -106,9 +106,42 @@ The standard map size is 72x48.
 
 Latitud determines the relation to the equator, increasing towards south. Longitud are the meridians, increasing towards east.  (Zero, Zero) is the center of the scren.  But, the map can be shifted sideways on the screen, moving the zero,zero position. The northern and sourthern part of the map work like in a Oblate Spheroid, so going north from longitud L at the top, means coming from the north at longitud -L, symmetric in relation to the zero meridian.  Of course as long as is possible to make the movement according to the unit.  This can change sea warfare.  The map generation system depends on the size map and currently the generation procedure is very rough.
 
+### Coordinate Models
+
+There are three coordinate models.  Each one has its own arithmetic and they are never mixed.
+
+**World Model** (lat,lon).  This is the world as the player sees it on the top left minimap: (0,0) is
+the centre of the world.  Latitude grows towards the south and longitude towards the east.  For the
+standard 72x48 map, lat goes from -24 to 23 and lon from -36 to 35.  Every (lat,lon) of the game
+engine is in the World Model, and a coordinate outside these bounds has no meaning: the engine
+refuses or stops on it, it never fixes it silently.
+
+The arithmetic of the World Model is spheroidal:
+- Moving east from the last meridian comes back on the first one: (0,35) -> (0,-36).
+- Moving past a pole stays on the last row and mirrors the longitude around the zero meridian:
+  longitude L becomes -L-1.  Moving south from (23,-23) arrives at (23,22).
+
+All arithmetic on World Model coordinates (a neighbour tile, a step, a path) goes through this rule
+and nothing else.
+
+**Map Screen Model**.  How the map is laid out to be drawn: the World Model shifted by the view
+offset, so that map (0,0) is where the map is centred on the screen.  The player can shift the map
+sideways (meridians) and the zero meridian moves with it.  Converting from World to Map Screen and
+back is the only way to go from one model to the other.
+
+**Screen Model**.  Pixels and zoom level.  It is handled by the renderer (GLSL), outside the game
+engine.
+
+Rules:
+- Units, cities, orders (CommandOrders), savegames and AIs only use World Model coordinates.  An order
+  that brings a coordinate outside the World Model is refused.
+- What stands on a tile (units, a city) is asked to the engine by its World Model coordinate, never
+  by comparing coordinates by hand.
+- Only drawing and the mouse use the Map Screen Model.
+
 ## Map Naming
 
-First discoverers can name geographical features.  For instance a lonely mountain in the middle of a plain, must have a name.  Civilizations are connected to their land, and naming is a way to establish that connection. @TODO
+First discoverers can name geographical features and that goes into the map for all the factions.  For instance a lonely mountain in the middle of a plain, must have a name.  Civilizations are connected to their land, and naming is a way to establish that connection. @TODO
 
 ## Civilizations and Factions
 
@@ -170,6 +203,8 @@ So,
 - **Open Borders**: this flag determines if the movement can be executed or not, i.e. if the unit invading a foreign land tile (owned by a another faction) if that can be done or not.  If the flag is false it is a place where the unit cannot move and should be excluded from the tree traversal algorithms.
 - **Land Seizure**: this flag determines what happen when an enemy unit moves into an enemy tile.  If this flag is true, it means that the invading unit captures the tile and change the ownership.  So a city will loose access to this working tile and should assign by the default assignment algorithm a different one.
 
+@TODO: What to do when the diplomacy status change but the units are around for instance across enemy lines !
+
 ## Science
 
 Instead of selecting what scientific advance do you seek, you can invest research points into things that you already know.  The science tree connects all the different discoveries with a sigmoid weighted linear activation.  For instance, investing in Alphabet and Mathematics may lead to the discovery of Astronomy.  But it doesn't really make sense to invest in what you already do not know (like other games like this do).  So the idea is have like a multilayered neural network where the each node correspond to a concrete scientific discovery and the sigmoid function depends on weights that are increased as long as they are invested.  This will produce the triggering of each one of the discoveries, which now will look more random and it will depend on what do you invest.  
@@ -226,9 +261,10 @@ The discovery of a technology or other achievements enable unit productions or r
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
 | Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
-| Electronics | `0x2F` | Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Electronics | `0x2F` | Industrialization (0.3), Physics (0.7), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
 | Computers | `0x30` | Electronics (0.8), Education (0.2) |
 | Robotics | `0x31` | Electronics (0.3), Computers (0.7) |
+| Artificial Intelligence | `0x32` | Electronics (0.3), Computers (0.7) |
 
 ## Units
 
@@ -761,12 +797,20 @@ The AI needs:
 - Decide diplomacy according to the general plan.
 - Change general Tax balance according to the general plan.
 
+# Multiplayer
+
+- The server game works with the '-server' keyword.  A user can play on the server as it is right now.
+- Peers connect using SSL with client certificate (with selfsigned certificates now). (linking with OpenSSL).
+- The game state is the same as the savegame serialization.
+- The serialization is transmitted each turn to all the connected civilizations.  This happens each time a civ completes its turn and activeFaction moves to the next.
+- Each command issued from the remote civilization is transmitted to the server
+
 
 # Game Engine Mechanics
 
 - When a city is built it assigns the tiles to maximize food production.
 - A city can be built anywhere.
-
+- When a civilization discovers 'Artificial Intelligence' it connects to an orchestator and can delegate their control directly to a LLM model through the ochestator.
 
 
 # Remaining Open Questions without resolution (will be resolved in the future)

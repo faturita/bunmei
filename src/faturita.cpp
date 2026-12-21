@@ -281,7 +281,7 @@ void faturitaPlayerMoveUnits()
                     }
                     else
                     {
-                        coordinate c = map.adjust(unit->latitude, unit->longitude, dlat, dlon);
+                        coordinate c = map.worldStep(unit->latitude, unit->longitude, dlat, dlon);
 
                         CommandOrder co;
                         co.command = Command::MoveUnitTo;

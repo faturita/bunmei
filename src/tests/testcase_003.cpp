@@ -130,7 +130,7 @@ int TestCase_003::check(int year)
         REQUIRE(s1->getSubType() == UNIT_SETTLER && w->getSubType() == UNIT_WARRIOR && s2->getSubType() == UNIT_SETTLER, "starting units must be Settler, Warrior, Settler");
         REQUIRE(s1->getCoordinate() == w->getCoordinate() && s1->getCoordinate() == s2->getCoordinate(), "the 3 units must share the start tile");
 
-        mapcell &cell = map.peek(s1->latitude, s1->longitude);
+        mapcell &cell = map.cell(s1->latitude, s1->longitude);
         REQUIRE(cell.code == LAND, "the start tile must be LAND");
         REQUIRE(cell.getOwnedBy() == f->id, "the start tile must be owned by its faction");
         REQUIRE(tiles_used.insert({s1->latitude, s1->longitude}).second, "two factions must not start on the same tile");
@@ -148,7 +148,7 @@ int TestCase_003::check(int year)
     std::set<std::pair<int,int>> distinct;
     for (coordinate c : many)
     {
-        REQUIRE(map.peek(c.lat, c.lon).code == LAND, "pickFactionStartTiles must give LAND tiles");
+        REQUIRE(map.cell(c.lat, c.lon).code == LAND, "pickFactionStartTiles must give LAND tiles");
         distinct.insert({c.lat, c.lon});
     }
     REQUIRE(!many.empty() && distinct.size() == many.size() && many.size() < 100000, "pickFactionStartTiles must give distinct tiles, capped at the land");

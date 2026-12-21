@@ -77,7 +77,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon, bool clai
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
     if (claim)
-        map.set(lat,lon).setOwnedBy(faction);
+        map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -90,13 +90,13 @@ void TestCase_029::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Aztec")));
@@ -112,7 +112,7 @@ void TestCase_029::init()
     diplomacy[aztecs][romans].setStatus(FOE);
     diplomacy[romans][aztecs].setStatus(FOE);
 
-    map.set(0,1).setCityOwnership(aztecs, 99);          // Worked by an Aztec city.
+    map.cell(0,1).setCityOwnership(aztecs, 99);          // Worked by an Aztec city.
 
     warrior = placeUnit<Warrior>(aztecs, 0, 0);
     settler = placeUnit<Settler>(aztecs, 2, 0);
@@ -136,7 +136,7 @@ int TestCase_029::check(int tick)
 {
     if (tick == 50)
     {
-        REQUIRE(map.set(0,1).isOwnedBy(aztecs), "setup: the Worker's tile is Aztec");
+        REQUIRE(map.cell(0,1).isOwnedBy(aztecs), "setup: the Worker's tile is Aztec");
 
         // ---- A ----
         REQUIRE(findPath(units[settler], 0, 1).empty(), "a Settler has no path onto a tile where a Roman stands");
@@ -168,7 +168,7 @@ int TestCase_029::check(int tick)
         REQUIRE(units.find(worker) == units.end() || units[worker]->isDying(),
                 "the Aztec Warrior destroys the Roman Worker on Aztec land");
         REQUIRE(w->latitude == 0 && w->longitude == 1, "the Warrior takes the tile");
-        REQUIRE(map.set(0,1).isOwnedBy(aztecs), "the tile stays Aztec");
+        REQUIRE(map.cell(0,1).isOwnedBy(aztecs), "the tile stays Aztec");
 
         Unit *s = units[settler];
         REQUIRE(s->latitude == 2 && s->longitude == 1, "the Settler walks into its own city");
@@ -178,7 +178,7 @@ int TestCase_029::check(int tick)
     }
     if (phase == 2 && units.find(worker) == units.end())
     {
-        REQUIRE(map.set(0,1).isOwnedBy(aztecs), "the tile stays Aztec after the Worker is removed");
+        REQUIRE(map.cell(0,1).isOwnedBy(aztecs), "the tile stays Aztec after the Worker is removed");
 
         printf("TC029: no path onto the enemy guest for a Settler; the Warrior destroys it and holds the tile; the Settler enters its own city.\n");
         haspassed = true;

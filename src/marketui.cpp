@@ -55,7 +55,7 @@ std::unordered_map<int,int> getShippableStockForFaction(int faction_id)
     for (auto& [k, city] : cities)
     {
         // Same "is this city visible to the viewing faction" test drawUnits() uses (REAL coordinates).
-        if (!map.peek(city->latitude, city->longitude).isVisible(faction_id))
+        if (!map.cell(city->latitude, city->longitude).isVisible(faction_id))
             continue;
 
         for (int id : ALL_COMMODITIES_AND_MFGGOODS) total[id] += city->resources[id];

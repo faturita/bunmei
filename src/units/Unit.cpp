@@ -121,9 +121,10 @@ MOVEMENT_TYPE Unit::getMovementType()
 
 void Unit::goTo(int lat, int lon)
 {
-    // Normalize the target into real map coordinates (the spheroid wraps),
-    // so pathfinding lookups and arrived() compare against the same values.
-    coordinate c = map.adjust(lat,lon,0,0);
+    // The target is a World Model tile (processCommandOrders() refuses anything else), so
+    // pathfinding lookups and arrived() compare against the same values.
+    assert(map.inWorld(lat,lon) || !"Unit::goTo(): the target is not a World Model coordinate");
+    coordinate c(lat,lon);
     printf("GoTo: Target (Lat,Lon)=(%d, %d)\n",c.lat,c.lon);
     autoMode = true;
     target = c;
@@ -191,6 +192,8 @@ float Unit::getDefense()
 
 void Unit::update(int newlat, int newlon)
 {
+    assert(map.inWorld(newlat,newlon) || !"Unit::update(): not a World Model coordinate");
+
     oldlatitude = latitude;
     oldlongitude = longitude;
 

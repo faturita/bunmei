@@ -173,7 +173,7 @@ void openCommerceScreen()
     // Same placement/centering as openCityScreen(): pan the map so the traded city is at
     // screen centre, then draw the panel around the city (REAL coordinates here: the
     // renderer applies the map offset).
-    coordinate c = map.to_screen(city->latitude, city->longitude);
+    MapScreenCoordinate c = map.worldToMap(coordinate(city->latitude, city->longitude));
     centermapinmap(c.lat, c.lon);
     drawCommerceScreen(city->latitude, city->longitude, city);
 }

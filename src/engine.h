@@ -54,7 +54,7 @@ void chooseResearch(int factionId, bool force = false);
 // Irrigation needs a water source on one of the four orthogonal neighbours of (lat,lon): a
 // RIVER tile (any variant, estuaries included), a LAKE, an OASIS resource, or a tile that is
 // already irrigated (irrigation extends as a network). lat/lon are REAL map coordinates --
-// the neighbours are read with map.peek(), never the screen-space map.north/south/east/west,
+// the neighbours are read with map.cell(), never the screen-space map.north/south/east/west,
 // which would add the viewing faction's map offset.
 bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon);
 
@@ -160,6 +160,9 @@ void spreadCulture();
 
 int getNextCityId();
 City* findCityAt(int lat, int lon);
+// Every unit standing on a World Model tile (passengers aboard a ship there included), in the
+// order of the units table.  THE question "who is here": never compare positions by hand.
+std::vector<Unit*> unitsAt(coordinate c);
 
 // What a city gains this turn of COINS / SCIENCE / CULTURE by converting its TRADE at the
 // faction's fundamental rates (0 for any other resource). Add it to getProductionRate() --

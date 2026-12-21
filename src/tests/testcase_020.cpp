@@ -93,7 +93,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -109,16 +109,16 @@ void TestCase_020::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
         }
-    map.set(1,1).buildRoad();
-    map.set(1,2).buildRoad();
-    map.set(2,2).buildIrrigation();
+    map.cell(1,1).buildRoad();
+    map.cell(1,2).buildRoad();
+    map.cell(2,2).buildIrrigation();
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
     factions.push_back(createFaction(findFactionDefinition("Romans")));
@@ -135,7 +135,7 @@ void TestCase_020::init()
 
     for (int lat = -4; lat <= 4; lat++)
         for (int lon = -4; lon <= 4; lon++)
-            map.set(lat,lon).setVisible(vikings);
+            map.cell(lat,lon).setVisible(vikings);
 
     City *k = new City(&map, vikings, getNextCityId(), 0, 0);
     k->setName("Kattegat");
@@ -232,11 +232,11 @@ int TestCase_020::check(int tick)
         REQUIRE(!readSaveGame("saves/tc020_bad.sav", data, info), "a savegame with one byte changed is refused");
 
         // ---- C ----
-        map.set(1,1).improvements = 0;
-        map.set(5,5) = mapcell(OCEAN);
+        map.cell(1,1).improvements = 0;
+        map.cell(5,5) = mapcell(OCEAN);
         loadMap("saves/tc020.map");
-        REQUIRE(map.peek(1,1).hasRoad() && map.peek(5,5).code == LAND && map.peek(2,2).hasIrrigation(), "loadMap puts back the saved tiles");
-        REQUIRE(map.peek(3,3).isVisible(vikings) && !map.peek(6,6).isVisible(vikings), "the fog of war comes back with the map");
+        REQUIRE(map.cell(1,1).hasRoad() && map.cell(5,5).code == LAND && map.cell(2,2).hasIrrigation(), "loadMap puts back the saved tiles");
+        REQUIRE(map.cell(3,3).isVisible(vikings) && !map.cell(6,6).isVisible(vikings), "the fog of war comes back with the map");
 
         // ---- D ----
         units.clear();
@@ -244,7 +244,7 @@ int TestCase_020::check(int tick)
         factions.clear();
         dee.clear();
         year = 0;
-        map.set(1,2).improvements = 0;
+        map.cell(1,2).improvements = 0;
         loadMap("saves/tc020.sav.map");
         // gamekernel.cpp:loadWorldModelling()'s reads, in its order (the testcase build links
         // tester.cpp instead of gamekernel.cpp; the -loadgame path itself is run by the simulator).
@@ -279,7 +279,7 @@ int TestCase_020::check(int tick)
         if (!cargo.empty()) { r0 = cargo[0]->getId(); amount = dynamic_cast<Resource*>(cargo[0])->amount; }
         REQUIRE(r0 == iron && amount == 30, "the Wagon still carries its 30 iron");
         REQUIRE(units[settler]->isAuto() && units[settler]->target.lat == 4 && units[settler]->target.lon == -4, "the Settler still goes where it was going");
-        REQUIRE(map.peek(1,2).hasRoad(), "the savegame's own map comes back with it");
+        REQUIRE(map.cell(1,2).hasRoad(), "the savegame's own map comes back with it");
         REQUIRE(dee.verifyDep(worldContext(), 0x30) && dee.verifyDep(factionContext(vikings), 0x31), "the dependency codes come back");
         REQUIRE(factions[vikings]->gvt == GOVERNMENT_MONARCHY && dee.verifyDep(factionContext(vikings), GOVT_MONARCHY) && !dee.verifyDep(factionContext(vikings), GOVT_DESPOTISM), "the Vikings are still a Monarchy");
         REQUIRE(factions[romans]->gvt == GOVERNMENT_DESPOTISM && dee.verifyDep(factionContext(romans), GOVT_DESPOTISM), "a faction saved without a government perk gets Despotism");

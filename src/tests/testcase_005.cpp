@@ -44,8 +44,8 @@ static char findMoveKey(Unit *u, float maxcost, coordinate &target)
 {
     for (const MoveKey &k : MOVEKEYS)
     {
-        coordinate t = map.displacement(u->latitude, u->longitude, k.dlat, k.dlon);
-        if (map.peek(t.lat, t.lon).code != LAND) continue;
+        coordinate t = map.worldStep(u->latitude, u->longitude, k.dlat, k.dlon);
+        if (map.cell(t.lat, t.lon).code != LAND) continue;
         if (travelCost(u->latitude, u->longitude, t.lat, t.lon) > maxcost) continue;
         target = t;
         return k.key;
@@ -103,8 +103,8 @@ void TestCase_005::init()
         bool ok = false;
         for (const MoveKey &k : MOVEKEYS)
         {
-            coordinate t = map.displacement(starts[0].lat, starts[0].lon, k.dlat, k.dlon);
-            if (map.peek(t.lat, t.lon).code == LAND && travelCost(starts[0].lat, starts[0].lon, t.lat, t.lon) <= 1.0f) ok = true;
+            coordinate t = map.worldStep(starts[0].lat, starts[0].lon, k.dlat, k.dlon);
+            if (map.cell(t.lat, t.lon).code == LAND && travelCost(starts[0].lat, starts[0].lon, t.lat, t.lon) <= 1.0f) ok = true;
         }
         if (ok) break;
     }
@@ -143,7 +143,7 @@ int TestCase_005::check(int tick)
         REQUIRE(key != 0, "no affordable LAND neighbour for the active unit (map too small?)");
         U = u->id; from = u->getCoordinate(); movesBefore = u->availablemoves;
         cost = travelCost(from.lat, from.lon, to.lat, to.lon);
-        ownersBefore = map.peek(from.lat, from.lon).owners;
+        ownersBefore = map.cell(from.lat, from.lon).owners;
         handleKeypress(key, 0, 0);
         phase = 1;
         return 0;
@@ -153,11 +153,11 @@ int TestCase_005::check(int tick)
         Unit *u = units[U];
         REQUIRE(u->getCoordinate() == to, "the key must move the active unit to the neighbour tile");
         REQUIRE(fabsf(u->availablemoves - (movesBefore - cost)) < 1e-4, "the move must cost travelCost() moves");
-        REQUIRE(map.peek(from.lat, from.lon).owners == ownersBefore-1, "the unit must release its share of the old tile");
-        REQUIRE(map.peek(to.lat, to.lon).isOwnedBy(human), "the unit must own the tile it moved onto");
+        REQUIRE(map.cell(from.lat, from.lon).owners == ownersBefore-1, "the unit must release its share of the old tile");
+        REQUIRE(map.cell(to.lat, to.lon).isOwnedBy(human), "the unit must own the tile it moved onto");
         for (int dlat=-1; dlat<=1; dlat++)
             for (int dlon=-1; dlon<=1; dlon++)
-                REQUIRE(map.peek(to.lat+dlat, to.lon+dlon).isVisible(human), "the moved unit must reveal around it");
+                REQUIRE(map.cell(map.worldStep(to.lat, to.lon, dlat, dlon)).isVisible(human), "the moved unit must reveal around it");
         REQUIRE(year == -4000, "the turn must not end while units have moves");
 
         // Tab: the next movable unit, at once (no command).
@@ -184,7 +184,7 @@ int TestCase_005::check(int tick)
         S = w->id;
 
         // Click the centre of the window with the camera on that unit's tile.
-        coordinate sc = map.to_screen(w->latitude, w->longitude);
+        MapScreenCoordinate sc = map.worldToMap(w->getCoordinate());
         centermapinmap(sc.lat, sc.lon);
         coordinate cc = getCurrentCenter();
         REQUIRE(cc == w->getCoordinate(), "getCurrentCenter must be the REAL tile at the centre");
@@ -275,7 +275,7 @@ int TestCase_005::check(int tick)
         REQUIRE(year == -3999 + pendingYears, "space must end the human turn and the year must advance");
         Unit *s = units[S];
         REQUIRE(!s->hasPendingMove() && s->getCoordinate() == to, "the pending move must complete at the end of year when the debt is paid");
-        REQUIRE(map.peek(to.lat, to.lon).isOwnedBy(human) && map.peek(to.lat, to.lon).isVisible(human), "the completed move owns and reveals its tile");
+        REQUIRE(map.cell(to.lat, to.lon).isOwnedBy(human) && map.cell(to.lat, to.lon).isVisible(human), "the completed move owns and reveals its tile");
 
         printf("TC005: move, Tab, fortify, click, auto end of turn, space, pending move (cost %.1f, %d year(s)); year %d.\n", cost, pendingYears, year);
         haspassed = true;

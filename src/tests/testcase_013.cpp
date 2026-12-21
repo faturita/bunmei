@@ -90,7 +90,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -105,15 +105,15 @@ void TestCase_013::init()
 
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
-            map.set(lat,lon) = mapcell(OCEAN);
+            map.cell(lat,lon) = mapcell(OCEAN);
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
         {
-            map.set(lat,lon) = mapcell(LAND);
-            map.set(lat,lon).bioma = GRASSLAND;
+            map.cell(lat,lon) = mapcell(LAND);
+            map.cell(lat,lon).bioma = GRASSLAND;
             for (int r : ALL_CORE_RESOURCES)
-                map.set(lat,lon).addResourceProductionRate((r == FOOD || r == SHIELDS || r == TRADE) ? 2 : 0);
-            map.set(lat,lon).setVisible(0);
+                map.cell(lat,lon).addResourceProductionRate((r == FOOD || r == SHIELDS || r == TRADE) ? 2 : 0);
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -154,7 +154,7 @@ static int ownedBy(int f)
     int n = 0;
     for (int lat = -8; lat <= 8; lat++)
         for (int lon = -8; lon <= 8; lon++)
-            if (map.peek(lat,lon).isOwnedBy(f)) n++;
+            if (map.cell(lat,lon).isOwnedBy(f)) n++;
     return n;
 }
 
@@ -273,14 +273,14 @@ int TestCase_013::check(int tick)
         City *c = cities[cityid];
         for (int lat = -3; lat <= 3; lat++)
             for (int lon = -3; lon <= 3; lon++)
-                map.set(lat,lon).setResourceProductionRate(FOOD, 0);
+                map.cell(lat,lon).setResourceProductionRate(FOOD, 0);
         c->setCityPop(1);
         c->deAssignWorkingTile();
         c->resources[FOOD] = 0;
         std::string name = c->name;
         endOfYear();
         REQUIRE(cities.empty() && posted(name + " has been abandoned."), "a pop 1 city without food is abandoned");
-        REQUIRE(!map.peek(0,0).belongsToCity(vikings, cityid), "the abandoned city's tile is released");
+        REQUIRE(!map.cell(0,0).belongsToCity(vikings, cityid), "the abandoned city's tile is released");
 
         // ---- F ----
         CommandOrder co;

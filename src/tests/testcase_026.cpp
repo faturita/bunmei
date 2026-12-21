@@ -84,7 +84,7 @@ template <class T> static int placeUnit(int faction, int lat, int lon)
     u->faction = faction;
     u->availablemoves = u->getUnitMoves();
     units[u->id] = u;
-    map.set(lat,lon).setOwnedBy(faction);
+    map.cell(lat,lon).setOwnedBy(faction);
     return u->id;
 }
 
@@ -93,7 +93,7 @@ static int placeCity(int faction, int lat, int lon, const char *name)
     City *c = new City(&map, faction, getNextCityId(), lat, lon);
     c->setName(name);
     cities[c->id] = c;
-    map.set(lat,lon).setCityOwnership(faction, c->id);
+    map.cell(lat,lon).setCityOwnership(faction, c->id);
     return c->id;
 }
 
@@ -107,8 +107,8 @@ void TestCase_026::init()
     for (int lat = map.minlat; lat < map.maxlat; lat++)
         for (int lon = map.minlon; lon < map.maxlon; lon++)
         {
-            map.set(lat,lon) = mapcell((abs(lat) <= 8 && abs(lon) <= 8) ? LAND : OCEAN);
-            map.set(lat,lon).setVisible(0);
+            map.cell(lat,lon) = mapcell((abs(lat) <= 8 && abs(lon) <= 8) ? LAND : OCEAN);
+            map.cell(lat,lon).setVisible(0);
         }
 
     factions.push_back(createFaction(findFactionDefinition("Vikings")));
@@ -231,7 +231,7 @@ int TestCase_026::check(int tick)
     {
         REQUIRE(gone(boatC) && posted("1 unit has been lost.") == 1, "an empty ship is one unit; the one in port is not told");
         REQUIRE(gone(boatD) && !gone(d1) && !units[d1]->isSentry() && shipCarrying(units[d1]) == nullptr, "in its own port the passenger survives, awake");
-        REQUIRE(map.set(0,8).isOwnedBy(vikings), "and the city keeps its tile");
+        REQUIRE(map.cell(0,8).isOwnedBy(vikings), "and the city keeps its tile");
 
         printf("TC026: sunk at sea, against a city, empty, in port, disbanded.\n");
         haspassed = true;
