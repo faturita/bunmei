@@ -3134,3 +3134,13 @@ void capResources(City* c)
             c->resources[r_id] = cap;
     }
 }
+
+void noFogForAll()
+{
+    for(int lat=map.minlat;lat<map.maxlat;lat++)
+        for (int lon=map.minlon;lon<map.maxlon;lon++)
+        {
+            for (auto& f : factions)
+                map.cell(lat,lon).setVisible(f->id);
+        }    
+}

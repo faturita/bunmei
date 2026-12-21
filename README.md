@@ -804,6 +804,8 @@ The AI needs:
 - The game state is the same as the savegame serialization.
 - The serialization is transmitted each turn to all the connected civilizations.  This happens each time a civ completes its turn and activeFaction moves to the next.
 - Each command issued from the remote civilization is transmitted to the server
+- On the client side, a remote player can play the game remotely using '-client'.
+- By using the remote client approach, 
 
 
 # Game Engine Mechanics

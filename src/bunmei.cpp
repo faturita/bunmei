@@ -303,12 +303,7 @@ void setupWorldModelling()
     updateFogOfWar();
 
     if (nofog)
-        for(int lat=map.minlat;lat<map.maxlat;lat++)
-            for (int lon=map.minlon;lon<map.maxlon;lon++)
-            {
-                for (auto& f : factions)
-                    map.cell(lat,lon).setVisible(f->id);
-            }
+        noFogForAll();
 
     // @NOTE: The world as this run starts it, before any command: saves/initmatch.sav plus the
     // commands in saves/match.log (also started over every run) replay the whole match.

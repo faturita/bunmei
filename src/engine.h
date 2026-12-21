@@ -197,4 +197,6 @@ void reSetCities();
 // Commodities and manufactured goods are capped per city (300, more with storage perks).
 void capResources(City* c);
 
+void noFogForAll();
+
 #endif // ENGINE_H

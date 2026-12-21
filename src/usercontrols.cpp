@@ -60,6 +60,14 @@ void handleKeypress(unsigned char key, int x, int y) {
         {
 
             // bunmei's six commands, verbatim.
+            if (controller.str.find("/help")!=std::string::npos)
+            {
+                message(year, coordinator.a_f_id, "Available commands: /savemap, /save, /newciv, /fundamental");
+            } else
+            if (controller.str.find("/nofog")!=std::string::npos)
+            {
+                noFogForAll();
+            } else
             if (controller.str.find("/savemap")!=std::string::npos)
             {
                 // /savemap mapnamefile  ->  saves/mapnamefile.map
