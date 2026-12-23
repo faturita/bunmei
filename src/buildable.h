@@ -58,7 +58,17 @@ enum BuildableId {
     BUILDABLE_DEPOT        = 46,
     BUILDABLE_FACTORY      = 47,
     BUILDABLE_OBSERVATORY  = 48,
-    BUILDABLE_ARMORY       = 49
+    BUILDABLE_ARMORY       = 49,
+    BUILDABLE_FORGE        = 50,
+    BUILDABLE_ROLLINGHOUSE     = 51,
+    BUILDABLE_PROCESSINGPLANT  = 52,
+    BUILDABLE_TEXTILEMILL      = 53,
+    BUILDABLE_STEELWORKS       = 54,
+    BUILDABLE_ASSEMBLYPLANT    = 55,
+    BUILDABLE_OILREFINERY      = 56,
+    BUILDABLE_PHARMA           = 57,
+    BUILDABLE_SEMICONDUCTORFAB = 58,
+    BUILDABLE_GIGAFACTORY      = 59
 };
 
 class BuildableFactory {
@@ -76,6 +86,11 @@ public:
     virtual std::vector<int> getDependencyCodes() {
         return dependencyCodes;
     }
+    // City perks (codes.h, City Level) the city itself must hold, e.g. a Factory needs the
+    // Forge's SHIELD_SURPLUS_CODE. Checked against cityContext(), not the faction.
+    std::vector<int> getCityDependencyCodes() {
+        return cityDependencyCodes;
+    }
     // How much of a resource this buildable needs, 0 if none.  Every resource of an OR
     // recipe (iron OR copper) carries its own amount; fullfillment() picks among them.
     int getRequiredAmount(int resourceId) {
@@ -85,9 +100,13 @@ public:
 protected:
     int id = BUILDABLE_NONE;
     std::vector<int> dependencyCodes;
+    std::vector<int> cityDependencyCodes;
     std::unordered_map<int, int> requiredAmounts;
     void addDependencyCode(int codeId) {
         dependencyCodes.push_back(codeId);
+    }
+    void addCityDependencyCode(int codeId) {
+        cityDependencyCodes.push_back(codeId);
     }
     void addRequiredAmount(int resourceId, int amount) {
         requiredAmounts[resourceId] = amount;

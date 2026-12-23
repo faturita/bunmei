@@ -49,6 +49,18 @@
 #include "buildings/Factory.h"
 #include "buildings/Observatory.h"
 #include "buildings/Armory.h"
+#include "buildings/Forge.h"
+#include "buildings/Warehouse.h"
+#include "buildings/Depot.h"
+#include "buildings/RollingHouse.h"
+#include "buildings/ProcessingPlant.h"
+#include "buildings/TextileMill.h"
+#include "buildings/Steelworks.h"
+#include "buildings/AssemblyPlant.h"
+#include "buildings/OilRefinery.h"
+#include "buildings/Pharma.h"
+#include "buildings/SemiconductorFab.h"
+#include "buildings/Gigafactory.h"
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
@@ -424,6 +436,13 @@ City* factionTreasury(int faction_id)
     return firstCity;
 }
 
+int cityPerkProductionBonus(City* city, int r_id)
+{
+    if (r_id == SHIELDS && dee.verifyDep(cityContext(city->id), SHIELD_SURPLUS_CODE))
+        return city->getProductionRate(SHIELDS) / 2;    // +50% shields (Forge)
+    return 0;
+}
+
 // The bulk of a city's COINS, SCIENCE and CULTURE is its TRADE converted by the faction's
 // fundamental rates (the /fundamental command), which endOfYear() does once a year: it
 // doubles the trade first if the city has the TRADE_SURPLUS perk, then splits it coins /
@@ -583,7 +602,7 @@ void endOfYear()
         // Go through all the map locations and gather all the resources.
         for(int r_id : ALL_CORE_RESOURCES)
         {
-            c->resources[r_id] += c->getProductionRate(r_id);
+            c->resources[r_id] += c->getProductionRate(r_id) + cityPerkProductionBonus(c, r_id);
         }
 
         // Commodities: gathered from every special resource within range regardless of
@@ -2954,7 +2973,11 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             // Buildings
             new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
             new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
-            new ObservatoryFactory(), new ArmoryFactory()
+            new ObservatoryFactory(), new ArmoryFactory(),   new ForgeFactory(),
+            new WarehouseFactory(),  new DepotFactory(),
+            new RollingHouseFactory(), new ProcessingPlantFactory(), new TextileMillFactory(),
+            new SteelworksFactory(),  new AssemblyPlantFactory(), new OilRefineryFactory(),
+            new PharmaFactory(),      new SemiconductorFabFactory(), new GigafactoryFactory()
         };
 
         for (BuildableFactory* bf : all)
@@ -3003,6 +3026,8 @@ void populateCityBuildables(City* city)
     {
         if (!dee.verifyDepAll(factionContext(city->faction), buildableFactory->getDependencyCodes()))
             continue;
+        if (!dee.verifyDepAll(cityContext(city->id), buildableFactory->getCityDependencyCodes()))
+            continue;
 
         // Buildings can only be built once per city (units have no such limit, and
         // city->buildings only ever holds Buildings, never Units, so this check is a
@@ -3024,6 +3049,42 @@ void populateCityBuildables(City* city)
 
 }
 
+std::vector<int> buildingInputs(City* c, Building* building, bool& enough)
+{
+    std::vector<int> chosen;
+    std::vector<int> alternatives = building->getAlternativeInputs();
+    enough = true;
+
+    // @NOTE: Inputs are commodities or mfg goods (an Armory turns tools into guns).
+    std::vector<int> inputs(std::begin(ALL_COMMODITIES), std::end(ALL_COMMODITIES));
+    inputs.insert(inputs.end(), std::begin(ALL_MFG_GOODS), std::end(ALL_MFG_GOODS));
+
+    // Required inputs: all of them must be in stock.
+    for (int r_id : inputs)
+    {
+        int cr = building->getConsumptionRate(r_id);
+        if (cr <= 0) continue;
+        if (std::find(alternatives.begin(), alternatives.end(), r_id) != alternatives.end()) continue;
+        if (c->resources[r_id] < cr) enough = false;
+        chosen.push_back(r_id);
+    }
+
+    // Either-of inputs: the first one in stock, or the first one listed when none is.
+    if (!alternatives.empty())
+    {
+        int pick = -1;
+        for (int r_id : alternatives)
+        {
+            // @NOTE: An alternative without a consumption rate is a typo in the building.
+            assert(building->getConsumptionRate(r_id) > 0);
+            if (c->resources[r_id] >= building->getConsumptionRate(r_id)) { pick = r_id; break; }
+        }
+        if (pick == -1) { enough = false; pick = alternatives[0]; }
+        chosen.push_back(pick);
+    }
+    return chosen;
+}
+
 void operateCityBuildings(City* c)
 {
     for (Building* building : c->buildings)
@@ -3039,24 +3100,8 @@ void operateCityBuildings(City* c)
         }
 
 
-        std::vector<int> consumedResources;
         bool enoughResources = true;
-
-        // @NOTE: Inputs are commodities or mfg goods (an Armory turns tools into guns).
-        std::vector<int> inputs(std::begin(ALL_COMMODITIES), std::end(ALL_COMMODITIES));
-        inputs.insert(inputs.end(), std::begin(ALL_MFG_GOODS), std::end(ALL_MFG_GOODS));
-
-        for (int r_id : inputs)
-        {
-            int cr = building->getConsumptionRate(r_id);
-            if (cr > 0)
-            {
-                if (c->resources[r_id] >= cr)
-                    consumedResources.push_back(r_id);
-                else
-                    enoughResources = false;
-            }
-        }
+        std::vector<int> consumedResources = buildingInputs(c, building, enoughResources);
 
         if (!enoughResources)
         {
@@ -3125,13 +3170,14 @@ void reSetCities()
 
 void capResources(City* c)
 {
-    int cap = 300; // @FIXME: Put this as a constant (same for the other values)
-
-    // Capping the amount of commodities based on storage expansion technologies
+    // Storage for each commodity and mfg good: 300, +300 with a Warehouse (STORAGE_EXPANSION_1),
+    // +300 with a Depot (STORAGE_EXPANSION_2). 900 is the limit.
+    int cap = CITY_STORAGE_BASE;
     if (dee.verifyDep(cityContext(c->id), STORAGE_EXPANSION_1))
-        cap = 600;
+        cap += CITY_STORAGE_STEP;
     if (dee.verifyDep(cityContext(c->id), STORAGE_EXPANSION_2))
-        cap = 900;
+        cap += CITY_STORAGE_STEP;
+    assert(cap <= CITY_STORAGE_MAX);
 
     for(int r_id : ALL_COMMODITIES_AND_MFGGOODS)
     {

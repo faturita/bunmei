@@ -133,5 +133,6 @@
 #define STORAGE_EXPANSION_1     0x0a    // Perk code for storage expansion level 1
 #define STORAGE_EXPANSION_2     0x0b    // Perk code for storage expansion level 2
 #define SCIENCE_SURPLUS_CODE    0x0c    // Perk code for science surplus
+#define SHIELD_SURPLUS_CODE     0x13    // Perk code for shield surplus (Forge), required by the Factory
 
 #endif // CODES_H

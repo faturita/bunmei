@@ -294,6 +294,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Warrior         | -            | - | - |
 | Scout           | Animal Husbandry     |  |  |
 | Archer          | Archery           | - | - |
+| Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
 | Phalanx         | Bronze Working    | - | - |
 | Hoplita         | Bronze Working    | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
 | Spearman        | Warrior Code                | -    | - |
@@ -304,21 +305,25 @@ The discovery of a technology or other achievements enable unit productions or r
 | Chariot         | The Wheel                | Horses    | - |
 | War Elephant.   | Animal Husbandry                | Elephants    | - |
 | Catapult        | Construction    | 60 | - |
+| Trebuchet       | Metal Casting   | 80 + 10 Iron/Copper | - |
 | Trireme         | Map Making      | - | - |
 | Galley          | Map Making + Horseback Riding  | -    | - |
 | Horse Archer    | Animal Husbandry + Horseback Riding | -    | - |
 | Galleon         | Ship Building | - | - |
-| Musketman       | Gunpowder | Guns | - |
+| Musketman       | Gunpowder | 50  + 20 Guns | - |
+| Redcoat         | Gunpowder | 50  + 30 Guns | ENGLISH_CIVILIZATION |
 | Granadier       | Chemistry | Guns + Spices | - |
 | Cavalry         | Military Tradition | Horses + Guns | - |
-| Cannon          | Metallurgy | 10 Shields + 100 Iron | - |
-| Diplomat        | Philosophy | 40 Shields | - |
-| Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
-| Rocket Launcher | Electronics | 300 Shields + 50 Aluminium + 50 Oil | - |
-| Missile         | Rocketry + Electronics | 500 Shields + 50 Aluminium | - |
-| Nuclear         | Rocketry + Nuclear Energy | 1000 Shields + 20 Uranium | WONDER_MANHATTAN_PROJECT |
-| Drone           | Artificial Intelligence   | 40 Shields + Robots | - |
-| Bomber          | Luftwaffe                 | 100 Shields + 20 Aluminium + 20 Oil | - |
+| Cannon          | Metallurgy | 20  + 100 Iron | - |
+| Diplomat        | Philosophy | 40  | - |
+| Transport       | Combustion | 100 + 20 Oil | - |
+| Rifleman        | Electricity | 50  | - | 
+| Marine          | Electricity | 50  | AMERICAN_CIVILIZATION |
+| Rocket Launcher | Electronics | 300  + 50 Aluminium + 50 Oil | - |
+| Missile         | Rocketry + Electronics | 500  + 50 Aluminium | - |
+| Nuclear         | Rocketry + Nuclear Energy | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
+| Drone           | Artificial Intelligence   | 40  + 20 Robots | - |
+| Bomber          | Luftwaffe                 | 100  + 20 Aluminium + 20 Oil | - |
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 
@@ -341,10 +346,10 @@ Units should strip population from their city, and they could rejoin the city ba
 | Lighthouse        | Map Making        |                    | -                          |                            |                      |
 | Library           | Writing           |                    | -                          | SCIENCE_SURPLUS_CODE       |                      |
 | Harbor            | Map Making        |                    | -                          |                            |                      |
-| Grocer            | Charters             |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
-| Forge             | Feudalism         |                    | -                          | SHIELD_SURPLUS_CODE        |                      |
-| Factory           | Steam Power | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
-| Depot             |                   | 100, 100 Tools     | -                          | STORAGE_EXPANSION_2        |                      |
+| Grocer            | Charters          |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
+| Forge             | Feudalism         | 100                | -                          | SHIELD_SURPLUS_CODE        |                      |
+| Factory           | Ship Building     | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
+| Depot             |                   | 100, 100 Tools     | STORAGE_EXPANSION_1        | STORAGE_EXPANSION_2        |                      |
 | CourtHouse        |                   | 80                 | -                          | PROSPERITY_FACTOR_ADD      |                      |
 | Cathedral         |                   | 300, 200 Tools     | -                          |                            |                      |
 | Castle            |                   |                    | -                          | BOOST_CITY_DEFENSE_1         |                      |
@@ -352,16 +357,16 @@ Units should strip population from their city, and they could rejoin the city ba
 | Fortress          |                   |                    | -                          | Allow firing and stopping enemy units that come around the sea city |                      |
 | Bank              |                   |                    | -                          | Duplicates trade output in the city |                      |
 | Aqueduct          |                   |                    | -                          | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |                      |
-| Rolling House     |                   |                    | -                          |                            | tobacco→cigars       |
-| Processing Plant  |                   |                    | -                          |                            | sugar→rum            |
-| Armory            | Gunpowder         |                    | -                          |                            | tools+gunpowder→guns           |
-| Textile Mill      | Industrialization |                    | -                          |                            | cotton/furs→textiles |
-| Steelworks        | Steel             |                    | -                          |                            | iron→steel           |
-| Assembly Plant    | Automobiles       |                    | -                          |                            | steel→automobile     |
-| Oil Refinery      | Plastics          |                    | -                          |                            |                      |
-| Pharma            | Medicine          |                    | -                          |                            |                      |
-| Semiconductor Fab | Electronics       |                    | -                          |                            |                      |
-| Gigafactory       | Robotics          |                    | -                          |                            |                      |
+| Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
+| Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
+| Armory            | Gunpowder         | 100,50 Tools      | -                          |                            | tools+gunpowder→guns           |
+| Textile Mill      | Steam Power       | 100                | -                          |                            | cotton/furs→textiles |
+| Steelworks        | Steel             | 100,100 Tools      | -                          |                            | tools→steel          |
+| Assembly Plant    | Automobiles       | 100,100 Tools       | -                          |                            | steel+oil→automobiles |
+| Oil Refinery      | Plastics          | 100,100 Tools       | -                          |                            | oil→plastics         |
+| Pharma            | Medicine          | 100,100 Tools       | -                          |                            | spices/furs/sugar→pharmaceuticals |
+| Semiconductor Fab | Electronics       | 100,100 Tools       | -                          |                            | aluminium/litium/silver→electronics |
+| Gigafactory       | Robotics          | 100,100 Tools       | -                          |                            | electronics+steel→robots |
 
 * City perks for the dependency tree
 
@@ -371,9 +376,10 @@ Units should strip population from their city, and they could rejoin the city ba
 | HALF_POPULATION_CODE          | 0x03         |  The amount of food required for population growth is reduced by half.|
 | TRADE_SURPLUS_CODE            | 0x04         |  Trade output in the city increases by 100%.|
 | GOLD_SURPLUS_CODE.            | 0x05.        |  Gold production per turn increase 20%.|
-| STORAGE_EXPANSION_1           | 0x0a         |  Storage is increased by 100%.|
-| STORAGE_EXPANSION_2           | 0x0b         |  Storage is increased by 100%.|
+| STORAGE_EXPANSION_1           | 0x0a         |  Storage of each resource in the city increases from 300 to 600.|
+| STORAGE_EXPANSION_2           | 0x0b         |  Storage of each resource in the city increases a further 300, from 600 to 900 (the limit).|
 | SCIENCE_SURPLUS_CODE          | 0x0c         |  Duplicates science output in the city.|
+| SHIELD_SURPLUS_CODE           | 0x13         |  Shield production in the city increases by 50%.  Produced by the Forge.  Required to build a Factory.|
 | PROSPERITY_FACTOR_ADD.        | 0x0d         |  Increase the FACTOR that affects how luxury decrease subsistance and affluency.|
 | SAILING_EFFICIENCY.           | 0x0e.        |  Ships produced in this city get a +1 movement increase. |
 | BOOST_CITY_DEFENSE_1          | 0x0f         |  Units stationed in the city get a 2x boost in their city param while defending. |
@@ -454,18 +460,28 @@ Some buildings take commodities and convert them into manufactured goods.  These
 | Mfg Good (output) | Scientific Advancement | Building | Input materials |
 |---|---|---|---|
 | Cigars     | Charters          | Rolling House | Tobacco |
-| Rum.       | Ship Building     | Processing Plant | Sugar |
-| Tools      | Ship Building     | Factory | Copper / Iron |
+| Rum        | Ship Building     | Processing Plant | Sugar |
+| Textiles   | Steam Power       | Textile Mill | Cotton / Furs |
+| Tools      | Ship Building     | Factory | Iron/Copper |
 | Guns       | Gunpowder         | Armory  | Tools + Gunpowder |
-| Textiles   | Industrialization | Textile Mill | Cotton / Furs |
 | Steel      | Steel             | Steelworks   | Tools |
 | Automobiles| Automobiles       | Assembly Plant | Steel + Oil |
 | Plastics   | Plastics          | Oil Refinery | Oil           |
-| Pharmaceuticals | Medicine     | Pharma       | Spices / Game / Doe / Sugar |
+| Pharmaceuticals | Medicine     | Pharma       | Spices / Furs / Sugar |
 | Electronics | Electronics      | Semiconductor Fab | Aluminium / Litium / Silver|
 | Robots |  Robotics           | Gigafactory  | Electronics + Steel |
 
-Perhaps I can add Laudanum ??? 
+- Cigars: Tabacco is used to make Cigars.  @TODO Cigars can be converted in a city into 'Luxury'.
+- Rum: Sugar is used to make Rum.  @TODO Rum can be converted in a city into 'Luxury'.
+- Textiles: Sugar is used to make Rum.  @TODO Rum can be converted in a city into 'Luxury'.
+- Tools: Tools are a key mfg good.  They can be produced from either Iron or Copper.  Tools are required for buildings and some units.  They can also be converted into Guns
+- Guns: Allow to produce gunpowder units.  Tools and Gunpowder, produces Guns.  Fired-arm units require Guns.
+- Steel: Allow to produce armored units and advanced ships.  Produced from Tools.
+- Automobiles: Modern trade element.  @TODO After 'Automobiles' Tech, required on every city for the faction.
+- Plastics: Modern trade element.  @TODO After 'Plastics' Tech, required on every city for the faction.
+- Pharmaceuticals: Produced from either spices,  furs, sugars.  @TODO Required to increase population one population element, starting from 20 (20 per one population element)
+- Electronics: Used to build advanced military units.
+- Robots: Used to build advanced military units.
 
 So the idea is that those who succeed are able to create the complex supply chains that in the end allow to create better armies.
 

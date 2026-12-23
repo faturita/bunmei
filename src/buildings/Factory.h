@@ -10,6 +10,7 @@ class Factory : public Building
     int getSubType() override;
     virtual int getProductionRate(int r_id);
     virtual int getConsumptionRate(int r_id);
+    virtual std::vector<int> getAlternativeInputs();
 };
 
 class FactoryFactory : public BuildableFactory

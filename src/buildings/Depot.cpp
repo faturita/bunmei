@@ -22,6 +22,7 @@ DepotFactory::DepotFactory()
     addDependencyCode(TECH_POTTERY);
     addRequiredAmount(SHIELDS, 100);
     addRequiredAmount(tools, 100);
+    addCityDependencyCode(STORAGE_EXPANSION_1);   // Needs a Warehouse in the city
 }
 
 Buildable* DepotFactory::create()

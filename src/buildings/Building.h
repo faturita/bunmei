@@ -22,7 +22,17 @@ enum BUILDING_SUBTYPE
     BUILDING_DEPOT = 10,
     BUILDING_FACTORY = 11,
     BUILDING_OBSERVATORY = 12,
-    BUILDING_ARMORY = 13
+    BUILDING_ARMORY = 13,
+    BUILDING_FORGE = 14,
+    BUILDING_ROLLINGHOUSE = 15,
+    BUILDING_PROCESSINGPLANT = 16,
+    BUILDING_TEXTILEMILL = 17,
+    BUILDING_STEELWORKS = 18,
+    BUILDING_ASSEMBLYPLANT = 19,
+    BUILDING_OILREFINERY = 20,
+    BUILDING_PHARMA = 21,
+    BUILDING_SEMICONDUCTORFAB = 22,
+    BUILDING_GIGAFACTORY = 23
     
 };
 
@@ -42,6 +52,10 @@ class Building : public Buildable
 
     int virtual getProductionRate(int r_id);
     int virtual getConsumptionRate(int r_id);
+
+    // Inputs of which ONE is enough (README "Iron/Copper"): each turn the building uses the
+    // first one in this order that the city stocks. Their rates still come from getConsumptionRate().
+    virtual std::vector<int> getAlternativeInputs();
 };
 
 #endif   //BUILDING_H

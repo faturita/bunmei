@@ -38,3 +38,8 @@ int Building::getConsumptionRate(int r_id)
         
     return 0; // Base Building has no consumption rate for other resources
 }
+
+std::vector<int> Building::getAlternativeInputs()
+{
+    return std::vector<int>(); // Base Building: every input is required
+}

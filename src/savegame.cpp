@@ -47,6 +47,16 @@
 #include "buildings/Factory.h"
 #include "buildings/Observatory.h"
 #include "buildings/Armory.h"
+#include "buildings/Forge.h"
+#include "buildings/RollingHouse.h"
+#include "buildings/ProcessingPlant.h"
+#include "buildings/TextileMill.h"
+#include "buildings/Steelworks.h"
+#include "buildings/AssemblyPlant.h"
+#include "buildings/OilRefinery.h"
+#include "buildings/Pharma.h"
+#include "buildings/SemiconductorFab.h"
+#include "buildings/Gigafactory.h"
 #include "buildings/Depot.h"
 #include "buildings/Warehouse.h"
 
@@ -777,6 +787,36 @@ void loadCities(std::istream& in)
                 break;
                 case BUILDING_ARMORY:
                 building = new Armory();
+                break;
+                case BUILDING_FORGE:
+                building = new Forge();
+                break;
+                case BUILDING_ROLLINGHOUSE:
+                building = new RollingHouse();
+                break;
+                case BUILDING_PROCESSINGPLANT:
+                building = new ProcessingPlant();
+                break;
+                case BUILDING_TEXTILEMILL:
+                building = new TextileMill();
+                break;
+                case BUILDING_STEELWORKS:
+                building = new Steelworks();
+                break;
+                case BUILDING_ASSEMBLYPLANT:
+                building = new AssemblyPlant();
+                break;
+                case BUILDING_OILREFINERY:
+                building = new OilRefinery();
+                break;
+                case BUILDING_PHARMA:
+                building = new Pharma();
+                break;
+                case BUILDING_SEMICONDUCTORFAB:
+                building = new SemiconductorFab();
+                break;
+                case BUILDING_GIGAFACTORY:
+                building = new Gigafactory();
                 break;
                 case BUILDING_DEPOT:
                 building = new Depot();

@@ -30,9 +30,17 @@ int Factory::getConsumptionRate(int r_id)
             return 1;
         case iron:
             return 1;
+        case copper:
+            return 1;
         default:
             return 0; // Default consumption rate for other resources
     }
+}
+
+// Tools are made from iron OR copper (README Manufactured goods), iron first.
+std::vector<int> Factory::getAlternativeInputs()
+{
+    return {iron, copper};
 }
 
 // --------------------------------------------------------
@@ -40,7 +48,8 @@ FactoryFactory::FactoryFactory()
 {
     id = BUILDABLE_FACTORY;
     strncpy(this->name,"Factory",256);
-    addDependencyCode(TECH_INDUSTRIALIZATION);
+    addDependencyCode(TECH_SHIP_BUILDING);
+    addCityDependencyCode(SHIELD_SURPLUS_CODE);   // Needs a Forge in the city
     addRequiredAmount(SHIELDS, 200);
 }
 

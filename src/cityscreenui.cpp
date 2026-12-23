@@ -673,7 +673,7 @@ void drawCityScreen(int cla, int clo, City *city)
             // alone reported 0 and the SCIENCE/CULTURE rows drew empty. Added, not
             // substituted: a GOLD or GEMS tile does yield COINS/CULTURE directly.
             // cityTradeConversionRate() (engine.cpp) returns 0 for every other resource.
-            int production      = city->getProductionRate(r) + cityTradeConversionRate(city, r);
+            int production      = city->getProductionRate(r) + cityTradeConversionRate(city, r) + cityPerkProductionBonus(city, r);
             int netproduction   = production - consumptionrate;
             if (netproduction < 0) netproduction = 0;   // a shortfall shows no "added" icons
 
@@ -750,13 +750,9 @@ void drawCityScreen(int cla, int clo, City *city)
                 // Consumed commodities, one icon per unit of consumption rate. `enough` is
                 // the same check operateCityBuildings() gates production on.
                 bool enough = true;
-                std::vector<int> inputs(std::begin(ALL_COMMODITIES), std::end(ALL_COMMODITIES));
-                inputs.insert(inputs.end(), std::begin(ALL_MFG_GOODS), std::end(ALL_MFG_GOODS));
-                for (int cmd_id : inputs)
+                for (int cmd_id : buildingInputs(city, b, enough))
                 {
                     int crate = b->getConsumptionRate(cmd_id);
-                    if (crate<=0) continue;
-                    if (city->resources[cmd_id] < crate) enough = false;
                     for (int j=0;j<crate;j++, x+=7)
                         place(x  ,rowY  ,7,7,tiles[cmd_id].c_str());
                 }

@@ -169,6 +169,10 @@ std::vector<Unit*> unitsAt(coordinate c);
 // it is the bulk of those three but not all of it -- see the note on the definition.
 int cityTradeConversionRate(City* city, int r_id);
 
+// What a city's perks add this turn to its tile production of a resource: a Forge
+// (SHIELD_SURPLUS_CODE) adds 50% of its SHIELDS. 0 for anything else. Add it to getProductionRate().
+int cityPerkProductionBonus(City* city, int r_id);
+
 // The factory for one BuildableId (buildable.h), or nullptr if no such buildable exists.
 // The registry it looks in is the single list of what the game can build; a factory is
 // stateless, so the pointer is shared rather than copied.
@@ -186,15 +190,24 @@ void populateCityBuildables(City* city);
 // mfg goods (Building::getConsumptionRate > 0 over ALL_COMMODITIES and ALL_MFG_GOODS) and produces
 // mfg goods (Building::getProductionRate > 0 over ALL_MFG_GOODS) -- e.g. a Factory turning iron
 // into tools, an Armory tools into guns -- deducts its inputs from city->resources and adds its outputs to city->resources,
-// but only if the city stocks enough of every input; a building short even one input
+// but only if the city stocks enough of every input (one of its either-of inputs is enough); a building short even one input
 // produces and consumes nothing that year.  Called from endOfYear().
 void operateCityBuildings(City* c);
+
+// The inputs `building` would consume this turn in city `c`: every required input plus ONE of
+// its Building::getAlternativeInputs() (the first in stock). `enough` is false when any is short.
+// Single source for operateCityBuildings() and the city screen's production row.
+std::vector<int> buildingInputs(City* c, class Building* building, bool& enough);
 
 // Every turn (setUpFaction(), update()): faction pop and coins recomputed from the cities, each
 // city's defended flag, its centre tile and its working-tile allowance.
 void reSetCities();
 
-// Commodities and manufactured goods are capped per city (300, more with storage perks).
+// Storage of each commodity and manufactured good per city: 300, 600 with a Warehouse
+// (STORAGE_EXPANSION_1), 900 with a Depot too (STORAGE_EXPANSION_2). 900 is the limit.
+#define CITY_STORAGE_BASE 300
+#define CITY_STORAGE_STEP 300
+#define CITY_STORAGE_MAX  900
 void capResources(City* c);
 
 void noFogForAll();

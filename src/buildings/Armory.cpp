@@ -43,7 +43,7 @@ ArmoryFactory::ArmoryFactory()
     id = BUILDABLE_ARMORY;
     strncpy(this->name,"Armory",256);
     addDependencyCode(TECH_GUNPOWDER);
-    addRequiredAmount(SHIELDS, 200);
+    addRequiredAmount(SHIELDS, 100);
     addRequiredAmount(tools, 50);
 }
 
