@@ -1,4 +1,5 @@
 #include "../Faction.h"
+#include "../codes.h"
 #include "Spy.h"
 
 extern Factions factions;
@@ -8,8 +9,7 @@ Spy::Spy()
     strcpy(name,"Spy");
     strcpy(assetname,"assets/assets/units/spy.png");
     moves = 3;
-    dw = 0;
-    aw = 0;
+    // @TODO: Spy special abilities (steal tech, sabotage, ...) are not implemented yet.
 }
 
 int Spy::getSubType()
@@ -36,6 +36,7 @@ SpyFactory::SpyFactory()
 {
     id = BUILDABLE_SPY;
     strncpy(this->name,"Spy",256);  
+    addDependencyCode(TECH_FASCISM);
     addRequiredAmount(SHIELDS, 80);
 }
 

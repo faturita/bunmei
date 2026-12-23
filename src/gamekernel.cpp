@@ -135,7 +135,10 @@ void initWorldModelling()
     initTechnologies(techtree, factions.size(), dee);
 
     for (auto& f : factions)
+    {
         setGovernment(f, GOVERNMENT_DESPOTISM, dee);
+        registerCivilization(f);
+    }
 
     initUnits();
 

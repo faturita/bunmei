@@ -286,44 +286,46 @@ The discovery of a technology or other achievements enable unit productions or r
 
 ## Units
 
-| Unit | Dep Tech  | Commodity  | Required Perk |
-|---|---|---|---|
-| Settler         | -                 |  | - |
-| Worker          | -    |  |  |
-| Wagon           | The Wheel      | - | - |
-| Warrior         | -            | - | - |
-| Scout           | Animal Husbandry     |  |  |
-| Archer          | Archery           | - | - |
-| Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
-| Phalanx         | Bronze Working    | - | - |
-| Hoplita         | Bronze Working    | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
-| Spearman        | Warrior Code                | -    | - |
-| Swordman        | Iron Working           | Iron/Copper   | - |
-| Pretorian       | Iron Working           | Iron/Copper | - |
-| Axeman          | Iron Working          | Iron/Copper | - |
-| Horseman        | Horseback Riding                | Horses    | - |
-| Chariot         | The Wheel                | Horses    | - |
-| War Elephant.   | Animal Husbandry                | Elephants    | - |
-| Catapult        | Construction    | 60 | - |
-| Trebuchet       | Metal Casting   | 80 + 10 Iron/Copper | - |
-| Trireme         | Map Making      | - | - |
-| Galley          | Map Making + Horseback Riding  | -    | - |
-| Horse Archer    | Animal Husbandry + Horseback Riding | -    | - |
-| Galleon         | Ship Building | - | - |
-| Musketman       | Gunpowder | 50  + 20 Guns | - |
-| Redcoat         | Gunpowder | 50  + 30 Guns | ENGLISH_CIVILIZATION |
-| Granadier       | Chemistry | Guns + Spices | - |
-| Cavalry         | Military Tradition | Horses + Guns | - |
-| Cannon          | Metallurgy | 20  + 100 Iron | - |
-| Diplomat        | Philosophy | 40  | - |
-| Transport       | Combustion | 100 + 20 Oil | - |
-| Rifleman        | Electricity | 50  | - | 
-| Marine          | Electricity | 50  | AMERICAN_CIVILIZATION |
-| Rocket Launcher | Electronics | 300  + 50 Aluminium + 50 Oil | - |
-| Missile         | Rocketry + Electronics | 500  + 50 Aluminium | - |
-| Nuclear         | Rocketry + Nuclear Energy | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
-| Drone           | Artificial Intelligence   | 40  + 20 Robots | - |
-| Bomber          | Luftwaffe                 | 100  + 20 Aluminium + 20 Oil | - |
+| Unit | Dep Tech  | (aw,dw,moves) | Commodity  | Required Perk |
+|---|---|---|---|---|
+| Settler         | -                     | (0,0,1) | 40 + 25 Food | - |
+| Worker          | -                     | (0,0,2) | 40 |  |
+| Wagon           | The Wheel             | (0,0,2) | 40 | - |
+| Warrior         | -                     | (1,1,2) | 40 | - |
+| Scout           | Animal Husbandry      | (0,0,3) | 40 |  |
+| Archer          | Archery               | (1,2,1) | 40 | - |
+| Slake           | -                     | (0,0,1) | Capturing Workers and Settlers and from disbanding cities | - |
+| Phalanx         | Bronze Working        | (3,2,1) | 40 | - |
+| Hoplita         | Bronze Working        | (5,4,1) | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
+| Spearman        | Warrior Code          | (1,3,1) | 40 | - |
+| Swordman        | Iron Working          | (4,1,1) | 40 + 25 Iron/Copper | - |
+| Pretorian       | Iron Working          | (5,1,1) | 60 + 25 Iron/Copper | - |
+| Axeman          | Iron Working          | (3,1,1) | 40 + 25 Iron/Copper | - |
+| Horseman        | Horseback Riding      | (2,1,4) | 40 + 25 Horses | - |
+| Chariot         | The Wheel             | (3,1,4) | 50 + 25 Horses | - |
+| War Elephant    | Animal Husbandry      | (4,1,4) | 200 + 25 Elephants | - |
+| Catapult        | Construction          | (6,1,1) | 60 | - |
+| Trebuchet       | Metal Casting         | (7,1,1) | 80 + 10 Iron/Copper | - |
+| Trireme         | Map Making            | (2,1,4) | 40 | - |
+| Galley          | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
+| Horse Archer    | Animal Husbandry + Horseback Riding | (2,1,4) | 200 + 25 Horses | - |
+| Galleon         | Ship Building         | (4,1,4) | 200 + 100 Iron | - |
+| Musketman       | Gunpowder             | (6,6,1) | 50  + 20 Guns | - |
+| Redcoat         | Gunpowder             | (7,6,1) | 50  + 30 Guns | ENGLISH_CIVILIZATION |
+| Granadier       | Chemistry             | (7,4,1) | 60  + 30 Guns + 10 Gunpowder | - |
+| Cavalry         | Military Tradition    | (6,3,3) | 60 + 50 Horses + 50 Guns | - |
+| Cannon          | Metallurgy            | (8,2,1) | 20  + 100 Iron | - |
+| Diplomat        | Philosophy            | (1,1,3) | 40  | - |
+| Troopship       | Combustion            | (3,6,5) | 100 + 20 Oil | - |
+| Rifleman        | Electricity           | (7,10,1)| 50  | - | 
+| Marine          | Electricity           | (9,10,1)| 50  | AMERICAN_CIVILIZATION |
+| Spy             | Fascism               | (1,1,3) | 80  | - |
+| Rocket Launcher | Electronics           | (12,5,2) | 300  + 50 Aluminium + 50 Oil | - |
+| Missile         | Rocketry + Electronics| (20,1,10) | 500  + 50 Aluminium | - |
+| Nuclear         | Rocketry + Nuclear Energy | (100,1,40) | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
+| Drone           | Artificial Intelligence   | (10,2,10) | 40  + 20 Robots | - |
+| Fighter         | Flight                    | (13,2,10) | 70  + 10 Aluminium + 20 Oil | - |
+| Bomber          | Luftwaffe                 | (20,1,20) | 100  + 20 Aluminium + 20 Oil | - |
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 

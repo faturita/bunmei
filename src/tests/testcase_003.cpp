@@ -30,6 +30,24 @@
 #include "../units/Horsearcher.h"
 #include "../units/Horseman.h"
 #include "../units/Cavalry.h"
+#include "../units/Phalanx.h"
+#include "../units/Hoplita.h"
+#include "../units/Catapult.h"
+#include "../units/Trebuchet.h"
+#include "../units/Musketman.h"
+#include "../units/Redcoat.h"
+#include "../units/Granadier.h"
+#include "../units/Cannon.h"
+#include "../units/Diplomat.h"
+#include "../units/Troopship.h"
+#include "../units/Rifleman.h"
+#include "../units/Marine.h"
+#include "../units/RocketLauncher.h"
+#include "../units/Missile.h"
+#include "../units/Nuclear.h"
+#include "../units/Drone.h"
+#include "../units/Fighter.h"
+#include "../units/Bomber.h"
 #include "../units/Pretorian.h"
 #include "../units/Scout.h"
 #include "../units/Settler.h"
@@ -172,6 +190,24 @@ int TestCase_003::check(int year)
         { new GalleyFactory(),      BUILDABLE_GALLEY,      UNIT_GALLEY },
         { new GalleonFactory(),     BUILDABLE_GALLEON,     UNIT_GALLEON },
         { new CavalryFactory(),     BUILDABLE_CAVALRY,     UNIT_CAVALRY },
+        { new PhalanxFactory(),        BUILDABLE_PHALANX,         UNIT_PHALANX },
+        { new HoplitaFactory(),        BUILDABLE_HOPLITA,         UNIT_HOPLITA },
+        { new CatapultFactory(),       BUILDABLE_CATAPULT,        UNIT_CATAPULT },
+        { new TrebuchetFactory(),      BUILDABLE_TREBUCHET,       UNIT_TREBUCHET },
+        { new MusketmanFactory(),      BUILDABLE_MUSKETMAN,       UNIT_MUSKETMAN },
+        { new RedcoatFactory(),        BUILDABLE_REDCOAT,         UNIT_REDCOAT },
+        { new GranadierFactory(),      BUILDABLE_GRANADIER,       UNIT_GRANADIER },
+        { new CannonFactory(),         BUILDABLE_CANNON,          UNIT_CANNON },
+        { new DiplomatFactory(),       BUILDABLE_DIPLOMAT,        UNIT_DIPLOMAT },
+        { new TroopshipFactory(),      BUILDABLE_TROOPSHIP,       UNIT_TROOPSHIP },
+        { new RiflemanFactory(),       BUILDABLE_RIFLEMAN,        UNIT_RIFLEMAN },
+        { new MarineFactory(),         BUILDABLE_MARINE,          UNIT_MARINE },
+        { new RocketLauncherFactory(), BUILDABLE_ROCKETLAUNCHER,  UNIT_ROCKETLAUNCHER },
+        { new MissileFactory(),        BUILDABLE_MISSILE,         UNIT_MISSILE },
+        { new NuclearFactory(),        BUILDABLE_NUCLEAR,         UNIT_NUCLEAR },
+        { new DroneFactory(),          BUILDABLE_DRONE,           UNIT_DRONE },
+        { new FighterFactory(),        BUILDABLE_FIGHTER,         UNIT_FIGHTER },
+        { new BomberFactory(),         BUILDABLE_BOMBER,          UNIT_BOMBER },
         { new SpyFactory(),         BUILDABLE_SPY,         UNIT_SPY },
         // @FIXME: Slake::getSubType() returns UNIT_SCOUT in bunmei (copied verbatim, see BACKLOG); -1 skips the check.
         { new SlakeFactory(),       BUILDABLE_SLAKE,       -1 },

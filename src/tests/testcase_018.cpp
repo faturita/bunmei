@@ -265,6 +265,10 @@ int TestCase_018::check(int tick)
         REQUIRE(techtree.factionCount() == nf + 1 && techtree.graph(nf).isDiscovered(TECH_ROOT), "it gets its own tech graph");
         REQUIRE(diplomacy[nf][vikings].status == NO_CONTACT && diplomacy[nf][romans].status == NO_CONTACT, "and a diplomacy row (no contact with anybody)");
         REQUIRE(posted(std::string("Travellers report of a new nation under the sun: the ") + factions[nf]->name + "."), "bunmei's message for a new nation");
+        int civs = 0;
+        for (int code = GREEK_CIVILIZATION; code <= SPANISH_CIVILIZATION; code++)
+            if (dee.verifyDep(factionContext(nf), code)) civs++;
+        REQUIRE(civs == 1, "the new civilization starts with its *_CIVILIZATION perk");
 
         printf("TC018: AI founds two cities, fortifies, builds a Settler; /autoplayer on/off; /newciv.\n");
         haspassed = true;

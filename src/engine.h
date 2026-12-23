@@ -64,6 +64,10 @@ int numberOfFactionDefinitions();
 // A new faction from table row `definition` (name, colour, rates, song). Not added to
 // `factions`: factions.push_back() is what gives it its id.
 Faction* createFaction(int definition);
+
+// Registers the faction's *_CIVILIZATION perk (codes.h) in the DEE, under factionContext(f->id).
+// Called once when the faction starts (game setup, /newciv); a loaded game gets it from the save.
+void registerCivilization(Faction* f);
 // The civilization's name in table row `definition`.
 const char* factionDefinitionName(int definition);
 // The table row of the civilization called `name` (case-insensitive: -faction romans works),

@@ -24,6 +24,24 @@
 #include "units/Horsearcher.h"
 #include "units/Horseman.h"
 #include "units/Cavalry.h"
+#include "units/Phalanx.h"
+#include "units/Hoplita.h"
+#include "units/Catapult.h"
+#include "units/Trebuchet.h"
+#include "units/Musketman.h"
+#include "units/Redcoat.h"
+#include "units/Granadier.h"
+#include "units/Cannon.h"
+#include "units/Diplomat.h"
+#include "units/Troopship.h"
+#include "units/Rifleman.h"
+#include "units/Marine.h"
+#include "units/RocketLauncher.h"
+#include "units/Missile.h"
+#include "units/Nuclear.h"
+#include "units/Drone.h"
+#include "units/Fighter.h"
+#include "units/Bomber.h"
 #include "units/Chariot.h"
 #include "units/Trireme.h"
 #include "units/Galleon.h"
@@ -921,6 +939,60 @@ void loadUnits(std::istream& in)
             break;
             case UNIT_CAVALRY:
             u = new Cavalry();
+            break;
+            case UNIT_PHALANX:
+            u = new Phalanx();
+            break;
+            case UNIT_HOPLITA:
+            u = new Hoplita();
+            break;
+            case UNIT_CATAPULT:
+            u = new Catapult();
+            break;
+            case UNIT_TREBUCHET:
+            u = new Trebuchet();
+            break;
+            case UNIT_MUSKETMAN:
+            u = new Musketman();
+            break;
+            case UNIT_REDCOAT:
+            u = new Redcoat();
+            break;
+            case UNIT_GRANADIER:
+            u = new Granadier();
+            break;
+            case UNIT_CANNON:
+            u = new Cannon();
+            break;
+            case UNIT_DIPLOMAT:
+            u = new Diplomat();
+            break;
+            case UNIT_TROOPSHIP:
+            u = new Troopship();
+            break;
+            case UNIT_RIFLEMAN:
+            u = new Rifleman();
+            break;
+            case UNIT_MARINE:
+            u = new Marine();
+            break;
+            case UNIT_ROCKETLAUNCHER:
+            u = new RocketLauncher();
+            break;
+            case UNIT_MISSILE:
+            u = new Missile();
+            break;
+            case UNIT_NUCLEAR:
+            u = new Nuclear();
+            break;
+            case UNIT_DRONE:
+            u = new Drone();
+            break;
+            case UNIT_FIGHTER:
+            u = new Fighter();
+            break;
+            case UNIT_BOMBER:
+            u = new Bomber();
             break;
             default:
             u = new Warrior();

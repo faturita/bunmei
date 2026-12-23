@@ -1,0 +1,27 @@
+#ifndef PHALANX_H
+#define PHALANX_H
+
+#include <iostream>
+#include "../shippable.h"
+#include "Unit.h"
+
+
+class Phalanx : public Unit, public Shippable
+{
+    public:
+    Phalanx();
+    int getSubType();
+    int getId() override;
+    const char* getName() override;
+};
+
+class PhalanxFactory : public BuildableFactory
+{
+    public:
+    PhalanxFactory();
+    Phalanx* create();
+    virtual std::vector<int> getRequiredResources();
+    virtual std::vector<Resource*> fullfillment(std::unordered_map<int, Resource*> availableResources);
+};
+
+#endif   // PHALANX_H

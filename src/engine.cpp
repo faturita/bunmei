@@ -31,6 +31,25 @@
 #include "units/Pretorian.h"
 #include "units/Horseman.h"
 #include "units/Cavalry.h"
+#include "units/Spy.h"
+#include "units/Phalanx.h"
+#include "units/Hoplita.h"
+#include "units/Catapult.h"
+#include "units/Trebuchet.h"
+#include "units/Musketman.h"
+#include "units/Redcoat.h"
+#include "units/Granadier.h"
+#include "units/Cannon.h"
+#include "units/Diplomat.h"
+#include "units/Troopship.h"
+#include "units/Rifleman.h"
+#include "units/Marine.h"
+#include "units/RocketLauncher.h"
+#include "units/Missile.h"
+#include "units/Nuclear.h"
+#include "units/Drone.h"
+#include "units/Fighter.h"
+#include "units/Bomber.h"
 #include "units/Horsearcher.h"
 #include "units/Chariot.h"
 #include "units/Warelephant.h"
@@ -146,28 +165,34 @@ struct FactionDefinition
     float rates[FUNDAMENTAL_RATES];
     bool autoPlayer;
     void (*song)();
+    int civilization;       // *_CIVILIZATION perk (codes.h), registered when the faction starts
 };
 
 static const FactionDefinition FACTION_DEFINITIONS[] = {
-    { "Vikings",     255, 0,   0,   {0.5, 0, 0, 0.5}, true, vikings     },
-    { "Romans",      255, 255, 255, {0.5, 0.5, 0, 0}, true, romans      },
-    { "Greeks",      0,   0,   255, {0.5, 0.5, 0, 0}, true, greeks      },
-    { "Chinese",     0,   255, 255, {0.5, 0.5, 0, 0}, true, chinese     },
-    { "Egyptians",   255, 255, 0,   {0.5, 0.5, 0, 0}, true, egyptians   },
-    { "Babylonians", 0,   255, 0,   {0.5, 0.5, 0, 0}, true, babylonians },
-    { "English",     100, 33,  100, {0.5, 0.5, 0, 0}, true, english     },
-    { "Mongols",     128, 128, 128, {0.5, 0.5, 0, 0}, true, mongols     },
-    { "Russians",    160, 20,  40,  {0.5, 0.5, 0, 0}, true, russians    },
-    { "Zulus",       20,  130, 40,  {0.5, 0.5, 0, 0}, true, zulus       },
-    { "Germans",     40,  70,  130, {0.5, 0.5, 0, 0}, true, germans     },
-    { "French",      90,  140, 230, {0.5, 0.5, 0, 0}, true, french      },
-    { "Aztec",       235, 175, 30,  {0.5, 0.5, 0, 0}, true, aztec       },
-    { "Americans",   40,  170, 160, {0.5, 0.5, 0, 0}, true, americans   },
-    { "Indians",     190, 190, 190, {0.5, 0.5, 0, 0}, true, indians     },
-    { "Incan",       200, 130, 20,  {0.5, 0.5, 0, 0}, true, incan       },
-    { "Japanese",    245, 225, 230, {0.5, 0.5, 0, 0}, true, japanese    },
-    { "Spanish",     200, 90,  40,  {0.5, 0.5, 0, 0}, true, spanish     },
+    { "Vikings",     255, 0,   0,   {0.5, 0, 0, 0.5}, true, vikings,     VIKING_CIVILIZATION     },
+    { "Romans",      255, 255, 255, {0.5, 0.5, 0, 0}, true, romans,      ROMAN_CIVILIZATION      },
+    { "Greeks",      0,   0,   255, {0.5, 0.5, 0, 0}, true, greeks,      GREEK_CIVILIZATION      },
+    { "Chinese",     0,   255, 255, {0.5, 0.5, 0, 0}, true, chinese,     CHINESE_CIVILIZATION    },
+    { "Egyptians",   255, 255, 0,   {0.5, 0.5, 0, 0}, true, egyptians,   EGYPTIAN_CIVILIZATION   },
+    { "Babylonians", 0,   255, 0,   {0.5, 0.5, 0, 0}, true, babylonians, BABYLONIAN_CIVILIZATION },
+    { "English",     100, 33,  100, {0.5, 0.5, 0, 0}, true, english,     ENGLISH_CIVILIZATION    },
+    { "Mongols",     128, 128, 128, {0.5, 0.5, 0, 0}, true, mongols,     MONGOL_CIVILIZATION     },
+    { "Russians",    160, 20,  40,  {0.5, 0.5, 0, 0}, true, russians,    RUSSIAN_CIVILIZATION    },
+    { "Zulus",       20,  130, 40,  {0.5, 0.5, 0, 0}, true, zulus,       ZULU_CIVILIZATION       },
+    { "Germans",     40,  70,  130, {0.5, 0.5, 0, 0}, true, germans,     GERMAN_CIVILIZATION     },
+    { "French",      90,  140, 230, {0.5, 0.5, 0, 0}, true, french,      FRENCH_CIVILIZATION     },
+    { "Aztec",       235, 175, 30,  {0.5, 0.5, 0, 0}, true, aztec,       AZTEC_CIVILIZATION      },
+    { "Americans",   40,  170, 160, {0.5, 0.5, 0, 0}, true, americans,   AMERICAN_CIVILIZATION   },
+    { "Indians",     190, 190, 190, {0.5, 0.5, 0, 0}, true, indians,     INDIAN_CIVILIZATION     },
+    { "Incan",       200, 130, 20,  {0.5, 0.5, 0, 0}, true, incan,       INCAN_CIVILIZATION      },
+    { "Japanese",    245, 225, 230, {0.5, 0.5, 0, 0}, true, japanese,    JAPANESE_CIVILIZATION   },
+    { "Spanish",     200, 90,  40,  {0.5, 0.5, 0, 0}, true, spanish,     SPANISH_CIVILIZATION    },
 };
+
+void registerCivilization(Faction* f)
+{
+    dee.regDep(factionContext(f->id), FACTION_DEFINITIONS[f->definition].civilization);
+}
 
 int numberOfFactionDefinitions()
 {
@@ -2090,6 +2115,7 @@ void processCommandOrders()
         growDiplomacy(diplomacy, factions.nextId());
         addFactionTechnologies(techtree, id, dee);
         setGovernment(f, GOVERNMENT_DESPOTISM, dee);
+        registerCivilization(f);
 
         placeFactionUnits(f, start);
         for (auto& [k, u] : units)
@@ -2988,6 +3014,13 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new HorsemanFactory(),  new HorsearcherFactory(), new ChariotFactory(),
             new WarelephantFactory(), new WagonFactory(),     new TriremeFactory(),
             new GalleyFactory(),    new GalleonFactory(),     new CavalryFactory(),
+            new PhalanxFactory(),      new HoplitaFactory(),      new CatapultFactory(),
+            new TrebuchetFactory(),    new MusketmanFactory(),    new RedcoatFactory(),
+            new GranadierFactory(),    new CannonFactory(),       new DiplomatFactory(),
+            new TroopshipFactory(),    new RiflemanFactory(),     new MarineFactory(),
+            new RocketLauncherFactory(), new MissileFactory(),      new NuclearFactory(),
+            new DroneFactory(),        new FighterFactory(),      new BomberFactory(),
+            new SpyFactory(),
             // Buildings
             new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
             new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
