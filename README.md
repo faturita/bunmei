@@ -261,12 +261,17 @@ The discovery of a technology or other achievements enable unit productions or r
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
 | Medicine          |        | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
+| Scientific Method | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
 | Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
 | Capitalism |   |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
+| Communism  |.  |. Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
+| Fascism    |.  |. Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
 | Steel      |.   | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
 | Combustion |    | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
 | Automobile |    | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
+| Flight.    |.   | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
 | Atom Theory |   | Physics (0.5), Magnetism (0.5), Astronomy (0.2), Education (0.2) |
+| Luftwaffe  |    | Flight (0.7), Military Tradition (0.2), Fascism (0.2)
 | Nuclear Energy |  | Atom Theory(0.6), Magnetism (0.7), Education (0.2) |
 | Electronics | `0x2F` | Industrialization (0.3), Physics (0.7), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
 | Rocketry   |.        | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
@@ -306,7 +311,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
 | Rocket Launcher | Electronics | 300 Shields + 50 Aluminium + 50 Oil | - |
 | Missile         | Rocketry + Electronics | 500 Shields + 50 Aluminium | - |
-| Nuclear         | Rocketry + Nuclear Theory | 1000 Shields + 20 Uranium | MANHATTAN_PROJECT |
+| Nuclear         | Rocketry + Nuclear Theory | 1000 Shields + 20 Uranium | WONDER_MANHATTAN_PROJECT |
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 
@@ -368,14 +373,13 @@ Units should strip population from their city, and they could rejoin the city ba
 | BOOST_CITY_DEFENSE_2.         | 0x10.        |  Units stationed in the city get a 3x boost in their city param while defending. |
 | SLOWDOWN_SHIPS.               | 0x11.        |. Enemy ships movements are reduced by 2 |
 | FIRE_NEARBY_SHIPS.            | 0x12.        |  City can fire their cannons to nearby ships |
-| MANHATTAN_PROJECT             | 0x13         |  Allow faction to build Nuclears |
 
 
 * Wonders
 
 | Wonder | Required tech | Resources  |  Produced Perk |
 |---|---|---|
-| Manhattan Project | Nuclear Energy | 1000, 500 Uranium | MANHATTAN_PROJECT |
+| Manhattan Project | Nuclear Energy | 1000, 500 Uranium | WONDER_MANHATTAN_PROJECT |
 
 
 ## Resources
