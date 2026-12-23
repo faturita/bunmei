@@ -69,6 +69,12 @@ void handleKeypress(unsigned char key, int x, int y) {
             {
                 noFogForAll();
             } else
+            if (controller.str.find("/ruthless")!=std::string::npos)
+            {
+                // /ruthless -- toggles: a unit taking an enemy city destroys it instead of conquering it.
+                ruthless = !ruthless;
+                message(year, coordinator.a_f_id, "Ruthless mode is %s: captured cities are %s.", ruthless ? "ON" : "OFF", ruthless ? "destroyed" : "conquered");
+            } else
             if (controller.str.find("/savemap")!=std::string::npos)
             {
                 // /savemap mapnamefile  ->  saves/mapnamefile.map

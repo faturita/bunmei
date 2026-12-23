@@ -759,12 +759,8 @@ void endOfYear()
         // The city is abandoned.
         message(year, c->faction, "%s has been abandoned.",c->name);
 
-        c->setCityPop(0);
-        c->deAssignWorkingTile();
-        map.cell(c->latitude, c->longitude).releaseCityOwnership();  // The removing of the 0,0 tile.
         int f_id = c->faction;
-        cities.erase(c->id);
-        delete c;
+        destroyCity(c);
 
         checkFactionLost(f_id);
 
@@ -1256,6 +1252,20 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
 }
 
 
+bool ruthless = false;
+
+void destroyCity(City* c)
+{
+    // Every tile the city works goes back to free land, its own tile last.
+    for (int lat = -3; lat <= 3; lat++)
+        for (int lon = -3; lon <= 3; lon++)
+            c->deAssignTile(coordinate(lat, lon));
+    c->setCityPop(0);
+    map.cell(c->latitude, c->longitude).releaseCityOwnership();  // The removing of the 0,0 tile.
+    cities.erase(c->id);
+    delete c;
+}
+
 bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
 {
     // A naval unit cannot occupy or capture a land city -- it has no way to hold ground.
@@ -1318,7 +1328,15 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
                 }
 
                 march();
-                message(year, invader->faction, "City %s has been conquered by %s. %d pieces plundered.",city->name, factions[invader->faction]->name, city->resources[COINS]);  
+                if (ruthless)
+                {
+                    // /ruthless: the city is razed whatever its population; the invader keeps the tile.
+                    message(year, invader->faction, "City %s has been destroyed by %s.", city->name, factions[invader->faction]->name);
+                    destroyCity(city);
+                    map.cell(lat,lon).setOwnedBy(invader->faction);
+                }
+                else
+                    message(year, invader->faction, "City %s has been conquered by %s. %d pieces plundered.",city->name, factions[invader->faction]->name, city->resources[COINS]);  
 
                 for (int f_id : losers)
                     checkFactionLost(f_id);

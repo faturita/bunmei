@@ -210,6 +210,14 @@ void reSetCities();
 #define CITY_STORAGE_MAX  900
 void capResources(City* c);
 
+// /ruthless (teletype toggle): when true, any unit that takes an enemy city destroys it instead
+// of conquering it, regardless of its population (captureCity()).
+extern bool ruthless;
+
+// Removes a city from the world: its worked tiles and its own tile go back to free land, and it
+// is erased from `cities` and deleted. The caller messages and checks checkFactionLost().
+void destroyCity(City* c);
+
 void noFogForAll();
 
 #endif // ENGINE_H
