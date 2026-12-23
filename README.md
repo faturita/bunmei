@@ -259,25 +259,30 @@ The discovery of a technology or other achievements enable unit productions or r
 | Metallurgy | `0x2A` | Iron Working (0.5), Bronze Working (0.5), Metal Casting (0.8), Chemistry (1.0) |
 | Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
-| Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
-| Medicine          |        | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
-| Scientific Method | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
-| Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
-| Capitalism |   |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
-| Communism  |.  |. Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
-| Fascism    |.  |. Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
-| Steel      |.   | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
-| Combustion |    | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
-| Automobile |    | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
-| Flight.    |.   | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
-| Atom Theory |   | Physics (0.5), Magnetism (0.5), Astronomy (0.2), Education (0.2) |
-| Luftwaffe  |    | Flight (0.7), Military Tradition (0.2), Fascism (0.2)
-| Nuclear Energy |  | Atom Theory(0.6), Magnetism (0.7), Education (0.2) |
-| Electronics | `0x2F` | Industrialization (0.3), Physics (0.7), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
-| Rocketry   |.        | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
-| Computers | `0x30` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
-| Robotics | `0x31` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
-| Artificial Intelligence | `0x32` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
+| Steam Power  | `0x2D` | Education (0.1), Chemistry (0.2), Physics (0.4), Metal Casting (0.3) | 
+| Industrialization | `0x2E` | Steam Power (0.9), Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
+| Medicine          | `0x2F` | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
+| Scientific Method | `0x30` | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
+| Military Tradition | `0x31` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Capitalism | `0x32` |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
+| Communism  | `0x33` | Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
+| Fascism    | `0x34` | Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
+| Steel      | `0x35` | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
+| Combustion | `0x36` | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
+| Electricity| `0x37` | Steam Power (0.2), Combustion (0.2), Magnetism (0.2), Physics (0.2) |
+| Plastics   | `0x38` | Scientific Method (0.2), Chemistry (0.3), Combustion (0.4), Capitalism (0.1) |
+| Automobiles | `0x39` | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
+| Flight     | `0x3A` | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
+| Atomic Theory | `0x3B` | Scientific Method (0.2), Physics (0.5), Magnetism (0.5), Electricity (0.2), Education (0.2) |
+| Sanitation | `0x3C` | Scientific Method (0.2), Medicine (0.9), Capitalism (0.2) |
+| Refrigeration | `0x3D` | Medicine (0.3), Chemistry (0.2), Electricity (0.4) |
+| Luftwaffe  | `0x3E` | Flight (0.7), Military Tradition (0.2), Fascism (0.2)  |
+| Nuclear Energy | `0x3F` | Atomic Theory (0.6), Magnetism (0.7), Education (0.2) |
+| Electronics | `0x40` | Atomic Theory (0.3), Magnetism (0.3), Electricity (0.4) |
+| Rocketry   | `0x41` | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
+| Computers | `0x42` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
+| Robotics | `0x43` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
+| Artificial Intelligence | `0x44` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
 
 ## Units
 
@@ -285,7 +290,7 @@ The discovery of a technology or other achievements enable unit productions or r
 |---|---|---|---|
 | Settler         | -                 |  | - |
 | Worker          | -    |  |  |
-| Wagon           | Wheel      | - | - |
+| Wagon           | The Wheel      | - | - |
 | Warrior         | -            | - | - |
 | Scout           | Animal Husbandry     |  |  |
 | Archer          | Archery           | - | - |
@@ -296,7 +301,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Pretorian       | Iron Working           | Iron/Copper | - |
 | Axeman          | Iron Working          | Iron/Copper | - |
 | Horseman        | Horseback Riding                | Horses    | - |
-| Chariot         | Wheel                | Horses    | - |
+| Chariot         | The Wheel                | Horses    | - |
 | War Elephant.   | Animal Husbandry                | Elephants    | - |
 | Catapult        | Construction    | 60 | - |
 | Trireme         | Map Making      | - | - |
@@ -304,14 +309,16 @@ The discovery of a technology or other achievements enable unit productions or r
 | Horse Archer    | Animal Husbandry + Horseback Riding | -    | - |
 | Galleon         | Ship Building | - | - |
 | Musketman       | Gunpowder | Guns | - |
-| Granadier       | Chemestry | Guns + Spices | - |
+| Granadier       | Chemistry | Guns + Spices | - |
 | Cavalry         | Military Tradition | Horses + Guns | - |
 | Cannon          | Metallurgy | 10 Shields + 100 Iron | - |
 | Diplomat        | Philosophy | 40 Shields | - |
 | Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
 | Rocket Launcher | Electronics | 300 Shields + 50 Aluminium + 50 Oil | - |
 | Missile         | Rocketry + Electronics | 500 Shields + 50 Aluminium | - |
-| Nuclear         | Rocketry + Nuclear Theory | 1000 Shields + 20 Uranium | WONDER_MANHATTAN_PROJECT |
+| Nuclear         | Rocketry + Nuclear Energy | 1000 Shields + 20 Uranium | WONDER_MANHATTAN_PROJECT |
+| Drone           | Artificial Intelligence   | 40 Shields + Robots | - |
+| Bomber          | Luftwaffe                 | 100 Shields + 20 Aluminium + 20 Oil | - |
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 
@@ -334,9 +341,9 @@ Units should strip population from their city, and they could rejoin the city ba
 | Lighthouse        | Map Making        |                    | -                          |                            |                      |
 | Library           | Writing           |                    | -                          | SCIENCE_SURPLUS_CODE       |                      |
 | Harbor            | Map Making        |                    | -                          |                            |                      |
-| Grocer            | Trade             |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
+| Grocer            | Charters             |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
 | Forge             | Feudalism         |                    | -                          | SHIELD_SURPLUS_CODE        |                      |
-| Factory           | Industrialization | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
+| Factory           | Steam Power | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
 | Depot             |                   | 100, 100 Tools     | -                          | STORAGE_EXPANSION_2        |                      |
 | CourtHouse        |                   | 80                 | -                          | PROSPERITY_FACTOR_ADD      |                      |
 | Cathedral         |                   | 300, 200 Tools     | -                          |                            |                      |
@@ -446,13 +453,13 @@ Some buildings take commodities and convert them into manufactured goods.  These
 
 | Mfg Good (output) | Scientific Advancement | Building | Input materials |
 |---|---|---|---|
-| Cigars     | Something before factory | Rolling House | Tobacco |
+| Cigars     | Charters          | Rolling House | Tobacco |
 | Rum.       | Ship Building     | Processing Plant | Sugar |
 | Tools      | Ship Building     | Factory | Copper / Iron |
 | Guns       | Gunpowder         | Armory  | Tools + Gunpowder |
 | Textiles   | Industrialization | Textile Mill | Cotton / Furs |
 | Steel      | Steel             | Steelworks   | Tools |
-| Automobiles| Combustion        | Assembly Plant | Steel + Oil |
+| Automobiles| Automobiles       | Assembly Plant | Steel + Oil |
 | Plastics   | Plastics          | Oil Refinery | Oil           |
 | Pharmaceuticals | Medicine     | Pharma       | Spices / Game / Doe / Sugar |
 | Electronics | Electronics      | Semiconductor Fab | Aluminium / Litium / Silver|
@@ -525,9 +532,9 @@ So these government type affect economy, society, production and so on.
 | **Republic** | Republic | GOVT_REPUBLIC |
 | **Democracy** | Code of Laws  |  GOVT_DEMOCRACY |
 | **Theocracy** | Theology | GOVT_THEOCRACY |
-| **Communism** | Industrialization | GOVT_COMMUNISM | 
+| **Communism** | Communism | GOVT_COMMUNISM | 
 | **Liberal** | Education | GOVT_LIBERAL |
-| **Fascism** |  Military Tradition | GOVT_FASCISM | 
+| **Fascism** |  Fascism | GOVT_FASCISM | 
 | **Renminism** | Electronics | GOVT_RENMINISM |
 | **Technofeudalism** | Computers | GOVT_TECHNOFEUDALISM |
 

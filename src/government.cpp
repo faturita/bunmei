@@ -19,9 +19,9 @@ static const Government GOVERNMENTS[] = {
     { GOVERNMENT_REPUBLIC,        "Republic",        "Republic of the",                 TECH_REPUBLIC,           GOVT_REPUBLIC        },
     { GOVERNMENT_DEMOCRACY,       "Democracy",       "Democratic Commonwealth of the",  TECH_CODE_OF_LAWS,       GOVT_DEMOCRACY       },
     { GOVERNMENT_THEOCRACY,       "Theocracy",       "Holy Dominion of the",            TECH_THEOLOGY,           GOVT_THEOCRACY       },
-    { GOVERNMENT_COMMUNISM,       "Communism",       "Union of Soviets of the",         TECH_INDUSTRIALIZATION,  GOVT_COMMUNISM       },
+    { GOVERNMENT_COMMUNISM,       "Communism",       "Union of Soviets of the",         TECH_COMMUNISM,          GOVT_COMMUNISM       },
     { GOVERNMENT_LIBERAL,         "Liberal",         "Free States of the",              TECH_EDUCATION,          GOVT_LIBERAL         },
-    { GOVERNMENT_FASCISM,         "Fascism",         "Iron State of the",               TECH_MILITARY_TRADITION, GOVT_FASCISM         },
+    { GOVERNMENT_FASCISM,         "Fascism",         "Iron State of the",               TECH_FASCISM,            GOVT_FASCISM         },
     { GOVERNMENT_RENMINISM,       "Renminism",       "People's Republic of the",        TECH_ELECTRONICS,        GOVT_RENMINISM       },
     { GOVERNMENT_TECHNOFEUDALISM, "Technofeudalism", "Cloud Fiefdom of the",            TECH_COMPUTERS,          GOVT_TECHNOFEUDALISM },
 };

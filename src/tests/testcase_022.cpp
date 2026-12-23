@@ -57,9 +57,9 @@ static const ReadmeRow README_GOVERNMENTS[] = {
     { GOVERNMENT_REPUBLIC,        "Republic",        TECH_REPUBLIC,           GOVT_REPUBLIC        },
     { GOVERNMENT_DEMOCRACY,       "Democracy",       TECH_CODE_OF_LAWS,       GOVT_DEMOCRACY       },
     { GOVERNMENT_THEOCRACY,       "Theocracy",       TECH_THEOLOGY,           GOVT_THEOCRACY       },
-    { GOVERNMENT_COMMUNISM,       "Communism",       TECH_INDUSTRIALIZATION,  GOVT_COMMUNISM       },
+    { GOVERNMENT_COMMUNISM,       "Communism",       TECH_COMMUNISM,          GOVT_COMMUNISM       },
     { GOVERNMENT_LIBERAL,         "Liberal",         TECH_EDUCATION,          GOVT_LIBERAL         },
-    { GOVERNMENT_FASCISM,         "Fascism",         TECH_MILITARY_TRADITION, GOVT_FASCISM         },
+    { GOVERNMENT_FASCISM,         "Fascism",         TECH_FASCISM,            GOVT_FASCISM         },
     { GOVERNMENT_RENMINISM,       "Renminism",       TECH_ELECTRONICS,        GOVT_RENMINISM       },
     { GOVERNMENT_TECHNOFEUDALISM, "Technofeudalism", TECH_COMPUTERS,          GOVT_TECHNOFEUDALISM },
 };

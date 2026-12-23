@@ -36,7 +36,7 @@
 //   A. the scaffold's mechanics, on a tiny 4-node graph with PINNED weights/biases so every
 //      firing decision is exact and nothing depends on the random initialization. Its node
 //      ids are deliberately NOT codes.h codes -- the scaffold must not assume they are.
-//   B. the real README.md:307 table (49 technologies), whose codes now live in codes.h, built
+//   B. the real README.md:307 table (68 technologies), whose codes now live in codes.h, built
 //      here as TEST DATA and driven through TechTree::advance() for two factions to check the
 //      graph shape, the Frontier/Next bookkeeping at scale, the DEE bridge, and per-faction
 //      independence.
@@ -50,8 +50,8 @@ extern Coordinator coordinator;
 // README.md:307's table now lives in technologies.cpp (buildDefaultTechGraph) because the
 // game needs it -- this test drives THAT graph, so the two cannot drift apart. The numbers
 // below are the README table's own shape.
-#define README_TECH_COUNT       49
-#define README_DEPENDENCY_COUNT 125
+#define README_TECH_COUNT       68
+#define README_DEPENDENCY_COUNT 191
 
 TestCase_011::TestCase_011() {}
 TestCase_011::~TestCase_011() {}
