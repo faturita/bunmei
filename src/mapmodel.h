@@ -2,6 +2,7 @@
 #define MAPMODEL_H
 
 #include <cassert>
+#include <unordered_map>
 
 #include "math/yamathutil.h"
 #include "coordinate.h"
@@ -78,6 +79,9 @@ struct mapcell
     int bioma;
     int resource;
     int improvements;
+    // Culture heat each faction put on this tile at the last spreadCulture() (engine.cpp), for the
+    // tile info box.  Rebuilt every end of year, never saved.
+    std::unordered_map<int,float> culture;
 
     // Per-faction fog of war.  The vector grows on demand so mapcell does not need to know
     // the number of factions in advance; a missing entry means "not explored".

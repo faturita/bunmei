@@ -25,6 +25,7 @@
 #include "City.h"
 #include "cityscreenui.h"
 #include "commerceui.h"
+#include "tileinfoui.h"
 #include "savegame.h"
 #include "mapio.h"
 #include "dee.h"
@@ -597,6 +598,12 @@ void processMouse(int button, int state, int mods, int x, int y)
         {
             case 1:
             {
+                // Ctrl+click: the tile info box (tileinfoui.cpp), a debugging aid. Nothing else happens.
+                if (button == GLFW_MOUSE_BUTTON_LEFT && (mods & GLFW_MOD_CONTROL))
+                {
+                    openTileInfo(getTileAt(x,y));
+                    break;
+                }
                 // @NOTE: On linux the right button on the touchpad sometimes do not work.
                 if (GLFW_MOUSE_BUTTON_RIGHT == button || GLFW_MOUSE_BUTTON_MIDDLE == button)
                 {

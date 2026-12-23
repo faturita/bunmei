@@ -168,7 +168,7 @@ When a faction lost all their cities AND their units, that faction is lost (and 
 | 15 | Indians | 190, 190, 190 |
 | 16 | Incan | 200, 130, 20 |
 | 17 | Japanese | 245, 225, 230 |
-| 18 | Spanish | 200, 50, 20 |
+| 18 | Spanish | 200, 90, 40 |
 
 ## Land Ownership
 
@@ -229,10 +229,10 @@ The discovery of a technology or other achievements enable unit productions or r
 | Pottery | `0x0C` | Masonry (1.0), Agriculture (1.0) |
 | Alphabet | `0x0D` | Language (1.0) |
 | Ceremonial Burial | `0x0E` | Warrior Code (1.0) |
-| Writing | `0x0F` | Alphabet (1.0) |
-| Mathematics | `0x10` | Masonry (1.0), Alphabet (1.0) |
+| Writing | `0x0F` | Alphabet (0.8) |
+| Mathematics | `0x10` | Masonry (0.7), Alphabet (0.9) |
 | Iron Working | `0x11` | Bronze Working (1.0) |
-| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (1.0) |
+| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (0.9) |
 | Construction | `0x13` | Masonry (1.0), Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
 | Currency | `0x14` | Iron Working (1.0), Mathematics (1.0) |
 | Mysticism | `0x15` | Ceremonial Burial (1.0) |
@@ -240,8 +240,8 @@ The discovery of a technology or other achievements enable unit productions or r
 | Polytheism | `0x17` | Warrior Code (0.9), Mysticism (1.0) |
 | Literature | `0x18` | Writing (1.0), Alphabet (0.8) |
 | Code of Laws | `0x19` | Writing (1.0), Warrior Code (1.0)|
-| Philosophy | `0x1A` | Mathematics (1.0), Writing (1.0) |
-| Metal Casting | `0x1B` | Iron Working (0.9), Construction (1.0) |
+| Philosophy | `0x1A` | Mathematics (0.9), Writing (1.0) |
+| Metal Casting | `0x1B` | Iron Working (0.9), Construction (0.8) |
 | Monotheism | `0x1C` | Mysticism (0.9), Polytheism (1.0)|
 | Republic | `0x1D` | Code of Laws (1.0), Philosophy (1.0) |
 | Monarchy | `0x1E` | Polytheism (0.9), Monotheism (1.0)|
@@ -260,15 +260,23 @@ The discovery of a technology or other achievements enable unit productions or r
 | Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Industrialization | `0x2D` | Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
+| Medicine          |        | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
 | Military Tradition | `0x2E` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Capitalism |   |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
+| Steel      |.   | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
+| Combustion |    | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
+| Automobile |    | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
+| Atom Theory |   | Physics (0.5), Magnetism (0.5), Astronomy (0.2), Education (0.2) |
+| Nuclear Energy |  | Atom Theory(0.6), Magnetism (0.7), Education (0.2) |
 | Electronics | `0x2F` | Industrialization (0.3), Physics (0.7), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
-| Computers | `0x30` | Electronics (0.8), Education (0.2) |
-| Robotics | `0x31` | Electronics (0.3), Computers (0.7) |
-| Artificial Intelligence | `0x32` | Electronics (0.3), Computers (0.7) |
+| Rocketry   |.        | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
+| Computers | `0x30` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
+| Robotics | `0x31` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
+| Artificial Intelligence | `0x32` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
 
 ## Units
 
-| Unit | Dep Tech  | Commodity  |  |
+| Unit | Dep Tech  | Commodity  | Required Perk |
 |---|---|---|---|
 | Settler         | -                 |  | - |
 | Worker          | -    |  |  |
@@ -276,6 +284,8 @@ The discovery of a technology or other achievements enable unit productions or r
 | Warrior         | -            | - | - |
 | Scout           | Animal Husbandry     |  |  |
 | Archer          | Archery           | - | - |
+| Phalanx         | Bronze Working    | - | - |
+| Hoplita         | Bronze Working    | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
 | Spearman        | Warrior Code                | -    | - |
 | Swordman        | Iron Working           | Iron/Copper   | - |
 | Pretorian       | Iron Working           | Iron/Copper | - |
@@ -283,6 +293,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Horseman        | Horseback Riding                | Horses    | - |
 | Chariot         | Wheel                | Horses    | - |
 | War Elephant.   | Animal Husbandry                | Elephants    | - |
+| Catapult        | Construction    | 60 | - |
 | Trireme         | Map Making      | - | - |
 | Galley          | Map Making + Horseback Riding  | -    | - |
 | Horse Archer    | Animal Husbandry + Horseback Riding | -    | - |
@@ -290,7 +301,12 @@ The discovery of a technology or other achievements enable unit productions or r
 | Musketman       | Gunpowder | Guns | - |
 | Granadier       | Chemestry | Guns + Spices | - |
 | Cavalry         | Military Tradition | Horses + Guns | - |
-| Cannon          | Metallurgy | Iron | - |
+| Cannon          | Metallurgy | 10 Shields + 100 Iron | - |
+| Diplomat        | Philosophy | 40 Shields | - |
+| Slake           | - | Capturing Workers and Settlers and from disbanding cities | - |
+| Rocket Launcher | Electronics | 300 Shields + 50 Aluminium + 50 Oil | - |
+| Missile         | Rocketry + Electronics | 500 Shields + 50 Aluminium | - |
+| Nuclear         | Rocketry + Nuclear Theory | 1000 Shields + 20 Uranium | MANHATTAN_PROJECT |
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 
@@ -352,6 +368,15 @@ Units should strip population from their city, and they could rejoin the city ba
 | BOOST_CITY_DEFENSE_2.         | 0x10.        |  Units stationed in the city get a 3x boost in their city param while defending. |
 | SLOWDOWN_SHIPS.               | 0x11.        |. Enemy ships movements are reduced by 2 |
 | FIRE_NEARBY_SHIPS.            | 0x12.        |  City can fire their cannons to nearby ships |
+| MANHATTAN_PROJECT             | 0x13         |  Allow faction to build Nuclears |
+
+
+* Wonders
+
+| Wonder | Required tech | Resources  |  Produced Perk |
+|---|---|---|
+| Manhattan Project | Nuclear Energy | 1000, 500 Uranium | MANHATTAN_PROJECT |
+
 
 ## Resources
 
@@ -524,9 +549,12 @@ Religion is an amazing aspect of society.
 | **Islam** | Arabia | Monarchy |
 | **Confucianism** | Ancient China | Code of Laws |
 
-Religion monuments derive luxury points.
-Culture is spread easily within the same religion boundaries.
-Diplomacy is easier and follow the path of religion
+
+- Each city city->religion which is a vector indexed by the religions.
+- Religions appear on each city when a civilization is the first one in discovering its related tech.
+- Religions spread exactly like culture, indeed they should use the same code.
+- Religion monuments derive luxury points.
+- Diplomacy is affected by religion.
 
 ### Culture
 

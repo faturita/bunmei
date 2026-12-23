@@ -31,27 +31,34 @@ static float measureWidth(const std::string &s, float scale)
 }
 
 // Greedy word-wrap: keeps adding words to the current line while it still fits maxwidth.
+// A '\n' in text always starts a new line (the tile info box writes one fact per line).
 static std::vector<std::string> wrapText(const std::string &text, float maxwidth, float scale)
 {
     std::vector<std::string> lines;
-    std::istringstream iss(text);
-    std::string word, line;
+    std::istringstream paragraphs(text);
+    std::string paragraph;
 
-    while (iss >> word)
+    while (std::getline(paragraphs, paragraph, '\n'))
     {
-        std::string candidate = line.empty() ? word : line + " " + word;
-        if (!line.empty() && measureWidth(candidate, scale) > maxwidth)
+        std::istringstream iss(paragraph);
+        std::string word, line;
+
+        while (iss >> word)
         {
+            std::string candidate = line.empty() ? word : line + " " + word;
+            if (!line.empty() && measureWidth(candidate, scale) > maxwidth)
+            {
+                lines.push_back(line);
+                line = word;
+            }
+            else
+            {
+                line = candidate;
+            }
+        }
+        if (!line.empty())
             lines.push_back(line);
-            line = word;
-        }
-        else
-        {
-            line = candidate;
-        }
     }
-    if (!line.empty())
-        lines.push_back(line);
     if (lines.empty())
         lines.push_back("");
 

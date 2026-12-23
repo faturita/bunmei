@@ -14,6 +14,7 @@ void centermap(int x, int y);               // Centre on the window pixel x,y (a
 void centermapinmap(int lat, int lon);      // Centre on SCREEN tile lat,lon.
 void ensureActiveUnitInView();              // Centre on active unit if outside current zooming view.
 coordinate getCurrentCenter();              // REAL lat,lon of the tile at the centre of the screen.
+coordinate getTileAt(int x, int y);         // REAL lat,lon of the tile under the window pixel x,y; the camera stays.
 // World pixels from the centre of REAL tile lat,lon to the window pixel x,y (a click), the
 // east-west wrap folded in.  bunmei2 only: the city screen's clicks (bunmei's convertToMap()).
 void offsetFromTile(int x, int y, int lat, int lon, float &dx, float &dy);

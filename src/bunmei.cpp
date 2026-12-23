@@ -9,7 +9,8 @@
  *                  [-loadgame saves/file.sav] [-loadmap [file.map]] [-record]
  *   -d opens a 1200x800 window; without it the game starts full screen (same as bunmei).
  *   Mouse and keys are bunmei's (usercontrols.cpp): left click centres there and selects your
- *   unit on that tile, shift+left click zooms in, right click zooms out.  Keys: a/d/w/s and
+ *   unit on that tile, shift+left click zooms in, right click zooms out, ctrl+left click shows the
+ *   tile info box (tileinfoui.cpp, debugging).  Keys: a/d/w/s and
  *   q/e/z/c move the active unit, Tab next unit, F fortify, S sentry, B board a ship in port, space ends your turn,
  *   p auto end of turn on/off, C centre on the active unit, f/g shift the map sideways, l land
  *   ownership, ! map view, Q quits.  bunmei2 only: +/- zoom, arrows pan.
@@ -208,6 +209,19 @@ coordinate getCurrentCenter()
 {
     int lon = (int)floorf((cx + TILE_SIZE/2)/TILE_SIZE);
     int lat = (int)floorf((cy + TILE_SIZE/2)/TILE_SIZE);
+    return map.mapToWorld(MapScreenCoordinate(lat,lon));
+}
+
+// REAL lat,lon of the tile under the window pixel x,y, without moving the camera (centermap()
+// + getCurrentCenter() without touching cx,cy).
+coordinate getTileAt(int x, int y)
+{
+    int ww, wh;
+    glfwGetWindowSize(window, &ww, &wh);
+    float wx = cx + (float)(x/(double)ww - 0.5)*width/mapzoom;
+    float wy = cy + (float)(y/(double)wh - 0.5)*height/mapzoom;
+    int lon = (int)floorf((wx + TILE_SIZE/2)/TILE_SIZE);
+    int lat = (int)floorf((wy + TILE_SIZE/2)/TILE_SIZE);
     return map.mapToWorld(MapScreenCoordinate(lat,lon));
 }
 

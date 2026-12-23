@@ -86,6 +86,26 @@
 #define GOVT_RENMINISM          0x10a
 #define GOVT_TECHNOFEUDALISM    0x10b
 
+// Factions codes (enable units or functionalities specifically for each faction)
+#define GREEK_CIVILIZATION      0x200
+#define ROMAN_CIVILIZATION      0x201
+#define VIKING_CIVILIZATION     0x202
+#define CHINESE_CIVILIZATION    0x203
+#define EGYPTIAN_CIVILIZATION   0x204
+#define BABYLONIAN_CIVILIZATION 0x205
+#define ENGLISH_CIVILIZATION    0x206
+#define MONGOL_CIVILIZATION     0x207
+#define RUSSIAN_CIVILIZATION    0x208
+#define ZULU_CIVILIZATION       0x209
+#define GERMAN_CIVILIZATION     0x20a
+#define FRENCH_CIVILIZATION     0x20b
+#define AZTEC_CIVILIZATION      0x20c
+#define AMERICAN_CIVILIZATION   0x20d
+#define INDIAN_CIVILIZATION     0x20e
+#define INCAN_CIVILIZATION      0x20f
+#define JAPANESE_CIVILIZATION   0x210
+#define SPANISH_CIVILIZATION    0x211
+
 
 // Dependency Trees (City Level)
 #define VETERAN_CODE            0x02      // Perk code for veteran units

@@ -154,7 +154,7 @@ static const FactionDefinition FACTION_DEFINITIONS[] = {
     { "Indians",     190, 190, 190, {0.5, 0.5, 0, 0}, true, indians     },
     { "Incan",       200, 130, 20,  {0.5, 0.5, 0, 0}, true, incan       },
     { "Japanese",    245, 225, 230, {0.5, 0.5, 0, 0}, true, japanese    },
-    { "Spanish",     200, 50,  20,  {0.5, 0.5, 0, 0}, true, spanish     },
+    { "Spanish",     200, 90,  40,  {0.5, 0.5, 0, 0}, true, spanish     },
 };
 
 int numberOfFactionDefinitions()
@@ -338,12 +338,17 @@ void spreadCulture()
         for (int lon=map.minlon; lon<map.maxlon; lon++)
         {
             mapcell &cell = map.cell(lat, lon);
-            if (cell.code != LAND || occupied.count({lat, lon})) continue;
+            if (cell.code != LAND) continue;
+
+            // Keep this year's heat on the tile (occupied ones too) so the tile info box can show it.
+            auto it = temperature.find({lat, lon});
+            if (it != temperature.end()) cell.culture = it->second; else cell.culture.clear();
+
+            if (occupied.count({lat, lon})) continue;
 
             // 2. Allegiance: nobody's heat above the threshold means free land; otherwise each
             // faction's share of the tile's heat. At most one share can pass 0.5.
             int owner = FREE_LAND;
-            auto it = temperature.find({lat, lon});
             if (it != temperature.end())
             {
                 float hottest = 0.0f, total = 0.0f;

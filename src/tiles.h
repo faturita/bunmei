@@ -99,6 +99,43 @@ enum SPECIALRESOURCES
     HELIUM_3    = 0x11c
 };
 
+// Display name of a BASE bioma (bioma & 0xf0 on land; ocean biomas are exact), e.g. for the tile info box.
+inline const char* biomaName(int bioma)
+{
+    switch (bioma)
+    {
+        case ARCTIC: return "Arctic";       case DESERT: return "Desert";
+        case FOREST: return "Forest";       case GRASSLAND: return "Grassland";
+        case HILLS: return "Hills";         case JUNGLE: return "Jungle";
+        case MOUNTAINS: return "Mountains"; case PLAINS: return "Plains";
+        case RIVER: return "River";         case SWAMP: return "Swamp";
+        case TUNDRA: return "Tundra";       case OCEANBIOMA: return "Ocean";
+        case LAKE: return "Lake";           case LANDBIOMA: return "Land";
+        case RIVER_MOUTH_W: case RIVER_MOUTH_S: case RIVER_MOUTH_E: case RIVER_MOUTH_N: return "River mouth";
+        default: return "Unknown";
+    }
+}
+
+// Display name of a SPECIALRESOURCES id (mapcell::resource), "None" for 0.
+inline const char* specialResourceName(int resource)
+{
+    switch (resource)
+    {
+        case 0: return "None";
+        case MARBLE: return "Marble";       case CARBON: return "Carbon";     case IRON: return "Iron";
+        case COPPER: return "Copper";       case GOLD: return "Gold";         case DOE: return "Doe";
+        case FISH: return "Fish";           case GAME: return "Game";         case GEMS: return "Gems";
+        case HORSE: return "Horse";         case CATTLE: return "Cattle";     case OASIS: return "Oasis";
+        case OIL: return "Oil";             case SEAL: return "Seal";         case GEOSHIELD: return "Geoshield";
+        case SILVER: return "Silver";       case WHALES: return "Whales";     case ELEPHANTS: return "Elephants";
+        case SILK: return "Silk";           case GRAPES: return "Grapes";     case SPICES: return "Spices";
+        case GUNPOWDER: return "Gunpowder"; case SUGAR: return "Sugar";       case TOBACCO: return "Tobacco";
+        case COTTON: return "Cotton";       case URANIUM: return "Uranium";   case LITIUM: return "Litium";
+        case ALUMINIUM: return "Aluminium"; case HELIUM_3: return "Helium-3";
+        default: return "Unknown";
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // Tile production.
 //
