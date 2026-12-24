@@ -85,7 +85,7 @@ make
 
 That's all folks.
 
-# Features
+# Features
 
 * **Settle and Conquer**: Build your empire from humble beginnings.
 * **Resources**: Find key resources and manufacture new ones.
