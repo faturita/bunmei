@@ -174,7 +174,10 @@ enum class Command {
     BoardShipOrder=44,
     // Ends the turn of parameters.factionid, which must be the faction whose turn it is. Pushed by
     // the space bar; an AI or a remote player ends its turn the same way.
-    EndTurnOrder=45
+    EndTurnOrder=45,
+    // Faction parameters.factionid discovers technology parameters.techid (a codes.h TECH_*) at
+    // once, whether its parents are known or not. Pushed by the /discover teletype command.
+    DiscoverTechOrder=46
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -233,7 +236,7 @@ struct commandparameters
     // A DiplomaticStatus (diplomacy.h) -- SetDiplomacyOrder, OfferTreatyOrder.
     int status = 0;
 
-    // A codes.h TECH_* technology -- SetResearchTargetOrder.
+    // A codes.h TECH_* technology -- SetResearchTargetOrder, DiscoverTechOrder.
     int techid = 0;
 
     // A GovernmentType (government.h) -- SetGovernmentOrder.

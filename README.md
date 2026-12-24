@@ -358,7 +358,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Fort              |                   |                    | -                          | SLOWDOWN_SHIPS, BOOST_CITY_DEFENSE_2 |                      |
 | Fortress          |                   |                    | -                          | Allow firing and stopping enemy units that come around the sea city |                      |
 | Bank              |                   |                    | -                          | Duplicates trade output in the city |                      |
-| Aqueduct          |                   |                    | -                          | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |                      |
+| Aqueduct          |                   |                    | -                          | CITY_TILE_IRRIGATION       |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools      | -                          |                            | tools+gunpowder→guns           |
@@ -388,6 +388,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | BOOST_CITY_DEFENSE_2.         | 0x10.        |  Units stationed in the city get a 3x boost in their city param while defending. |
 | SLOWDOWN_SHIPS.               | 0x11.        |. Enemy ships movements are reduced by 2 |
 | FIRE_NEARBY_SHIPS.            | 0x12.        |  City can fire their cannons to nearby ships |
+| CITY_TILE_IRRIGATION          | 0x14         | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |
 
 
 * Wonders

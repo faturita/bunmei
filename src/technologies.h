@@ -245,6 +245,11 @@ public:
     // The same, pouring a year's SCIENCE into whatever the faction currently has selected.
     std::vector<int> advance(int factionId, int science, DependencyEvaluationEngine& dee);
 
+    // Discovers technology `techId` (a codes.h TECH_*) for the faction at once, its parents
+    // known or not (the /discover command), and registers its depCode in `dee`. False for an
+    // unknown faction or technology, or one already discovered.
+    bool discover(int factionId, int techId, DependencyEvaluationEngine& dee);
+
 private:
     std::vector<TechGraph> graphs;
     std::vector<int>       targets;      // per faction, 0 = nothing selected

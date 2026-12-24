@@ -69,6 +69,29 @@ void handleKeypress(unsigned char key, int x, int y) {
             {
                 noFogForAll();
             } else
+            if (controller.str.find("/discover")!=std::string::npos)
+            {
+                // /discover <tech code> -- the calling faction discovers that technology at once.
+                // The code is the README Science code, hex (0x2d) or decimal. Goes through a CommandOrder.
+                std::istringstream iss(controller.str);
+                std::string cmd, code;
+                iss >> cmd >> code;
+
+                char *end = nullptr;
+                long techid = code.empty() ? 0 : strtol(code.c_str(), &end, 0);
+                if (code.empty() || *end != '\0' || techid <= 0)
+                {
+                    message(year, coordinator.a_f_id, "Usage: /discover <tech code>, e.g. /discover 0x2d");
+                }
+                else
+                {
+                    CommandOrder co;
+                    co.command = Command::DiscoverTechOrder;
+                    co.parameters.factionid = coordinator.a_f_id;
+                    co.parameters.techid = (int)techid;
+                    coordinator.push(co);
+                }
+            } else
             if (controller.str.find("/ruthless")!=std::string::npos)
             {
                 // /ruthless -- toggles: a unit taking an enemy city destroys it instead of conquering it.

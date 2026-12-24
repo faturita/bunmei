@@ -2399,6 +2399,29 @@ void processCommandOrders()
         continue;
     }
 
+    if (co.command == Command::DiscoverTechOrder)
+    {
+        // Addresses a FACTION -- before the unit guard below.
+        const int f_id = co.parameters.factionid;
+        if (!knownFaction(f_id) || f_id >= techtree.factionCount())
+        {
+            printf("DiscoverTechOrder: faction %d does not exist.\n", f_id);
+            continue;
+        }
+        const Tech* t = techtree.graph(f_id).getTech(co.parameters.techid);
+        if (t == nullptr)
+            message(year, f_id, "There is no technology 0x%02x.", co.parameters.techid);
+        else if (!techtree.discover(f_id, co.parameters.techid, dee))
+            message(year, f_id, "We already know %s.", t->name.c_str());
+        else
+        {
+            message(year, f_id, "Our scholars have discovered %s.", t->name.c_str());
+            // As after any discovery: the Frontier changed, so the faction picks its research again.
+            chooseResearch(f_id, true);
+        }
+        continue;
+    }
+
 
     if (units.find(co.parameters.spawnid) == units.end())
     {

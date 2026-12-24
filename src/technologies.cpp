@@ -500,6 +500,23 @@ std::vector<int> TechTree::advance(int factionId,
     return discovered;
 }
 
+bool TechTree::discover(int factionId, int techId, DependencyEvaluationEngine& dee)
+{
+    if (factionId < 0 || factionId >= (int)graphs.size())
+        return false;
+
+    TechGraph& g = graphs[factionId];
+    Tech* t = g.getTech(techId);
+    if (t == nullptr || t->discovered)
+        return false;
+
+    t->discovered = true;
+    g.rebuildFrontier();                  // the Frontier and Next follow the discovered flags
+    if (t->depCode != TECH_NO_DEP_CODE)
+        dee.regDep(factionContext(factionId), t->depCode);
+    return true;
+}
+
 std::vector<int> TechTree::advance(int factionId, int science, DependencyEvaluationEngine& dee)
 {
     if (factionId < 0 || factionId >= (int)graphs.size())
