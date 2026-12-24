@@ -1,4 +1,4 @@
-# Bunmei
+# Bunmei
 
 Bunmei is a remake of an old amazing game, and also a very good game series.  
 
