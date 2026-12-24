@@ -91,6 +91,7 @@ class Unit : public Buildable
         bool bCamping = false;
         bool bDerricking = false;
         bool bPlanting = false;
+        bool bCleaning = false;
 
         int reqEffort;
 
@@ -185,6 +186,8 @@ class Unit : public Buildable
     bool isDerricking();
     void planting(int effort=1);
     bool isPlanting();
+    void cleaning(int effort=1);
+    bool isCleaning();
     bool isWorking();
     void completed();
     void work();

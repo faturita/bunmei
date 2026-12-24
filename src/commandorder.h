@@ -177,7 +177,11 @@ enum class Command {
     EndTurnOrder=45,
     // Faction parameters.factionid discovers technology parameters.techid (a codes.h TECH_*) at
     // once, whether its parents are known or not. Pushed by the /discover teletype command.
-    DiscoverTechOrder=46
+    DiscoverTechOrder=46,
+    // A Worker cleans its tile (Swamp/Jungle -> Grassland, Forest -> Plains): BuildCleanOrder
+    // puts it to work, BuildClean (pushed by processWork(), tile coordinates) changes the bioma.
+    BuildCleanOrder=47,
+    BuildClean=48
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those

@@ -193,9 +193,12 @@ void initMapRenderer()
     initCoreResources();
 }
 
+static unsigned long meshTerrainRevision = 0;   // mapcell::terrainrevision the mesh was built from.
+
 void buildMapMesh()
 {
     instances.clear();
+    meshTerrainRevision = mapcell::terrainrevision;
 
     // Water or Land
     for(int lat=map.minlat;lat<map.maxlat;lat++)
@@ -282,6 +285,10 @@ void buildMapMesh()
 
 void drawMap(const glm::mat4 &vp, float viewMinX, float viewMaxX, bool fog)
 {
+    // A tile changed its bioma (a Worker's Clean): the terrain is baked in the mesh.
+    if (meshTerrainRevision != mapcell::terrainrevision)
+        buildMapMesh();
+
     glUseProgram(program);
     glUniformMatrix4fv(vpID, 1, GL_FALSE, &vp[0][0]);
 

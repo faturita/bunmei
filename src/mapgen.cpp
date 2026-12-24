@@ -7,6 +7,7 @@
  */
 #include <stdio.h>
 #include <math.h>
+#include <assert.h>
 #include <set>
 #include <queue>
 #include <array>
@@ -82,6 +83,44 @@ int tagLakeCells(const std::vector<coordinate>& body)
         }
     }
     return tagged;
+}
+
+int blendedBioma(Map &mmp, int lat, int lon)
+{
+    int biom = mmp.cell(lat,lon).bioma & 0xf0;
+
+    int b1 = (mmp.cell(mmp.worldStep(lat,lon,0,-1)).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
+    int b2 = (mmp.cell(mmp.worldStep(lat,lon,1,0)).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
+    int b3 = (mmp.cell(mmp.worldStep(lat,lon,0,1)).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
+    int b4 = (mmp.cell(mmp.worldStep(lat,lon,-1,0)).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
+
+    return biom + (b4<<3 | b3<<2 | b2<<1 | b1);
+}
+
+void cleanTile(Map &mmp, int lat, int lon)
+{
+    mapcell &cell = mmp.cell(lat,lon);
+    int target = cleanedBioma(cell.bioma);
+    assert(cell.code == LAND && target != 0);
+
+    cell.bioma = target;
+    cell.bioma = blendedBioma(mmp, lat, lon);
+
+    // The neighbours' blend bits pointed at (or away from) the old bioma.
+    for (int dir=0;dir<4;dir++)
+    {
+        coordinate n = mmp.worldStep(lat,lon, dir==0 ? -1 : dir==1 ? 1 : 0, dir==2 ? 1 : dir==3 ? -1 : 0);
+        mapcell &ncell = mmp.cell(n.lat,n.lon);
+        if (ncell.code==LAND && ncell.bioma>5)
+            ncell.bioma = blendedBioma(mmp, n.lat, n.lon);
+    }
+
+    std::array<int,CORE_RESOURCE_COUNT> rates = tileBaseProductionRates(productionrates, cell.code, cell.bioma, cell.resource);
+    for (size_t i = 0; i < rates.size(); i++)
+        cell.setResourceProductionRate((int)i, rates[i]);
+
+    mapcell::revision++;
+    mapcell::terrainrevision++;
 }
 
 // Copied from bunmei's engine.cpp: fill every tile's own base production rates.
@@ -427,23 +466,7 @@ void generateMap(int mapsize)
             {
                 if (map.cell(lat,lon).code==LAND && map.cell(lat,lon).bioma>5)       // Skip all the first biomas which are river mouths
                 {
-                    int bioma = map.cell(lat,lon).bioma;
-
-                    int biom = bioma & 0xf0;
-
-                    int b1 = (map.cell(map.worldStep(lat,lon,0,-1)).bioma & 0xf0 ^ biom)>0;b1=b1?0:1;
-                    int b2 = (map.cell(map.worldStep(lat,lon,1,0)).bioma & 0xf0 ^ biom)>0;b2=b2?0:1;
-                    int b3 = (map.cell(map.worldStep(lat,lon,0,1)).bioma & 0xf0 ^ biom)>0;b3=b3?0:1;
-                    int b4 = (map.cell(map.worldStep(lat,lon,-1,0)).bioma & 0xf0 ^ biom)>0;b4=b4?0:1;
-
-                    //printf(" %x %x %x %x: %x\n",b4,b3,b2,b1, b4<<3 | b3<<2 | b2<<1 | b1);
-
-                    bioma += (b4<<3 | b3<<2 | b2<<1 | b1);
-
-                    //printf("Lat %d Lon %d Bioma: %x\n",lat,lon,bioma);
-
-                    map.cell(lat,lon).bioma = bioma;
-
+                    map.cell(lat,lon).bioma = blendedBioma(map, lat, lon);
                 }
             }
 

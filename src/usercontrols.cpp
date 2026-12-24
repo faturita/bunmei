@@ -586,6 +586,15 @@ void handleKeypress(unsigned char key, int x, int y) {
             coordinator.push(co);
         }
         break;
+        case 'L':   // cLean: Swamp/Jungle -> Grassland, Forest -> Plains
+        {
+            CommandOrder co;
+            co.command = Command::BuildCleanOrder;
+            co.parameters.spawnid = coordinator.a_u_id;
+            co.parameters.factionid = coordinator.a_f_id;
+            coordinator.push(co);
+        }
+        break;
         case 'F':
         {
             CommandOrder co;

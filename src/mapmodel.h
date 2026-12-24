@@ -64,6 +64,9 @@ struct mapcell
     //   copies them out only when they changed (maprenderer.cpp:refreshMapOverlays()).  improvements is public too.
     //   @FIXME: f_id_owner and owners are public: a direct write bypasses it.  Use the setters.
     inline static unsigned long revision = 0;
+    // Bumped when a tile's bioma changes in game (cleanTile(), mapgen.cpp): the renderer then
+    //   rebuilds the terrain mesh (maprenderer.cpp:drawMap()).
+    inline static unsigned long terrainrevision = 0;
 
     mapcell(int code)
     {

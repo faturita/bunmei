@@ -83,6 +83,7 @@
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
+#include "mapgen.h"
 #include "coordinator.h"
 #include "usercontrols.h"
 #include "messages.h"
@@ -1975,6 +1976,11 @@ void processCommandOrders()
         map.cell(co.parameters.latitude, co.parameters.longitude).buildPlantation();
         continue;
     }
+    if (co.command == Command::BuildClean)
+    {
+        cleanTile(map, co.parameters.latitude, co.parameters.longitude);
+        continue;
+    }
     if (co.command == Command::AssignWorkTileOrder)
     {
         // Addresses a CITY (parameters.cityid), not the active unit, same as the tile
@@ -2785,6 +2791,23 @@ void processCommandOrders()
                 coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
             }
         }
+    } else if (co.command == Command::BuildCleanOrder)
+    {
+        if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
+        {
+            if (cleanedBioma(map.cell(worker->latitude,worker->longitude).bioma) == 0)
+            {
+                message(year, co.parameters.factionid, "Cannot clean here: only swamp, jungle or forest.");
+            }
+            else
+            {
+                int effort = getImprovementEffort(improvementeffort, CLEAN, map.cell(worker->latitude,worker->longitude).bioma);
+                worker->cleaning(effort);
+                worker->availablemoves = 0;
+
+                coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
+            }
+        }
     } else if (co.command == Command::LoadCargoOrder)
     {
         // Addresses a Transport AND a city (parameters.cityid, where the resource comes from):
@@ -2977,6 +3000,7 @@ static const struct { bool (Unit::*isKind)(); Command finalize; } workKinds[] = 
     { &Unit::isCamping,     Command::BuildCamp },
     { &Unit::isDerricking,  Command::BuildDerrick },
     { &Unit::isPlanting,    Command::BuildPlantation },
+    { &Unit::isCleaning,    Command::BuildClean },
 };
 
 // Process the work of the active unit if it is working....

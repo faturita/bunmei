@@ -257,6 +257,7 @@ static int unitWorkKind(Unit* u)
     if (u->isCamping())     return CAMP;
     if (u->isDerricking())  return DERRICK;
     if (u->isPlanting())    return PLANTATION;
+    if (u->isCleaning())    return CLEAN;
     return 0;
 }
 
@@ -279,6 +280,7 @@ static void resumeUnitWork(Unit* u, int kind)
         case CAMP:        u->camping(effort);      break;
         case DERRICK:     u->derricking(effort);   break;
         case PLANTATION:  u->planting(effort);     break;
+        case CLEAN:       u->cleaning(effort);     break;
         default:                                   break;   // unknown code: leave it idle
     }
 }

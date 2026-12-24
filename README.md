@@ -361,7 +361,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Aqueduct          |                   |                    | -                          | CITY_TILE_IRRIGATION       |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
-| Armory            | Gunpowder         | 100,50 Tools      | -                          |                            | tools+gunpowder→guns           |
+| Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |
 | Textile Mill      | Steam Power       | 100                | -                          |                            | cotton/furs→textiles |
 | Steelworks        | Steel             | 100,100 Tools      | -                          |                            | tools→steel          |
 | Assembly Plant    | Automobiles       | 100,100 Tools       | -                          |                            | steel+oil→automobiles |
@@ -455,6 +455,26 @@ The resources and their commodities are:
 Commodities are gathered in the cities without working their respective tiles.  So, the city will gather each turn the commodity produced by all the tiles with special resources around, that are free, belong to the city or to the faction.
 
 Tiles with special resources owned by a faction by the presence of military forces are available to neaby cities by LoS.
+
+### Improvements 
+
+Improvements are built by a Worker on the tile it stands on. The Worker works off the effort with its moves, 2 points per turn.  An improvement already on the tile cannot be built again.
+
+| Improvement | Key | Effort (turns) | Where it can be built | Effect |
+|---|---|---|---|---|
+| Road       | r | 9 (5)  | Any land tile | Moving along a road costs 1/3.  Shields +1, Trade +1, Coins +1, Science x2, Culture x2 |
+| Railroad   | R | 9 (5)  | Any land tile (a road is not required) | Moving along a railroad costs 1/9.  Shields +1, Trade x2 +1, Coins x2 +1, Science x3 +1, Culture x3 +1 |
+| Irrigation | I | 9 (5)  | Not on Hills, Arctic, Mountains, Swamp or Forest.  A river, river mouth, lake, oasis or irrigated tile must be next to it (N, S, E or W) | Food x2 |
+| Mine       | M | 9 (5)  | Any land tile | Shields x2.  Gold, Copper, Iron, Silver, Gems, Carbon, Uranium, Litium, Aluminium and Helium-3 give their commodity only with a mine |
+| Quarry     | U | 9 (5)  | Only on Marble | Marble gives its commodity |
+| Camp       | A | 6 (3)  | Only on Doe, Game or Seal | They give Furs |
+| Derrick    | E | 12 (6) | Only on Oil | Oil gives its commodity |
+| Plantation | P | 6 (3)  | Only on Grapes, Sugar, Tobacco or Cotton | They give Wine, Sugar, Tobacco or Cotton |
+| Clean      | L | 12 (6) | Only on Swamp, Jungle or Forest | The tile changes its terrain: Swamp and Jungle become Grassland, Forest becomes Plains, with the yields of the new terrain.  The special resource and the improvements on the tile stay |
+
+The yield effects apply to the tile's base rate: multiplied first, then added (e.g. a road on a 2-trade tile gives 3).  Several improvements on one tile combine.  Quarry, Camp, Derrick and Plantation do not change the tile yields; they only open the commodity.  The other special resources (Horse, Cattle, Elephants, Silk, Spices, Gunpowder, Whales) give their commodity with no improvement.
+
+
 
 ## Manufactured goods
 

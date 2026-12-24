@@ -219,6 +219,9 @@ void initNaming(std::unordered_map<int,std::queue<std::string>> &citynames);
 void initMovementCosts(MovementCost &movementcosts);
 void initImprovementEffort(ImprovementEffort &improvementeffort);
 int getImprovementEffort(ImprovementEffort &improvementeffort, int improvementtype, int bioma);
+// The base bioma a Worker's Clean turns this bioma into (Swamp/Jungle -> Grassland,
+// Forest -> Plains), or 0 if this bioma cannot be cleaned.
+int cleanedBioma(int bioma);
 void initImprovementResources(ImprovementResources &improvementresources);
 bool tileHasRequiredResource(ImprovementResources &improvementresources, int improvementtype, int resource);
 void initImprovementBiomaRestrictions(ImprovementBiomaRestrictions &restrictions);

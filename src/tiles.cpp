@@ -346,6 +346,21 @@ void initImprovementEffort(ImprovementEffort &improvementeffort)
         improvementeffort[DERRICK][b] = 12;
         improvementeffort[PLANTATION][b] = 6;
     }
+
+    // Clean is only allowed where cleanedBioma() says so; those are the only rows it needs.
+    for (int b : { SWAMP, JUNGLE, FOREST })
+        improvementeffort[CLEAN][b] = 12;
+}
+
+int cleanedBioma(int bioma)
+{
+    switch (bioma & 0xf0)
+    {
+        case SWAMP:  return GRASSLAND;
+        case JUNGLE: return GRASSLAND;
+        case FOREST: return PLAINS;
+        default:     return 0;
+    }
 }
 
 int getImprovementEffort(ImprovementEffort &improvementeffort, int improvementtype, int bioma)

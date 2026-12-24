@@ -95,6 +95,7 @@ std::vector<const char*> Unit::getOverlayAssets()
     if (bCamping)     overlays.push_back("assets/assets/map/camping.png");
     if (bDerricking)  overlays.push_back("assets/assets/map/derricking.png");
     if (bPlanting)    overlays.push_back("assets/assets/map/planting.png");
+    if (bCleaning)    overlays.push_back("assets/assets/map/cleaning.png");
 
     return overlays;
 }
@@ -337,9 +338,20 @@ bool Unit::isPlanting()
     return bPlanting;
 }
 
+void Unit::cleaning(int effort)
+{
+    bCleaning = true;
+    reqEffort = effort;
+}
+
+bool Unit::isCleaning()
+{
+    return bCleaning;
+}
+
 bool Unit::isWorking()
 {
-    return bRoading || bMining || bIrrigating || bRailroading || bQuarrying || bCamping || bDerricking || bPlanting;
+    return bRoading || bMining || bIrrigating || bRailroading || bQuarrying || bCamping || bDerricking || bPlanting || bCleaning;
 }
 
 void Unit::completed()
@@ -352,6 +364,7 @@ void Unit::completed()
     bCamping = false;
     bDerricking = false;
     bPlanting = false;
+    bCleaning = false;
 }
 
 void Unit::work()

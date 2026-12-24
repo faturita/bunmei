@@ -12,7 +12,10 @@ enum IMPROVEMENT_TYPES {
     QUARRY = 0x10,
     CAMP = 0x20,
     DERRICK = 0x40,
-    PLANTATION = 0x80
+    PLANTATION = 0x80,
+    // @NOTE: Clean is a worker job, not an improvement bit: it changes the tile's bioma
+    //   (cleanedBioma(), tiles.cpp) and is never stored in mapcell.improvements.
+    CLEAN = 0x100
 };
 
 
