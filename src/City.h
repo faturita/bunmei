@@ -46,6 +46,10 @@ public:
     float st=0.0f;                                                   // Subsistence level, determines the threshold for Indigent > Content
     float at=1.0f;                                                   // Affluence threshold, determines the threshold for Content > Wealthy       
 
+    // Share of getPopulationThresshold(pop) the city needs to grow: each food perk (Granary,
+    // Supermarket, Hospital) halves it -- 1, 1/2, 1/4, 1/8. Set by engine.cpp:updateGrowthFactor().
+    float growthfactor = 1.0f;
+
     City(Map *map, int faction, int id, int latitude, int longitude);
     int latitude;
     int longitude;
@@ -61,6 +65,11 @@ public:
     void increaseCityPop();
     void decreaseCityPop();
     void setCityPop(int p);                                     // Restoring a saved city, or a testcase scenario.
+    // The Food Storage box holds getPopulationThresshold(pop) food: first the RESERVE (stored food,
+    // no people), then the GROWTH part (thresshold x growthfactor), whose food are people. The
+    // city grows when the box is full, and then loses only the growth part.
+    int  getFoodToGrow();        // the growth part: thresshold x growthfactor (the whole box with no perk)
+    int  getFoodReserve();       // the reserve: thresshold - getFoodToGrow() (where the blue line is)
     // The people actually living in the city: every food point stored towards the next
     // population point is one more inhabitant (see getPopulationThresshold).
     int  getHeadCount();

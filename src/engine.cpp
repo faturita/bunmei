@@ -80,6 +80,8 @@
 #include "buildings/Pharma.h"
 #include "buildings/SemiconductorFab.h"
 #include "buildings/Gigafactory.h"
+#include "buildings/Supermarket.h"
+#include "buildings/Hospital.h"
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
@@ -462,6 +464,14 @@ City* factionTreasury(int faction_id)
     return firstCity;
 }
 
+void updateGrowthFactor(City* city)
+{
+    city->growthfactor = 1.0f;
+    for (int perk : { HALF_POPULATION_CODE_1, HALF_POPULATION_CODE_2, HALF_POPULATION_CODE_3 })
+        if (dee.verifyDep(cityContext(city->id), perk))
+            city->growthfactor /= 2.0f;
+}
+
 int cityPerkProductionBonus(City* city, int r_id)
 {
     if (r_id == SHIELDS && dee.verifyDep(cityContext(city->id), SHIELD_SURPLUS_CODE))
@@ -734,6 +744,7 @@ void endOfYear()
                     c->buildings.push_back(building);
 
                     dee.regDep(cityContext(c->id), building->getPerkCodes());
+                    updateGrowthFactor(c);
 
                     message(year, c->faction, "City %s has built %s.",c->name,building->name);
                     built();                
@@ -746,17 +757,15 @@ void endOfYear()
         }
         capResources(c);
         
-        // Balance city population according to available resources.
-        float popFactor = 0.0f;
-        if (dee.verifyDep(cityContext(c->id), HALF_POPULATION_CODE))
-        {
-            popFactor = 0.5f;
-        }
+        // Balance city population according to available resources. The box (reserve + growth
+        // part, City::getFoodReserve()) is full: the growth part becomes the new population point
+        // and the reserve stays. A shortage eats the growth part first, so the reserve protects pop.
         if (c->resources[FOOD]>= getPopulationThresshold(c->getCityPop()))
         {
+            int reserve = c->getFoodReserve();
             c->increaseCityPop();
 
-            c->resources[FOOD] = (int)(popFactor * (float)getPopulationThresshold(c->getCityPop()));  // Keep half of the food required for the NEXT growth (the new pop's thresshold, matching the Food Storage UI's line -- which is always drawn against the CURRENT pop) if the granary is present, otherwise it is a full loss.
+            c->resources[FOOD] = reserve;
 
             c->assignWorkingTile();
         } else
@@ -2371,6 +2380,7 @@ void processCommandOrders()
             if (cityIt != cities.end())
             {
                 dee.regDep(cityContext(cityIt->second->id), co.parameters.codeid);
+                updateGrowthFactor(cityIt->second);
                 message(year, co.parameters.factionid, "Enabled code 0x%x for city %s.",
                         co.parameters.codeid, cityIt->second->name);
             }
@@ -3075,7 +3085,8 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new WarehouseFactory(),  new DepotFactory(),
             new RollingHouseFactory(), new ProcessingPlantFactory(), new TextileMillFactory(),
             new SteelworksFactory(),  new AssemblyPlantFactory(), new OilRefineryFactory(),
-            new PharmaFactory(),      new SemiconductorFabFactory(), new GigafactoryFactory()
+            new PharmaFactory(),      new SemiconductorFabFactory(), new GigafactoryFactory(),
+            new SupermarketFactory(), new HospitalFactory()
         };
 
         for (BuildableFactory* bf : all)

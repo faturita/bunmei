@@ -507,7 +507,7 @@ static int chooseProduction(City* c)
             return BUILDABLE_SETTLER;
     }
 
-    if (c->getCityPop() > 1 && !hasPerk(HALF_POPULATION_CODE) && canBuild(BUILDABLE_GRANARY))
+    if (c->getCityPop() > 1 && !hasPerk(HALF_POPULATION_CODE_1) && canBuild(BUILDABLE_GRANARY))
         return BUILDABLE_GRANARY;
     if (c->getCityPop() > 2 && !hasPerk(TRADE_SURPLUS_CODE) && canBuild(BUILDABLE_MARKET))
         return BUILDABLE_MARKET;

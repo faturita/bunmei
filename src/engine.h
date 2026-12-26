@@ -177,6 +177,11 @@ int cityTradeConversionRate(City* city, int r_id);
 // (SHIELD_SURPLUS_CODE) adds 50% of its SHIELDS. 0 for anything else. Add it to getProductionRate().
 int cityPerkProductionBonus(City* city, int r_id);
 
+// Sets City::growthfactor from the city's food perks (Granary HALF_POPULATION_CODE_1,
+// Supermarket _2, Hospital _3): each one halves the food it needs to grow. Call it whenever the
+// city's perks change (a building completed, a code registered, a game loaded).
+void updateGrowthFactor(City* city);
+
 // The factory for one BuildableId (buildable.h), or nullptr if no such buildable exists.
 // The registry it looks in is the single list of what the game can build; a factory is
 // stateless, so the pointer is shared rather than copied.

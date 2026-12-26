@@ -146,7 +146,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Ceremonial Burial | `0x0E` | Warrior Code (1.0) |
 | Writing | `0x0F` | Alphabet (0.8) |
 | Mathematics | `0x10` | Masonry (0.7), Alphabet (0.9) |
-| Iron Working | `0x11` | Bronze Working (1.0) |
+| Iron Working | `0x11` | Mining (0.3), Bronze Working (1.0) |
 | Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (0.9) |
 | Construction | `0x13` | Masonry (1.0), Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
 | Currency | `0x14` | Iron Working (1.0), Mathematics (1.0) |
@@ -250,7 +250,7 @@ Units should strip population from their city, and they could rejoin the city ba
 |-------------------|-------------------|--------------------|----------------------------|----------------------------|----------------------|
 | Palace            | -                 | 10000              | -                          | 0x01                       |                      |
 | Barracks          | Warrior Code      | 50                 |                            | VETERAN_CODE               |                      |
-| Granary           | Pottery           | 50                 |                            | HALF_POPULATION_CODE       | -                    |
+| Granary           | Pottery           | 50                 |                            | HALF_POPULATION_CODE_1     | -                    |
 | Market            | Currency          | 80                 | -                          | TRADE_SURPLUS_CODE         | -                    |
 | Collosseum        | Writing           | 50                 | -                          | 0x05                       | -                    |
 | Temple            | Ceremonial Burial |                    | -                          | 0x06                       | -                    |
@@ -274,6 +274,8 @@ Units should strip population from their city, and they could rejoin the city ba
 | Fortress          |                   |                    | -                          | Allow firing and stopping enemy units that come around the sea city |                      |
 | Bank              |                   |                    | -                          | Duplicates trade output in the city |                      |
 | Aqueduct          |                   |                    | -                          | CITY_TILE_IRRIGATION       |                      |
+| Supermarket       | Refrigeration     | 100, 20 Oil        | -                          | HALF_POPULATION_CODE_2         |                      |
+| Hospital          | Sanitation        | 200, 20 Pharmaceuticals | -                     | HALF_POPULATION_CODE_3         |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |
@@ -292,7 +294,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | VETERAN_CODE                  | 0x02         |  Units created in the city have attack and defense increased by 100%.|
 | HALF_POPULATION_CODE          | 0x03         |  The amount of food required for population growth is reduced by half.|
 | TRADE_SURPLUS_CODE            | 0x04         |  Trade output in the city increases by 100%.|
-| GOLD_SURPLUS_CODE.            | 0x05.        |  Gold production per turn increase 20%.|
+| GOLD_SURPLUS_CODE.            | 0x05         |  Gold production per turn increase 20%.|
 | STORAGE_EXPANSION_1           | 0x0a         |  Storage of each resource in the city increases from 300 to 600.|
 | STORAGE_EXPANSION_2           | 0x0b         |  Storage of each resource in the city increases a further 300, from 600 to 900 (the limit).|
 | SCIENCE_SURPLUS_CODE          | 0x0c         |  Duplicates science output in the city.|
@@ -300,11 +302,12 @@ Units should strip population from their city, and they could rejoin the city ba
 | PROSPERITY_FACTOR_ADD.        | 0x0d         |  Increase the FACTOR that affects how luxury decrease subsistance and affluency.|
 | SAILING_EFFICIENCY.           | 0x0e.        |  Ships produced in this city get a +1 movement increase. |
 | BOOST_CITY_DEFENSE_1          | 0x0f         |  Units stationed in the city get a 2x boost in their city param while defending. |
-| BOOST_CITY_DEFENSE_2.         | 0x10.        |  Units stationed in the city get a 3x boost in their city param while defending. |
-| SLOWDOWN_SHIPS.               | 0x11.        |. Enemy ships movements are reduced by 2 |
-| FIRE_NEARBY_SHIPS.            | 0x12.        |  City can fire their cannons to nearby ships |
-| CITY_TILE_IRRIGATION          | 0x14         | Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |
-
+| BOOST_CITY_DEFENSE_2.         | 0x10         |  Units stationed in the city get a 3x boost in their city param while defending. |
+| SLOWDOWN_SHIPS.               | 0x11         |  Enemy ships movements are reduced by 2 |
+| FIRE_NEARBY_SHIPS.            | 0x12         |  City can fire their cannons to nearby ships |
+| CITY_TILE_IRRIGATION          | 0x14         |  Allow irrigation on the city tile without nearby water and from there allows to irrigate neighbouring tiles |
+| HALF_POPULATION_CODE_2        | 0x15         |  The amount of food required for population growth is reduced by half.| 
+| HALF_POPULATION_CODE_3        | 0x16         |  The amount of food required for population growth is reduced by half.|
 
 * Wonders
 

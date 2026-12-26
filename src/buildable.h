@@ -86,7 +86,9 @@ enum BuildableId {
     BUILDABLE_OILREFINERY      = 56,
     BUILDABLE_PHARMA           = 57,
     BUILDABLE_SEMICONDUCTORFAB = 58,
-    BUILDABLE_GIGAFACTORY      = 59
+    BUILDABLE_GIGAFACTORY      = 59,
+    BUILDABLE_SUPERMARKET      = 60,
+    BUILDABLE_HOSPITAL         = 61
 };
 
 class BuildableFactory {

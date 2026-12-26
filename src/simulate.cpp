@@ -28,6 +28,8 @@
 #include "messages.h"
 #include "diplomacy.h"
 #include "dee.h"
+#include "codes.h"
+#include <algorithm>
 #include "City.h"
 #include "technologies.h"
 #include "usercontrols.h"
@@ -94,14 +96,25 @@ void statsLine()
     for (Faction* f : factions)
     {
         int ncities = 0, npop = 0, nunits = 0, ntechs = 0;
+        int nhc = 0, nfood = 0, nreserve = 0, perk[3] = {0,0,0};    // headcount, food, food in reserves, cities per food perk
         for (auto& [cid, c] : cities)
-            if (c->faction == f->id) { ncities++; npop += c->getCityPop(); }
+            if (c->faction == f->id)
+            {
+                ncities++; npop += c->getCityPop();
+                nhc += c->getHeadCount();
+                nfood += c->resources[FOOD];
+                nreserve += std::min(std::max(c->resources[FOOD], 0), c->getFoodReserve());
+                int k = 0;
+                for (int code : { HALF_POPULATION_CODE_1, HALF_POPULATION_CODE_2, HALF_POPULATION_CODE_3 })
+                    perk[k++] += dee.verifyDep(cityContext(c->id), code) ? 1 : 0;
+            }
         for (auto& [uid, u] : units)
             if (u->faction == f->id) nunits++;
         for (int t : techtree.graph(f->id).getTechIds())
             if (techtree.graph(f->id).isDiscovered(t)) ntechs++;
-        printf("STATS year %d faction %d %s cities %d pop %d units %d techs %d\n",
-               year, f->id, f->name, ncities, npop, nunits, ntechs);
+        // @NOTE: New columns go at the END: tools/aistats.sh reads the first ones by position.
+        printf("STATS year %d faction %d %s cities %d pop %d units %d techs %d hc %d food %d reserve %d granary %d supermarket %d hospital %d\n",
+               year, f->id, f->name, ncities, npop, nunits, ntechs, nhc, nfood, nreserve, perk[0], perk[1], perk[2]);
     }
 }
 

@@ -75,6 +75,8 @@
 #include "buildings/Pharma.h"
 #include "buildings/SemiconductorFab.h"
 #include "buildings/Gigafactory.h"
+#include "buildings/Supermarket.h"
+#include "buildings/Hospital.h"
 #include "buildings/Depot.h"
 #include "buildings/Warehouse.h"
 
@@ -837,6 +839,12 @@ void loadCities(std::istream& in)
                 break;
                 case BUILDING_GIGAFACTORY:
                 building = new Gigafactory();
+                break;
+                case BUILDING_SUPERMARKET:
+                building = new Supermarket();
+                break;
+                case BUILDING_HOSPITAL:
+                building = new Hospital();
                 break;
                 case BUILDING_DEPOT:
                 building = new Depot();

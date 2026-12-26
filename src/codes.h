@@ -126,13 +126,25 @@
 #define SPANISH_CIVILIZATION    0x211
 
 
-// Dependency Trees (City Level)
-#define VETERAN_CODE            0x02    // Perk code for veteran units
-#define HALF_POPULATION_CODE    0x03    // Perk code for half population growth
-#define TRADE_SURPLUS_CODE      0x04    // Perk code for trade surplus
-#define STORAGE_EXPANSION_1     0x0a    // Perk code for storage expansion level 1
-#define STORAGE_EXPANSION_2     0x0b    // Perk code for storage expansion level 2
-#define SCIENCE_SURPLUS_CODE    0x0c    // Perk code for science surplus
-#define SHIELD_SURPLUS_CODE     0x13    // Perk code for shield surplus (Forge), required by the Factory
+// Dependency Trees (City Level): SPEC.md's "City perks for the dependency tree" table.
+// @TODO: GOLD_SURPLUS_CODE, PROSPERITY_FACTOR_ADD, SAILING_EFFICIENCY, BOOST_CITY_DEFENSE_1/2,
+//   SLOWDOWN_SHIPS, FIRE_NEARBY_SHIPS and CITY_TILE_IRRIGATION have no effect yet.
+#define VETERAN_CODE            0x02    // Units created in the city: attack and defense +100%
+#define HALF_POPULATION_CODE_1  0x03    // Food required to grow halved (Granary)
+#define TRADE_SURPLUS_CODE      0x04    // Trade output +100%
+#define GOLD_SURPLUS_CODE       0x05    // Gold production per turn +20%
+#define STORAGE_EXPANSION_1     0x0a    // Storage of each resource 300 -> 600
+#define STORAGE_EXPANSION_2     0x0b    // Storage of each resource 600 -> 900 (the limit)
+#define SCIENCE_SURPLUS_CODE    0x0c    // Science output x2
+#define PROSPERITY_FACTOR_ADD   0x0d    // Raises the FACTOR luxury lowers subsistence and affluence with
+#define SAILING_EFFICIENCY      0x0e    // Ships produced in the city: +1 move
+#define BOOST_CITY_DEFENSE_1    0x0f    // Units stationed in the city defend x2
+#define BOOST_CITY_DEFENSE_2    0x10    // Units stationed in the city defend x3
+#define SLOWDOWN_SHIPS          0x11    // Enemy ships' moves -2
+#define FIRE_NEARBY_SHIPS       0x12    // The city fires its cannons at nearby ships
+#define SHIELD_SURPLUS_CODE     0x13    // Shields +50% (Forge), required by the Factory
+#define CITY_TILE_IRRIGATION    0x14    // Irrigation on the city tile without water nearby
+#define HALF_POPULATION_CODE_2  0x15    // Food required to grow halved again (Supermarket)
+#define HALF_POPULATION_CODE_3  0x16    // Food required to grow halved again (Hospital)
 
 #endif // CODES_H

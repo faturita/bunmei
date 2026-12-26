@@ -26,6 +26,7 @@
 #include "cityscreenui.h"
 #include "commerceui.h"
 #include "tileinfoui.h"
+#include "marketui.h"
 #include "savegame.h"
 #include "mapio.h"
 #include "dee.h"
@@ -300,6 +301,10 @@ void handleKeypress(unsigned char key, int x, int y) {
             if (controller.view == 2 || controller.view == 3 || controller.view == 4 || controller.view == 7)
             {
                 controller.view = 1;
+            }
+            else if (controller.view == 8)      // the market's resource screen goes back to the market
+            {
+                controller.view = 7;
             }
         }
         break;
@@ -776,6 +781,29 @@ void processMouse(int button, int state, int mods, int x, int y)
                         clickOnCommerceScreen(c.lat,c.lon, c2.lat, c2.lon);
                     }
                 }
+            }
+            break;
+            case 7:
+            {
+                // A click on a resource row opens the cities that hold it (view 8).
+                if (button == GLFW_MOUSE_BUTTON_LEFT)
+                {
+                    // x,y are window pixels, the window shows the whole 1200x800 HUD (dialog.cpp).
+                    int ww, wh;
+                    glfwGetWindowSize(glfwGetCurrentContext(), &ww, &wh);
+                    int id = marketResourceAt(x / (ww*1.0f) * 1200, y / (wh*1.0f) * 800);
+                    if (id != 0)
+                    {
+                        controller.marketresource = id;
+                        controller.view = 8;
+                    }
+                }
+            }
+            break;
+            case 8:
+            {
+                if (button == GLFW_MOUSE_BUTTON_LEFT)
+                    controller.view = 7;
             }
             break;
             default:

@@ -110,53 +110,99 @@ void City::setCityPop(int p)
     pop = p;
 }
 
+int City::getFoodToGrow()
+{
+    return (int)(growthfactor * (float)getPopulationThresshold(pop));
+}
+
+int City::getFoodReserve()
+{
+    return getPopulationThresshold(pop) - getFoodToGrow();
+}
+
+// The people the food above the reserve stands for: each food of the growth part is
+// thresshold/growth-part people, so a full growth part is the whole thresshold of people.
+static int growthHeads(int food, int reserve, int growth, int thresshold)
+{
+    if (food <= reserve) return 0;
+    return std::min(thresshold, (int)((long)(food - reserve) * thresshold / growth));
+}
+
+// The food above the reserve that stands for `heads` people (rounded down: no people from nothing).
+static int growthFood(int heads, int growth, int thresshold)
+{
+    return (int)((long)heads * growth / thresshold);
+}
+
 // Headcount follows the table above getPopulationThresshold(): CITY_BASE_HEADCOUNT, plus the
-// people who reached the current pop (the sum of every thresshold below it), plus the food
-// stored towards the next point, so it climbs linearly with food between two population
-// points. A Granary needs nothing here: it leaves the food at half the thresshold after
-// growing, so hc starts 50% up, and it drops below that line with the food when there is a
-// shortage.
+// people who reached the current pop (the sum of every thresshold below it), plus the people of
+// the growth part of the food (above the reserve, see getFoodReserve()), so it climbs linearly
+// from the blue line to the next population point. The reserve is stored food, not people.
 int City::getHeadCount()
 {
     hc = CITY_BASE_HEADCOUNT;
     for (int p=1;p<pop;p++)
         hc += getPopulationThresshold(p);
 
-    hc += std::max(0, std::min(resources[FOOD], getPopulationThresshold(pop)));
+    hc += growthHeads(resources[FOOD], getFoodReserve(), getFoodToGrow(), getPopulationThresshold(pop));
     hc = std::max(CITY_BASE_HEADCOUNT, hc);                     // Never under the founding headcount.
     return hc;
 }
 
-// The people come out of the food stored towards the next population point. When that is not
-// enough, the city loses a population point and the food is refilled with that point's
-// thresshold, as many times as needed -- so the headcount drops by exactly `amount`. A pop 1
-// city cannot go under CITY_BASE_HEADCOUNT: the food stops at 0 and whatever is missing is
-// simply not taken (a Settler built at pop 1 leaves the city at its founding headcount).
+// The people come out of the growth part of the food (above the reserve). When that is not
+// enough, the city loses a population point: the smaller box's growth part is full again (the
+// people of that point), and the reserve is capped to the smaller reserve -- as many times as
+// needed, so the headcount drops by `amount` (a few more with food perks, rounding down). A pop 1
+// city cannot go under CITY_BASE_HEADCOUNT: whatever is missing is simply not taken (a Settler
+// built at pop 1 leaves the city at its founding headcount).
 void City::reduceHeadCount(int amount)
 {
-    resources[FOOD] -= amount;
-
-    while (resources[FOOD] < 0 && pop > 1)
+    while (amount > 0)
     {
+        int T = getPopulationThresshold(pop), g = getFoodToGrow(), R = getFoodReserve();
+        int heads = growthHeads(resources[FOOD], R, g, T);
+        if (amount <= heads)
+        {
+            resources[FOOD] = R + growthFood(heads - amount, g, T);
+            return;
+        }
+        amount -= heads;
+        int reserve = std::min(std::max(resources[FOOD], 0), R);
+        if (pop <= 1)
+        {
+            resources[FOOD] = reserve;
+            return;
+        }
         decreaseCityPop();
         deAssignWorkingTile();
-        resources[FOOD] += getPopulationThresshold(pop);
+        resources[FOOD] = std::min(reserve, getFoodReserve()) + getFoodToGrow();
     }
-
-    if (resources[FOOD] < 0)
-        resources[FOOD] = 0;
 }
 
-// The mirror of reduceHeadCount(): the people go into the food stored towards the next
-// population point, and every thresshold they fill becomes a population point (with its
-// working tile), so the headcount grows by exactly `amount`.
+// The mirror of reduceHeadCount(), choice (a): the people first fill whatever the reserve is
+// missing (they become stored food, not people), then go into the growth part; a full box is a
+// new population point (with its working tile), which keeps its reserve and starts again.
+// @NOTE: food and people are tied 1:1 in the reserve for now; this may become a less direct scheme.
 void City::increaseHeadCount(int amount)
 {
-    resources[FOOD] += amount;
-
-    while (resources[FOOD] >= getPopulationThresshold(pop))
+    while (amount > 0)
     {
-        resources[FOOD] -= getPopulationThresshold(pop);
+        int T = getPopulationThresshold(pop), g = getFoodToGrow(), R = getFoodReserve();
+        if (resources[FOOD] < R)
+        {
+            int fill = std::min(amount, R - resources[FOOD]);
+            resources[FOOD] += fill;
+            amount -= fill;
+            continue;
+        }
+        int heads = growthHeads(resources[FOOD], R, g, T);
+        if (heads + amount < T)
+        {
+            resources[FOOD] = R + growthFood(heads + amount, g, T);
+            return;
+        }
+        amount -= T - heads;
+        resources[FOOD] = R;        // The growth part became the new population point.
         increaseCityPop();
         assignWorkingTile();
     }

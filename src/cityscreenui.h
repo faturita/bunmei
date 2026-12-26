@@ -41,12 +41,22 @@ void drawUnitsBoxRow(int cla, int clo, class Unit* u, int loc);
 // Food Storage box layout for getPopulationThresshold(pop) food icons (the most
 // City::resources[FOOD] holds before the city grows): one after the other, STORAGE_ICON_PITCH
 // apart, squeezed (colsepar, a float applied per-icon with round()) only when they would not
-// fit. With a Granary the first half and the second half each start on their own row:
-// granaryRow is the row the second half starts on (0 without a Granary).
-void getFoodStorageLayout(int pop, bool granary, int &itemsPerRow, float &colsepar, int &granaryRow);
+// fit. With a food perk the box starts with the reserve (City::getFoodReserve(), stored food, no
+// people): the reserve and the growth part each start on their own row, and the blue line goes
+// between them -- from there on the food is people.
+struct FoodStorageLayout
+{
+    int itemsPerRow;
+    float colsepar;
+    int splitAt;     // the reserve: icons from here on start a new row (thresshold: no split)
+    int splitRow;    // the row they start on, where the blue line is drawn (0: no line)
+};
+FoodStorageLayout getFoodStorageLayout(int pop, int reserve);
+// The layout the city screen draws for this city: its pop and its reserve.
+FoodStorageLayout getCityFoodStorageLayout(City *city);
 
 // Grid position (column, row) of food icon i in that layout.
-void getFoodIconSlot(int i, int pop, int itemsPerRow, int granaryRow, int &col, int &row);
+void getFoodIconSlot(int i, const FoodStorageLayout &layout, int &col, int &row);
 
 // Same idea as getFoodStorageLayout but for the bottom-right "Change" box where the queued
 // buildable's resources accumulate. The box is split in `sections` bands, one per resource

@@ -14,6 +14,7 @@
 #include "Faction.h"
 #include "coordinator.h"
 #include "engine.h"
+#include "City.h"
 #include "automation.h"
 #include "units/Unit.h"
 #include "diplomacy.h"
@@ -32,6 +33,7 @@ extern Factions factions;
 extern Coordinator coordinator;
 extern std::unordered_map<int,std::queue<std::string>> citynames;
 extern std::unordered_map<int, Unit*> units;
+extern std::unordered_map<int, City*> cities;
 extern bool autoEndOfTurn;
 extern bool switchVisibleFaction;
 extern bool deferWelcome;
@@ -235,6 +237,8 @@ void loadWorldModelling()
     // must run once nothing else is going to register anything.
     loadDependencies(in);
     loadTechnologies(in);
+    for (auto& [k, c] : cities)
+        updateGrowthFactor(c);      // City::growthfactor is not saved: it follows the city's perks.
 
     // Last: unit status and cargo name the units they belong to, so every unit must exist.
     loadUnitStatus(in);

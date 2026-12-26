@@ -357,47 +357,49 @@ static void packStorageLayout(int count, int width, int rows, int &itemsPerRow, 
     if (colsepar > STORAGE_ICON_PITCH) colsepar = (float)STORAGE_ICON_PITCH;
 }
 
-void getFoodStorageLayout(int pop, bool granary, int &itemsPerRow, float &colsepar, int &granaryRow)
+FoodStorageLayout getFoodStorageLayout(int pop, int reserve)
 {
     // Food Storage box: cols -10..-4 (96 px), icon rows from -2 down to the bottom border.
     const int foodStorageRows  = ((3)-(-3))*16/7;
     const int foodStorageWidth = ((-4)-(-10))*16;
     int thresshold = getPopulationThresshold(pop);
-    int half = thresshold/2;
 
-    packStorageLayout(thresshold, foodStorageWidth, foodStorageRows, itemsPerRow, colsepar);
-    granaryRow = 0;
-    if (!granary)
-        return;
+    FoodStorageLayout L;
+    packStorageLayout(thresshold, foodStorageWidth, foodStorageRows, L.itemsPerRow, L.colsepar);
+    L.splitAt = thresshold;
+    L.splitRow = 0;
+    if (reserve <= 0 || reserve >= thresshold)
+        return L;
 
-    // With a Granary the kept half and the rest each start on their own row: one more icon
-    // per row until both halves fit.
-    auto rowsNeeded = [&](int perRow) { return (half+perRow-1)/perRow + (thresshold-half+perRow-1)/perRow; };
-    int perRow = itemsPerRow;
+    // The reserve and the growth part each start on their own row: one more icon per row until
+    // both fit.
+    int head = reserve, tail = thresshold - reserve;
+    auto rowsNeeded = [&](int perRow) { return (head+perRow-1)/perRow + (tail+perRow-1)/perRow; };
+    int perRow = L.itemsPerRow;
     while (rowsNeeded(perRow) > foodStorageRows)
         perRow++;
-    if (perRow != itemsPerRow)
+    if (perRow != L.itemsPerRow)
     {
-        itemsPerRow = perRow;
-        colsepar = (float)(foodStorageWidth-7)/(float)(itemsPerRow-1);
-        if (colsepar > STORAGE_ICON_PITCH) colsepar = (float)STORAGE_ICON_PITCH;
+        L.itemsPerRow = perRow;
+        L.colsepar = (float)(foodStorageWidth-7)/(float)(L.itemsPerRow-1);
+        if (L.colsepar > STORAGE_ICON_PITCH) L.colsepar = (float)STORAGE_ICON_PITCH;
     }
-    granaryRow = (half+itemsPerRow-1)/itemsPerRow;
+    L.splitAt = reserve;
+    L.splitRow = (head+L.itemsPerRow-1)/L.itemsPerRow;
+    return L;
 }
 
-void getFoodIconSlot(int i, int pop, int itemsPerRow, int granaryRow, int &col, int &row)
+FoodStorageLayout getCityFoodStorageLayout(City *city)
 {
-    int half = getPopulationThresshold(pop)/2;
-    if (granaryRow > 0 && i >= half)
-    {
-        col = (i-half)%itemsPerRow;
-        row = granaryRow + (i-half)/itemsPerRow;
-    }
-    else
-    {
-        col = i%itemsPerRow;
-        row = i/itemsPerRow;
-    }
+    return getFoodStorageLayout(city->getCityPop(), city->getFoodReserve());
+}
+
+void getFoodIconSlot(int i, const FoodStorageLayout &L, int &col, int &row)
+{
+    int from = (i >= L.splitAt) ? L.splitAt : 0;
+    int startRow = (i >= L.splitAt) ? L.splitRow : 0;
+    col = (i-from)%L.itemsPerRow;
+    row = startRow + (i-from)/L.itemsPerRow;
 }
 
 int factoryRequirement(BuildableFactory* bf, int resourceId)
@@ -774,30 +776,24 @@ void drawCityScreen(int cla, int clo, City *city)
     placeWord(clo + (-10),cla + (-3),4,8,"Food Storage");
     drawBoundingBox(clo,cla,-10,-3,-4,3);
 
-    // The grid is sized to the food needed to grow population by one (City.cpp
-    // getPopulationThresshold), not the current stock, so it does not reshuffle as food
-    // accumulates. Icons go one after the other (getFoodStorageLayout); with a Granary
-    // (HALF_POPULATION_CODE) the half that is kept on growth (bunmei.cpp endOfYear) fills from
-    // the top, then a blue line, then the rest from the next row below it.
-    bool granary = dee.verifyDep(cityContext(city->id), HALF_POPULATION_CODE);
-    int foodItemsPerRow; float foodColsepar; int granaryRow;
-    getFoodStorageLayout(city->getCityPop(), granary, foodItemsPerRow, foodColsepar, granaryRow);
+    FoodStorageLayout foodLayout = getCityFoodStorageLayout(city);
 
     for(int i=0;i<city->resources[FOOD];i++)
     {
         int col, row;
-        getFoodIconSlot(i, city->getCityPop(), foodItemsPerRow, granaryRow, col, row);
-        place((clo+(-10))*16-4+(int)round(foodColsepar*col)  ,(cla+(-2))*16-4+7*row  ,7,7,"assets/assets/city/food.png");
+        getFoodIconSlot(i, foodLayout, col, row);
+        place((clo+(-10))*16-4+(int)round(foodLayout.colsepar*col)  ,(cla+(-2))*16-4+7*row  ,7,7,"assets/assets/city/food.png");
     }
 
-    if (granary)
+    // The blue line: the end of the reserve (City::getFoodReserve()); the food above it is people.
+    if (foodLayout.splitRow > 0)
     {
         // x is measured the same way place() measures icon x: the CENTER of the shape. The
         // line spans a full row of icons, from icon 0's center to the last icon's center
         // (lineSpan), plus half an icon width on each side.
-        int lineSpan = (int)round(foodColsepar*(foodItemsPerRow-1));
+        int lineSpan = (int)round(foodLayout.colsepar*(foodLayout.itemsPerRow-1));
         int lineWidth = lineSpan+7;
-        placeColorBar((clo+(-10))*16-4+lineSpan/2  ,(cla+(-2))*16-4+7*granaryRow-4  ,lineWidth,2,0.0f,0.0f,1.0f);
+        placeColorBar((clo+(-10))*16-4+lineSpan/2  ,(cla+(-2))*16-4+7*foodLayout.splitRow-4  ,lineWidth,2,0.0f,0.0f,1.0f);
     }
 
     // Resource stockpile (task #13, extended for mfg goods): the bottom-left box, one

@@ -678,6 +678,9 @@ int main(int argc, char *argv[])
             case 7:
                 drawMarketScreen();         // bunmei: the market alone, no map.
                 break;
+            case 8:
+                drawMarketResourceScreen(); // the cities holding the resource clicked in the market.
+                break;
             case 5:
                 // @NOTE: -shot freezes the intro at 8 s, when everything is already on screen.
                 drawIntro(shotfile ? 8.0f : (float)(glfwGetTime()-introStart), fbw, fbh);

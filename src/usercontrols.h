@@ -23,6 +23,10 @@ public:
     // moves on once the transport has spent its move opening the market).
     int tradeunitid = -1;
 
+    // The shippable resource whose holders the market's resource screen (view == 8) lists,
+    // set by a click on its row in the market screen (view == 7).
+    int marketresource = 0;
+
     // Index to Observable interfaces.
     int camera;
 
