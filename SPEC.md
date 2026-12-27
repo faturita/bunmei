@@ -198,6 +198,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Computers | `0x42` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
 | Robotics | `0x43` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
 | Artificial Intelligence | `0x44` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
+| Fussion  | `0x45` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
 
 ## Units
 
@@ -261,7 +262,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Temple            | Ceremonial Burial |                    | -                          | 0x06                       | -                    |
 | University        | Education         |                    | -                          | 0x07                       | -                    |
 | Theatre           | Music             |                    | -                          | 0x08                       | -                    |
-| Stable            | Horseback Riding  |                    | -                          | 0x09                       | -                    |
+| Stable            | Horseback Riding  | 60                 | -                          | VETERAN_RIDER              | horses→2 horses      |
 | Warehouse         | Pottery           | 100                | -                          | STORAGE_EXPANSION_1        | -                    |
 | Observatory       | Astronomy         | 200                | -                          | SAILING_EFFICIENCY         |                      |
 | Monument          | Mysticism         |                    | -                          |                            |                      |
@@ -269,7 +270,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Library           | Writing           |                    | -                          | SCIENCE_SURPLUS_CODE       |                      |
 | Harbor            | Map Making        |                    | -                          |                            |                      |
 | Grocer            | Charters          |                    | TRADE_SURPLUS_CODE         | GOLD_SURPLUS_CODE          |                      |
-| Forge             | Feudalism         | 100                | -                          | SHIELD_SURPLUS_CODE        |                      |
+| Forge             | Feudalism         | 100                | -                          | SHIELD_SURPLUS_CODE_1      |                      |
 | Factory           | Ship Building     | 200                | SHIELD_SURPLUS_CODE        |                            | iron/copper→tools    |
 | Depot             |                   | 100, 100 Tools     | STORAGE_EXPANSION_1        | STORAGE_EXPANSION_2        |                      |
 | CourtHouse        |                   | 80                 | -                          | PROSPERITY_FACTOR_ADD      |                      |
@@ -281,8 +282,10 @@ Units should strip population from their city, and they could rejoin the city ba
 | Aqueduct          | Construction      | 200                | -                          | CITY_TILE_IRRIGATION       |                      |
 | Supermarket       | Refrigeration     | 100, 20 Oil        | -                          | HALF_POPULATION_CODE_2         |                      |
 | Hospital          | Sanitation        | 200, 20 Pharmaceuticals | -                     | HALF_POPULATION_CODE_3         |                      |
-| Power Plant       | Electricity       | 200, 100 Coal      | -                          |                            |                      |
-| Nuclear Plant     | Nuclear Energy    | 300, 200 Uranium   | -                          |                            |                      |
+| Power Plant       | Electricity       | 200, 100 Coal      | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
+| Nuclear Plant     | Nuclear Energy    | 300, 200 Uranium   | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
+| Power Dam         | Electronics       | 300, 100 Tools     | CITY_ON_A_RIVER,SHIELD_SURPLUS_CODE_1 | SHIELD_SURPLUS_CODE_2 |                |
+| Fussion Plant     | Fussion           | 1000, 300 Uranium  | SHIELD_SURPLUS_CODE_2      | SHIELD_SURPLUS_CODE_3      |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |
@@ -302,6 +305,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | HALF_POPULATION_CODE          | 0x03         |  The amount of food required for population growth is reduced by half.|
 | TRADE_SURPLUS_CODE            | 0x04         |  Trade output in the city increases by 100%.|
 | GOLD_SURPLUS_CODE.            | 0x05         |  Gold production per turn increase 20%.|
+| VETERAN_RIDER                 | 0x09         |  Horseman, Horsemanarcher have attack increased by 50%. |
 | STORAGE_EXPANSION_1           | 0x0a         |  Storage of each resource in the city increases from 300 to 600.|
 | STORAGE_EXPANSION_2           | 0x0b         |  Storage of each resource in the city increases a further 300, from 600 to 900 (the limit).|
 | SCIENCE_SURPLUS_CODE          | 0x0c         |  Duplicates science output in the city.|
@@ -339,7 +343,7 @@ There are six basic core resources: food, shields, trade, coins, science, and cu
 
 Food allows population survive and growth.  Shields power production.  Trade represent commercial activities and it can be converted into Coins, Science, Culture and Luxury by the fundamental tax rate.  Coins are accumulated by the government on each city, Science goes for research funding and Culture promotes borders and landownership.  Luxury empowers population wealth and is a measure of how much power you can grab from your population to do stuff.
 
-Special resources can appear on the map.  They can change tile production but at the same time they allow the production of commodities which can be accumulated in the city.  Cities can access special resources inside city tiles, without having to work on them,  and also can access other nearby special resources as long as the LoS is established and the faction owns the special resource tile.
+Special resources can appear on the map.  They can change tile production but at the same time they allow the production of commodities which can be accumulated in the city.  Cities can access special resources inside city tiles, without having to work on them.  @TODO Factions can access other nearby special resources as long as the LoS is established and the faction owns the special resource tile.
 
 The resources and their commodities are:
 
@@ -372,12 +376,12 @@ The resources and their commodities are:
 | Uranium   | Nuclear Theory    | Mine | Uranium |
 | Oil       | Combustion        | Derrick | Oil |
 | Litium    | Electronics       | Mine | Litium |
-| Aluminium | Composites        | Mine | Aluminium |
+| Aluminium | Electronics       | Mine | Aluminium |
 | Helium-3  | Fussion           | Mine | Hellium-3 |
 
 (some special resources do not produce any commodity)
 
-Commodities are gathered in the cities without working their respective tiles.  So, the city will gather each turn the commodity produced by all the tiles with special resources around, that are free, belong to the city or to the faction.
+Commodities are gathered in the cities without working their respective tiles.  So, the city will gather each turn the commodity produced by all the tiles around with some special resources as long as the tiles are free, belong to the city or to the faction.
 
 Tiles with special resources owned by a faction by the presence of military forces are available to neaby cities by LoS.
 
