@@ -522,6 +522,12 @@ int cityTradeConversionRate(City* city, int r_id)
     return (int)((float)trade * factions[city->faction]->rates[rateIndex]);
 }
 
+// See engine.h.
+int cityProductionRate(City* city, int r_id)
+{
+    return city->getProductionRate(r_id) + cityTradeConversionRate(city, r_id) + cityPerkProductionBonus(city, r_id);
+}
+
 int getNextUnitId()
 {
     int nextid = 0;

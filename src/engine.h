@@ -177,6 +177,10 @@ int cityTradeConversionRate(City* city, int r_id);
 // (SHIELD_SURPLUS_CODE) adds 50% of its SHIELDS. 0 for anything else. Add it to getProductionRate().
 int cityPerkProductionBonus(City* city, int r_id);
 
+// What a city produces this turn of a resource, as the screens show it: its tiles, plus its
+// TRADE converted at the faction's rates, plus its perk bonus.  The city and info screens both use it.
+int cityProductionRate(City* city, int r_id);
+
 // Sets City::growthfactor from the city's food perks (Granary HALF_POPULATION_CODE_1,
 // Supermarket _2, Hospital _3): each one halves the food it needs to grow. Call it whenever the
 // city's perks change (a building completed, a code registered, a game loaded).

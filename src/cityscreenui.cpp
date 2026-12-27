@@ -674,8 +674,8 @@ void drawCityScreen(int cla, int clo, City *city)
             // faction's rates rather than anything a tile yields, so getProductionRate()
             // alone reported 0 and the SCIENCE/CULTURE rows drew empty. Added, not
             // substituted: a GOLD or GEMS tile does yield COINS/CULTURE directly.
-            // cityTradeConversionRate() (engine.cpp) returns 0 for every other resource.
-            int production      = city->getProductionRate(r) + cityTradeConversionRate(city, r) + cityPerkProductionBonus(city, r);
+            // cityProductionRate() (engine.cpp) sums the three.
+            int production      = cityProductionRate(city, r);
             int netproduction   = production - consumptionrate;
             if (netproduction < 0) netproduction = 0;   // a shortfall shows no "added" icons
 

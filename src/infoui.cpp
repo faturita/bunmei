@@ -13,6 +13,7 @@
 #include "City.h"
 #include "resources.h"
 #include "coordinator.h"
+#include "engine.h"
 #include "infoui.h"
 
 extern std::unordered_map<int, City*> cities;
@@ -52,6 +53,14 @@ std::vector<City*> getCitiesForFaction(int faction_id)
     return result;
 }
 
+std::vector<int> getInfoScreenRow(City* city)
+{
+    std::vector<int> row = { city->getHeadCount() };
+    for(int r : ALL_CORE_RESOURCES)
+        row.push_back(cityProductionRate(city, r));
+    return row;
+}
+
 void drawInfoScreen()
 {
     const int startcol = 1, endcol = 59, startrow = 1, endrow = 39;
@@ -70,7 +79,10 @@ void drawInfoScreen()
     // one resource short. 120px apart, the last at 1100 of SCREEN_WIDTH 1200.
     int col_res[CORE_RESOURCE_COUNT] = {380, 500, 620, 740, 860, 980, 1100};
 
+    int col_pop = 260;
+
     int y = -160;
+    drawString(col_pop-10, y-5, 1, (char*)"Pop", 0.15f,0.1f,0.1f,0.1f);
     for(int i=0;i<CORE_RESOURCE_COUNT;i++)
         placeScreenMark(col_res[i], y, 20, coreresources[ALL_CORE_RESOURCES[i]].c_str());
 
@@ -80,9 +92,13 @@ void drawInfoScreen()
     {
         drawString(col_name, y, 1, city->name, 0.15f,0.1f,0.1f,0.1f);
 
+        // Population first, then this turn's production of each resource, trade conversion included.
+        std::vector<int> row = getInfoScreenRow(city);
+        sprintf(str, "%d", row[0]);
+        drawString(col_pop-10, y, 1, str, 0.15f,0.1f,0.1f,0.1f);
         for(int i=0;i<CORE_RESOURCE_COUNT;i++)
         {
-            sprintf(str, "%d", city->getProductionRate(ALL_CORE_RESOURCES[i]));
+            sprintf(str, "%d", row[i+1]);
             drawString(col_res[i]-10, y, 1, str, 0.15f,0.1f,0.1f,0.1f);
         }
 
