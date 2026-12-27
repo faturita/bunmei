@@ -6,7 +6,7 @@
 //    A: each row: registered factory, name, techs and civilization perk, shields and materials
 //       ("Iron/Copper" = the same amount of either), (aw,dw,moves), sprite file, land or sea.
 //    B: with Bronze Working the Greeks can build a Hoplita, the Vikings cannot; same for the
-//       Redcoat (English) and the Marine (Americans).
+//       Redcoat (English), the Marine (Americans) and the Conquistador (Spanish).
 //    C: a Troopship is a ship that carries units and cargo (6 slots).
 
 #include <stdio.h>
@@ -76,6 +76,8 @@ static const std::vector<ReadmeUnit> README_UNITS = {
     { BUILDABLE_GALLEY, UNIT_GALLEY, "Galley", {TECH_MAP_MAKING, TECH_HORSEBACK_RIDING}, 1, 1, 4, 40, {}, 0, true },
     { BUILDABLE_HORSEARCHER, UNIT_HORSEARCHER, "Horsearcher", {TECH_ANIMAL_HUSBANDRY, TECH_HORSEBACK_RIDING}, 2, 1, 4, 200, {{horses, 25}}, 0, false },
     { BUILDABLE_GALLEON, UNIT_GALLEON, "Galleon", {TECH_SHIP_BUILDING}, 4, 1, 4, 200, {{iron, 100}}, 0, true },
+    { BUILDABLE_MACEMAN, UNIT_MACEMAN, "Maceman", {TECH_FEUDALISM}, 5, 5, 1, 60, {}, 30, false },
+    { BUILDABLE_CONQUISTADOR, UNIT_CONQUISTADOR, "Conquistador", {TECH_FEUDALISM, SPANISH_CIVILIZATION}, 6, 5, 1, 40, {}, 20, false },
     { BUILDABLE_MUSKETMAN, UNIT_MUSKETMAN, "Musketman", {TECH_GUNPOWDER}, 6, 6, 1, 50, {{guns, 20}}, 0, false },
     { BUILDABLE_REDCOAT, UNIT_REDCOAT, "Redcoat", {TECH_GUNPOWDER, ENGLISH_CIVILIZATION}, 7, 6, 1, 50, {{guns, 30}}, 0, false },
     { BUILDABLE_GRANADIER, UNIT_GRANADIER, "Granadier", {TECH_CHEMISTRY}, 7, 4, 1, 60, {{guns, 30}, {gunpowder, 10}}, 0, false },
@@ -94,7 +96,7 @@ static const std::vector<ReadmeUnit> README_UNITS = {
     { BUILDABLE_BOMBER, UNIT_BOMBER, "Bomber", {TECH_LUFTWAFFE}, 20, 1, 20, 100, {{aluminium, 20}, {oil, 20}}, 0, false },
 };
 
-static int vikings = -1, greeks = -1, english = -1, americans = -1;
+static int vikings = -1, greeks = -1, english = -1, americans = -1, spanish = -1;
 static std::unordered_map<int,int> capital;     // faction -> city id
 
 TestCase_036::TestCase_036()
@@ -151,6 +153,7 @@ void TestCase_036::init()
     greeks    = addFaction("Greeks",   -3);
     english   = addFaction("English",   3);
     americans = addFaction("Americans", 9);
+    spanish   = addFaction("Spanish",  12);
     initDiplomacy(diplomacy, factions.size());
 
     // A unit with its moves left: the turn stays open.
@@ -237,8 +240,9 @@ int TestCase_036::check(int tick)
         }
 
         // ---- B ----
-        for (int f : { vikings, greeks, english, americans })
+        for (int f : { vikings, greeks, english, americans, spanish })
         {
+            dee.regDep(factionContext(f), TECH_FEUDALISM);
             dee.regDep(factionContext(f), TECH_BRONZE_WORKING);
             dee.regDep(factionContext(f), TECH_GUNPOWDER);
             dee.regDep(factionContext(f), TECH_ELECTRICITY);
@@ -246,6 +250,8 @@ int TestCase_036::check(int tick)
         REQUIRE0(canBuild(greeks, BUILDABLE_HOPLITA) && !canBuild(vikings, BUILDABLE_HOPLITA) && !canBuild(english, BUILDABLE_HOPLITA), "only the Greeks build a Hoplita");
         REQUIRE0(canBuild(english, BUILDABLE_REDCOAT) && !canBuild(vikings, BUILDABLE_REDCOAT) && !canBuild(greeks, BUILDABLE_REDCOAT), "only the English build a Redcoat");
         REQUIRE0(canBuild(americans, BUILDABLE_MARINE) && !canBuild(vikings, BUILDABLE_MARINE) && !canBuild(english, BUILDABLE_MARINE), "only the Americans build a Marine");
+        REQUIRE0(canBuild(spanish, BUILDABLE_CONQUISTADOR) && !canBuild(vikings, BUILDABLE_CONQUISTADOR) && !canBuild(english, BUILDABLE_CONQUISTADOR), "only the Spanish build a Conquistador");
+        REQUIRE0(canBuild(vikings, BUILDABLE_MACEMAN) && canBuild(spanish, BUILDABLE_MACEMAN), "everybody builds a Maceman");
         REQUIRE0(canBuild(vikings, BUILDABLE_PHALANX) && canBuild(vikings, BUILDABLE_MUSKETMAN) && canBuild(vikings, BUILDABLE_RIFLEMAN), "everybody builds the units of those techs");
 
         // ---- C ----
@@ -258,7 +264,7 @@ int TestCase_036::check(int tick)
         REQUIRE0(passenger->latitude == 1 && passenger->longitude == 1, "its passengers move with it");
         REQUIRE0(t->unboardUnit() == passenger && t->manifest() == 0, "and get off it");
 
-        printf("TC036: %d units agree with README; Hoplita/Redcoat/Marine only for their civilization; Troopship carries units.\n", (int)README_UNITS.size());
+        printf("TC036: %d units agree with README; Hoplita/Redcoat/Marine/Conquistador only for their civilization; Troopship carries units.\n", (int)README_UNITS.size());
         haspassed = true;
         isdone = true;
         return 1;

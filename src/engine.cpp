@@ -38,6 +38,8 @@
 #include "units/Trebuchet.h"
 #include "units/Musketman.h"
 #include "units/Redcoat.h"
+#include "units/Maceman.h"
+#include "units/Conquistador.h"
 #include "units/Granadier.h"
 #include "units/Cannon.h"
 #include "units/Diplomat.h"
@@ -747,7 +749,9 @@ void endOfYear()
                     updateGrowthFactor(c);
 
                     message(year, c->faction, "City %s has built %s.",c->name,building->name);
-                    built();                
+                    // Only the faction the user is looking at hears its own cities building.
+                    if (c->faction == coordinator.v_f_id)
+                        built();
                 }
 
             }
@@ -3077,7 +3081,7 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new TroopshipFactory(),    new RiflemanFactory(),     new MarineFactory(),
             new RocketLauncherFactory(), new MissileFactory(),      new NuclearFactory(),
             new DroneFactory(),        new FighterFactory(),      new BomberFactory(),
-            new SpyFactory(),
+            new SpyFactory(),          new MacemanFactory(),      new ConquistadorFactory(),
             // Buildings
             new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
             new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),

@@ -225,6 +225,8 @@ The discovery of a technology or other achievements enable unit productions or r
 | Galley          | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
 | Horse Archer    | Animal Husbandry + Horseback Riding | (2,1,4) | 200 + 25 Horses | - |
 | Galleon         | Ship Building         | (4,1,4) | 200 + 100 Iron | - |
+| Maceman         | Feudalism             | (5,5,1) | 60 + 30 Iron/Copper | - |
+| Conquistador    | Feudalism             | (6,5,1) | 40 + 20 Iron/Copper | SPANISH_CIVILIZATION |
 | Musketman       | Gunpowder             | (6,6,1) | 50  + 20 Guns | - |
 | Redcoat         | Gunpowder             | (7,6,1) | 50  + 30 Guns | ENGLISH_CIVILIZATION |
 | Granadier       | Chemistry             | (7,4,1) | 60  + 30 Guns + 10 Gunpowder | - |
@@ -439,23 +441,37 @@ Resources are accumulated in each city, including coins.  Coins are used to main
 
 ## Population
 
-Population represents humans, so they are handled like human population.  So the basic rule is to increase population when food storage is completed,but there is a logistic growth equation that is proportional to current population, according to food availability.  Settlers are moving population, the same as workers.  Workers work faster according to their size.  Slakes can join a city and work without consuming food.
+Population represents humans, so they are handled like human population.  Every city has two numbers: **city->hc**, the headcount (the real number of people), and **city->pop**, a discretization of it.  city->pop drives everything it did before: the population icons, how many tiles are worked, what the city consumes.  city->hc is shown just after the city name on the city screen (Pop: 39432), and it is the pool of people that Settlers, Workers and armies of any kind are made of.
 
-* Settlers have a size of 500 which represent the amount of people in the Settler.  
-* When a city is founded those 500 are the "backbone" of the city and they will represent the initial 500 that populate the city.
-* When a unit is spawned from a city, like a Warrior, it takes Warrior.size amount of headcount from the city, represented in food that is taken from city storage (the city will require Warrior.size more food to increase population). 
-* Pop=1 cities are allowed to spawn units as long as unit.size >= city.hc. And that will not reduce city.hc beyond the 500 cap
-* Starvation in endOfYear(): reduce the population in 1 and set the food in zero.  This is the expected behaviour.
+* A city is founded with 500 people (CITY_BASE_HEADCOUNT), the "backbone" of the city: the 500 that came with the Settler.
+* Each population point p is worth thresshold(p) = 100 x p people, and also takes thresshold(p) food to reach.  So city->hc = 500 + the thresshold of every point below the current pop + the people stored in the food box (below).
 
-From here the current value of city->pop is derived only by discretizing this.
+### Food box: reserve and growth part
 
-* City->hc represent the real value of population and this will appear just after the city name on the cityscreeUI (POP: 39432).  city->pop will show icons as it is right now.
-* City->pop is a discretization of this value.  The growing of city, tile working and so on, stays the same.
-* The numbers city->hc should depend on the amount of food that is stored in the city.  So when it has more food it has a bigger population.  So the amount of food represents the population that the city has from the base give by current city->pop + the extra amount of 'hc' that gives the current population value.
-* If people die, the amount of food is reduced.  If there is no enough food and food starts to dissapear that means people is dying.
-* By doing this the current mechanics will stays the same, with the extra consideration that now there is 'hc' value that is present.  And that each time a new unit is created, it will consume hc (will consume food).
+The Food Storage box of a city at pop p holds thresshold(p) food.  Granary (HALF_POPULATION_CODE_1), Supermarket (HALF_POPULATION_CODE_2) and Hospital (HALF_POPULATION_CODE_3) each halve the food required to grow: the city's growthfactor is 1, 1/2, 1/4 or 1/8 with 0, 1, 2 or 3 of these perks.  The box is split by the blue line:
 
-Eventually, the desired spec for the future (not current spec):
+| Food perks | Reserve (below the blue line) | Growth part (above it) | People per food in the growth part |
+|---|---|---|---|
+| 0 | none | the whole box | 1 |
+| 1 | 1/2 of the box | 1/2 | 2 |
+| 2 | 3/4 of the box | 1/4 | 4 |
+| 3 | 7/8 of the box | 1/8 | 8 |
+
+* Food fills the **reserve** first.  The reserve is stored food, not people: while it fills, city->hc does not change.  It is there for when the city is attacked or its food production changes.
+* Above the blue line, the **growth part** is people: each food there stands for 2^n people, so a full growth part is the whole thresshold(p) of people, and city->hc climbs all the way from the blue line to the next population point.
+* When the box is full the city grows one pop: only the growth part is used, food goes back to the reserve, and the bigger box of the new pop needs its reserve topped up before city->hc climbs again.
+* A shortage eats the growth part first (people die: city->hc goes down), then the reserve.  The reserve protects city->pop.
+* **Starvation** in endOfYear(): when the food goes below zero the city loses one pop and the food is set to zero.  A pop 1 city is abandoned.  
+
+### Units and headcount
+
+* Every unit has a size (the people it takes) and a headcount (the people in it).  Units are 100 people; Settlers are 500.
+* When a unit is built in a city, its size is taken from the growth part of the food.  If that is not enough the city loses a pop: the people of that point come back into the smaller box's growth part, and the reserve is capped to the smaller box's reserve.
+* A pop 1 city can build any unit, but it never goes under its 500 people: whatever is missing is simply not taken.  @FIXME: a pop 1 city can build a Settler for free this way and join it back for 500 more people.
+* Any unit can join a city of its own, and brings its headcount back.  Its people first fill whatever the reserve is missing (they become stored food, not people), and only the rest go into the growth part.  For now food and people are tied 1:1 in the reserve; this may become a less direct scheme where food and population are related, but not this simply.
+* @TODO Workers will work faster according to their size, and Slakes will join a city and work without consuming food.
+
+@TODO Eventually, the desired spec for the future (not current spec):
 
 So population will grow eventually with a logistic equation
 

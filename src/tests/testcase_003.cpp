@@ -36,6 +36,8 @@
 #include "../units/Trebuchet.h"
 #include "../units/Musketman.h"
 #include "../units/Redcoat.h"
+#include "../units/Maceman.h"
+#include "../units/Conquistador.h"
 #include "../units/Granadier.h"
 #include "../units/Cannon.h"
 #include "../units/Diplomat.h"
@@ -209,6 +211,8 @@ int TestCase_003::check(int year)
         { new FighterFactory(),        BUILDABLE_FIGHTER,         UNIT_FIGHTER },
         { new BomberFactory(),         BUILDABLE_BOMBER,          UNIT_BOMBER },
         { new SpyFactory(),         BUILDABLE_SPY,         UNIT_SPY },
+        { new MacemanFactory(),        BUILDABLE_MACEMAN,         UNIT_MACEMAN },
+        { new ConquistadorFactory(),   BUILDABLE_CONQUISTADOR,    UNIT_CONQUISTADOR },
         // @FIXME: Slake::getSubType() returns UNIT_SCOUT in bunmei (copied verbatim, see BACKLOG); -1 skips the check.
         { new SlakeFactory(),       BUILDABLE_SLAKE,       -1 },
     };

@@ -30,6 +30,8 @@
 #include "units/Trebuchet.h"
 #include "units/Musketman.h"
 #include "units/Redcoat.h"
+#include "units/Maceman.h"
+#include "units/Conquistador.h"
 #include "units/Granadier.h"
 #include "units/Cannon.h"
 #include "units/Diplomat.h"
@@ -1003,6 +1005,12 @@ void loadUnits(std::istream& in)
             break;
             case UNIT_BOMBER:
             u = new Bomber();
+            break;
+            case UNIT_MACEMAN:
+            u = new Maceman();
+            break;
+            case UNIT_CONQUISTADOR:
+            u = new Conquistador();
             break;
             default:
             u = new Warrior();
