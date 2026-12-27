@@ -40,6 +40,7 @@
 #include "units/Redcoat.h"
 #include "units/Maceman.h"
 #include "units/Conquistador.h"
+#include "units/Impi.h"
 #include "units/Granadier.h"
 #include "units/Cannon.h"
 #include "units/Diplomat.h"
@@ -84,6 +85,7 @@
 #include "buildings/Gigafactory.h"
 #include "buildings/Supermarket.h"
 #include "buildings/Hospital.h"
+#include "buildings/Aqueduct.h"
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
@@ -1914,6 +1916,15 @@ bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon)
         if (n.hasIrrigation()) return true;
     }
 
+    // A city with CITY_TILE_IRRIGATION (an Aqueduct) is a water source for its own tile and the 4 around it.
+    coordinate around[5] = { {lat,lon}, map.worldStep(lat,lon,-1,0), map.worldStep(lat,lon,1,0),
+                             map.worldStep(lat,lon,0,1), map.worldStep(lat,lon,0,-1) };
+    for (auto &t : around)
+    {
+        City *c = findCityAt(t.lat, t.lon);
+        if (c && dee.verifyDep(cityContext(c->id), CITY_TILE_IRRIGATION)) return true;
+    }
+
     return false;
 }
 
@@ -3082,6 +3093,7 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new RocketLauncherFactory(), new MissileFactory(),      new NuclearFactory(),
             new DroneFactory(),        new FighterFactory(),      new BomberFactory(),
             new SpyFactory(),          new MacemanFactory(),      new ConquistadorFactory(),
+            new ImpiFactory(),
             // Buildings
             new PalaceFactory(),    new BarracksFactory(),    new GranaryFactory(),
             new MarketFactory(),    new CollosseumFactory(),  new FactoryFactory(),
@@ -3090,7 +3102,7 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new RollingHouseFactory(), new ProcessingPlantFactory(), new TextileMillFactory(),
             new SteelworksFactory(),  new AssemblyPlantFactory(), new OilRefineryFactory(),
             new PharmaFactory(),      new SemiconductorFabFactory(), new GigafactoryFactory(),
-            new SupermarketFactory(), new HospitalFactory()
+            new SupermarketFactory(), new HospitalFactory(),   new AqueductFactory()
         };
 
         for (BuildableFactory* bf : all)

@@ -92,7 +92,11 @@ enum BuildableId {
 
     // Units added after the buildings (ids are never renumbered)
     BUILDABLE_MACEMAN          = 62,
-    BUILDABLE_CONQUISTADOR     = 63
+    BUILDABLE_CONQUISTADOR     = 63,
+    BUILDABLE_IMPI             = 64,
+
+    // Buildings added after the units above
+    BUILDABLE_AQUEDUCT         = 65
 };
 
 class BuildableFactory {

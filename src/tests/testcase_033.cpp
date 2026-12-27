@@ -1,7 +1,8 @@
 //  testcase_033.cpp
 //  bunmei
 //
-//  The manufacturing buildings (README.md Cities table + Manufactured goods table).
+//  The manufacturing buildings (README.md Cities table + Manufactured goods table), plus the
+//  Warehouse, Depot, Forge and Aqueduct rows.
 //  One Viking city on a grassland island.
 //    A: every row of the README copy below matches its factory (id, name, tech, city perk,
 //       shields, tools) and its building (subtype, asset, inputs, either-of inputs, output).
@@ -62,6 +63,7 @@ struct ReadmeBuilding
 static const std::vector<ReadmeBuilding> README_BUILDINGS = {
     { BUILDABLE_WAREHOUSE,        BUILDING_WAREHOUSE,        "Warehouse",         "warehouse",        TECH_POTTERY,       -1,                  100, 0,   {},                    {},                           -1,              STORAGE_EXPANSION_1 },
     { BUILDABLE_DEPOT,            BUILDING_DEPOT,            "Depot",             "depot",            TECH_POTTERY,       STORAGE_EXPANSION_1, 100, 100, {},                    {},                           -1,              STORAGE_EXPANSION_2 },
+    { BUILDABLE_AQUEDUCT,         BUILDING_AQUEDUCT,         "Aqueduct",          "aqueduct",         TECH_CONSTRUCTION,  -1,                  200, 0,   {},                    {},                           -1,              CITY_TILE_IRRIGATION },
     { BUILDABLE_FORGE,            BUILDING_FORGE,            "Forge",             "forge",            TECH_FEUDALISM,     -1,                  100, 0,   {},                    {},                           -1,              SHIELD_SURPLUS_CODE },
     { BUILDABLE_FACTORY,          BUILDING_FACTORY,          "Factory",           "factory",          TECH_SHIP_BUILDING, SHIELD_SURPLUS_CODE, 200, 0,   {},                    {iron, copper},               tools,           -1 },
     { BUILDABLE_ROLLINGHOUSE,     BUILDING_ROLLINGHOUSE,     "Rolling House",     "rollinghouse",     TECH_CHARTERS,      -1,                  100, 0,   {tobacco},             {},                           cigars,          -1 },

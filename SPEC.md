@@ -201,48 +201,51 @@ The discovery of a technology or other achievements enable unit productions or r
 
 ## Units
 
-| Unit | Dep Tech  | (aw,dw,moves) | Commodity  | Required Perk |
-|---|---|---|---|---|
-| Settler         | -                     | (0,0,1) | 40 + 25 Food | - |
-| Worker          | -                     | (0,0,2) | 40 |  |
-| Wagon           | The Wheel             | (0,0,2) | 40 | - |
-| Warrior         | -                     | (1,1,2) | 40 | - |
-| Scout           | Animal Husbandry      | (0,0,3) | 40 |  |
-| Archer          | Archery               | (1,2,1) | 40 | - |
-| Slake           | -                     | (0,0,1) | Capturing Workers and Settlers and from disbanding cities | - |
-| Phalanx         | Bronze Working        | (3,2,1) | 40 | - |
-| Hoplita         | Bronze Working        | (5,4,1) | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
-| Spearman        | Warrior Code          | (1,3,1) | 40 | - |
-| Swordman        | Iron Working          | (4,1,1) | 40 + 25 Iron/Copper | - |
-| Pretorian       | Iron Working          | (5,1,1) | 60 + 25 Iron/Copper | - |
-| Axeman          | Iron Working          | (3,1,1) | 40 + 25 Iron/Copper | - |
-| Horseman        | Horseback Riding      | (2,1,4) | 40 + 25 Horses | - |
-| Chariot         | The Wheel             | (3,1,4) | 50 + 25 Horses | - |
-| War Elephant    | Animal Husbandry      | (4,1,4) | 200 + 25 Elephants | - |
-| Catapult        | Construction          | (6,1,1) | 60 | - |
-| Trebuchet       | Metal Casting         | (7,1,1) | 80 + 10 Iron/Copper | - |
-| Trireme         | Map Making            | (2,1,4) | 40 | - |
-| Galley          | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
-| Horse Archer    | Animal Husbandry + Horseback Riding | (2,1,4) | 200 + 25 Horses | - |
-| Galleon         | Ship Building         | (4,1,4) | 200 + 100 Iron | - |
-| Maceman         | Feudalism             | (5,5,1) | 60 + 30 Iron/Copper | - |
-| Conquistador    | Feudalism             | (6,5,1) | 40 + 20 Iron/Copper | SPANISH_CIVILIZATION |
-| Musketman       | Gunpowder             | (6,6,1) | 50  + 20 Guns | - |
-| Redcoat         | Gunpowder             | (7,6,1) | 50  + 30 Guns | ENGLISH_CIVILIZATION |
-| Granadier       | Chemistry             | (7,4,1) | 60  + 30 Guns + 10 Gunpowder | - |
-| Cavalry         | Military Tradition    | (6,3,3) | 60 + 50 Horses + 50 Guns | - |
-| Cannon          | Metallurgy            | (8,2,1) | 20  + 100 Iron | - |
-| Diplomat        | Philosophy            | (1,1,3) | 40  | - |
-| Troopship       | Combustion            | (3,6,5) | 100 + 20 Oil | - |
-| Rifleman        | Electricity           | (7,10,1)| 50  | - | 
-| Marine          | Electricity           | (9,10,1)| 50  | AMERICAN_CIVILIZATION |
-| Spy             | Fascism               | (1,1,3) | 80  | - |
-| Rocket Launcher | Electronics           | (12,5,2) | 300  + 50 Aluminium + 50 Oil | - |
-| Missile         | Rocketry + Electronics| (20,1,10) | 500  + 50 Aluminium | - |
-| Nuclear         | Rocketry + Nuclear Energy | (100,1,40) | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
-| Drone           | Artificial Intelligence   | (10,2,10) | 40  + 20 Robots | - |
-| Fighter         | Flight                    | (13,2,10) | 70  + 10 Aluminium + 20 Oil | - |
-| Bomber          | Luftwaffe                 | (20,1,20) | 100  + 20 Aluminium + 20 Oil | - |
+| Unit | MOVEMENT_TYPE | Dep Tech  | (aw,dw,moves) | Commodity  | Required Perk |
+|---|---|---|---|---|---|
+| Settler         | L | -                     | (0,0,1) | 40 + 25 Food | - |
+| Worker          | L | -                     | (0,0,2) | 40 |  |
+| Wagon           | L | The Wheel             | (0,0,2) | 40 | - |
+| Warrior         | L | -                     | (1,1,2) | 40 | - |
+| Impi            | L | -                     | (3,3,2) | 40 | ZULU_CIVILIZATION |
+| Scout           | L | Animal Husbandry      | (0,0,3) | 40 | - |
+| Archer          | L | Archery               | (1,2,1) | 40 | - |
+| Slake           | L | -                     | (0,0,1) | Capturing Workers and Settlers and from disbanding cities | - |
+| Phalanx         | L | Bronze Working        | (3,2,1) | 40 | - |
+| Hoplita         | L | Bronze Working        | (5,4,1) | 40 + 100 Iron/Copper | GREEK_CIVILIZATION |
+| Spearman        | L | Warrior Code          | (1,3,1) | 40 | - |
+| Swordman        | L | Iron Working          | (4,1,1) | 40 + 25 Iron/Copper | - |
+| Pretorian       | L | Iron Working          | (5,1,1) | 60 + 25 Iron/Copper | - |
+| Axeman          | L | Iron Working          | (3,1,1) | 40 + 25 Iron/Copper | - |
+| Horseman        | L | Horseback Riding      | (2,1,4) | 40 + 25 Horses | - |
+| Chariot         | L | The Wheel             | (3,1,4) | 50 + 25 Horses | - |
+| War Elephant    | L | Animal Husbandry      | (4,1,4) | 200 + 25 Elephants | - |
+| Catapult        | L | Construction          | (6,1,1) | 60 | - |
+| Trebuchet       | L | Metal Casting         | (7,1,1) | 80 + 10 Iron/Copper | - |
+| Trireme         | L | Map Making            | (2,1,4) | 40 | - |
+| Galley          | L | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
+| Horse Archer    | L | Animal Husbandry + Horseback Riding | (2,1,4) | 200 + 25 Horses | - |
+| Galleon         | L | Ship Building         | (4,1,4) | 200 + 100 Iron | - |
+| Maceman         | L | Feudalism             | (5,5,1) | 60 + 30 Iron/Copper | - |
+| Conquistador    | L | Feudalism             | (6,5,1) | 40 + 20 Iron/Copper | SPANISH_CIVILIZATION |
+| Musketman       | L | Gunpowder             | (6,6,1) | 50  + 20 Guns | - |
+| Redcoat         | L | Gunpowder             | (7,6,1) | 50  + 30 Guns | ENGLISH_CIVILIZATION |
+| Granadier       | L | Chemistry             | (7,4,1) | 60  + 30 Guns + 10 Gunpowder | - |
+| Cavalry         | L | Military Tradition    | (6,3,3) | 60 + 50 Horses + 50 Guns | - |
+| Cannon          | L | Metallurgy            | (8,2,1) | 20  + 100 Iron | - |
+| Diplomat        | L | Philosophy            | (1,1,3) | 40  | - |
+| Troopship       | L | Combustion            | (3,6,5) | 100 + 20 Oil | - |
+| Rifleman        | L | Electricity           | (7,10,1)| 50  | - | 
+| Marine          | L | Electricity           | (9,10,1)| 50  | AMERICAN_CIVILIZATION |
+| Spy             | L | Fascism               | (1,1,3) | 80  | - |
+| Rocket Launcher | L | Electronics           | (12,5,2) | 300  + 50 Aluminium + 50 Oil | - |
+| Missile         | A | Rocketry + Electronics| (20,1,10) | 500  + 50 Aluminium | - |
+| Nuclear         | A | Rocketry + Nuclear Energy | (100,1,40) | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
+| Drone           | A | Artificial Intelligence   | (10,2,10) | 40  + 20 Robots | - |
+| Fighter         | A | Flight                    | (13,2,10) | 70  + 10 Aluminium + 20 Oil | - |
+| Bomber          | A | Luftwaffe                 | (20,1,20) | 100  + 20 Aluminium + 20 Oil | - |
+
+Movement types are L:LANDTYPE, A:AIRTYPE, O:OCEANTYPE.
 
 Units should strip population from their city, and they could rejoin the city back.  Fortify them help them to recover their headcounts (soldiers) from a nearby city with LoS.  So all the units have a headcount field which determines the amount of soldiers or the amount of population that the unit has. So every unit can join back a city and increase city population according to the growth rate rule of population.
 
@@ -275,9 +278,11 @@ Units should strip population from their city, and they could rejoin the city ba
 | Fort              |                   |                    | -                          | SLOWDOWN_SHIPS, BOOST_CITY_DEFENSE_2 |                      |
 | Fortress          |                   |                    | -                          | Allow firing and stopping enemy units that come around the sea city |                      |
 | Bank              |                   |                    | -                          | Duplicates trade output in the city |                      |
-| Aqueduct          |                   |                    | -                          | CITY_TILE_IRRIGATION       |                      |
+| Aqueduct          | Construction      | 200                | -                          | CITY_TILE_IRRIGATION       |                      |
 | Supermarket       | Refrigeration     | 100, 20 Oil        | -                          | HALF_POPULATION_CODE_2         |                      |
 | Hospital          | Sanitation        | 200, 20 Pharmaceuticals | -                     | HALF_POPULATION_CODE_3         |                      |
+| Power Plant       | Electricity       | 200, 100 Coal      | -                          |                            |                      |
+| Nuclear Plant     | Nuclear Energy    | 300, 200 Uranium   | -                          |                            |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |
@@ -364,10 +369,10 @@ The resources and their commodities are:
 | Tobacco   | -                 | Plantation | Tobacco |
 | Cotton    | -                 | Plantation | Cotton |
 | Carbon    | Industrialization | Mine | Carbon |
-| Uranium   | Radioactivity     | Mine | Uranium |
-| Oil       | Refining          | Derrick | Oil |
-| Litium    | Electronics.      | Mine | Litium |
-| Aluminium | Composites.       | Mine | Aluminium |
+| Uranium   | Nuclear Theory    | Mine | Uranium |
+| Oil       | Combustion        | Derrick | Oil |
+| Litium    | Electronics       | Mine | Litium |
+| Aluminium | Composites        | Mine | Aluminium |
 | Helium-3  | Fussion           | Mine | Hellium-3 |
 
 (some special resources do not produce any commodity)

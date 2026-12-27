@@ -32,6 +32,7 @@
 #include "units/Redcoat.h"
 #include "units/Maceman.h"
 #include "units/Conquistador.h"
+#include "units/Impi.h"
 #include "units/Granadier.h"
 #include "units/Cannon.h"
 #include "units/Diplomat.h"
@@ -79,6 +80,7 @@
 #include "buildings/Gigafactory.h"
 #include "buildings/Supermarket.h"
 #include "buildings/Hospital.h"
+#include "buildings/Aqueduct.h"
 #include "buildings/Depot.h"
 #include "buildings/Warehouse.h"
 
@@ -848,6 +850,9 @@ void loadCities(std::istream& in)
                 case BUILDING_HOSPITAL:
                 building = new Hospital();
                 break;
+                case BUILDING_AQUEDUCT:
+                building = new Aqueduct();
+                break;
                 case BUILDING_DEPOT:
                 building = new Depot();
                 break;
@@ -1011,6 +1016,9 @@ void loadUnits(std::istream& in)
             break;
             case UNIT_CONQUISTADOR:
             u = new Conquistador();
+            break;
+            case UNIT_IMPI:
+            u = new Impi();
             break;
             default:
             u = new Warrior();

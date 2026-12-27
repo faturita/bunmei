@@ -56,7 +56,8 @@ enum UNIT_SUBTYPE
     UNIT_FIGHTER = 35,
     UNIT_BOMBER = 36,
     UNIT_MACEMAN = 37,
-    UNIT_CONQUISTADOR = 38
+    UNIT_CONQUISTADOR = 38,
+    UNIT_IMPI = 39
 };
 
 class Unit : public Buildable
