@@ -285,7 +285,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Power Plant       | Electricity       | 200, 100 Coal      | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
 | Nuclear Plant     | Nuclear Energy    | 300, 200 Uranium   | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
 | Power Dam         | Electronics       | 300, 100 Tools     | CITY_ON_A_RIVER,SHIELD_SURPLUS_CODE_1 | SHIELD_SURPLUS_CODE_2 |                |
-| Fussion Plant     | Fussion           | 1000, 300 Uranium  | SHIELD_SURPLUS_CODE_2      | SHIELD_SURPLUS_CODE_3      |                      |
+| Fussion Reactor   | Fussion           | 1000, 300 Uranium  | SHIELD_SURPLUS_CODE_2      | SHIELD_SURPLUS_CODE_3      |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |

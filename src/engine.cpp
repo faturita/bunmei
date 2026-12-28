@@ -637,6 +637,7 @@ void endOfYear()
     }
 
     std::vector<int> todelete;
+    // Iterate on every city....
     for (auto& [k, c] : cities) 
     {
         // Pick two food items per one population and gather the rest.
