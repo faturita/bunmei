@@ -9,8 +9,9 @@
 //    D: a real click on an arrow stops that resource only, another one allows it again.
 //    E: spices: the Pharma takes the last one first; stopped, neither uses them.
 //    F: rum made this year is converted this year.
-//    G: silver from a mine keeps the arrow on with nothing in stock.
-//    A frame with the three arrows is dumped to tmp/tc046.ppm.
+//    G: silver from a mine has its row with none in stock, and can be stopped to pile it up.
+//    The city screen shows only the resources in stock or arriving this year, with no gaps.
+//    A frame with a grey, a red and green arrows is dumped to tmp/tc046.ppm.
 
 #include <stdio.h>
 #include <math.h>
@@ -127,6 +128,7 @@ static LuxuryRow rowOf(int r_id)
         if (row.r_id == r_id) return row;
     return LuxuryRow{0, false, false, 0, 0};
 }
+static bool shown(int r_id) { return rowOf(r_id).r_id == r_id; }
 static void clickArrow(int r_id) { LuxuryRow row = rowOf(r_id); clickAt(row.arrowx, row.y); }
 
 // A left click dx,dy world pixels from the city, at the centre of the window at mapzoom 2.
@@ -180,13 +182,15 @@ int TestCase_046::check(int tick)
         // ---- C ----
         stock(c, 0);
         c->resources[iron] = 5;
-        REQUIRE(!rowOf(gems).enough && cityLuxuryConversionRate(c) == 0, "nothing in stock: short");
+        REQUIRE(getLuxuryRows(c).empty() && cityLuxuryConversionRate(c) == 0, "nothing in stock: no rows");
         produceLuxury(c);
         REQUIRE(c->resources[LUXURY] == 0 && c->resources[gems] == 0 && c->resources[iron] == 5, "and nothing is made");
 
         // ---- D ----
         stock(c, 3);
-        c->resources[wine] = 0;             // A red arrow for the frame.
+        c->resources[wine] = 0;             // The one without a row.
+        REQUIRE(getLuxuryRows(c).size() == 7 && !shown(wine), "only the resources in stock have a row");
+        REQUIRE(rowOf(textiles).y == rowOf(spices).y + 7, "and there is no gap");
         controller.query.active = false;
         resetzoom();
         centermapinmap(0, 0);
@@ -203,6 +207,7 @@ int TestCase_046::check(int tick)
         REQUIRE(c->resources[silver] == 3 && c->resources[gems] == 2 && c->resources[LUXURY] == 6, "the silver is kept, the others are used");
         c->resources[LUXURY] = 0;
         c->buildings.push_back(new Pharma());
+        c->resources[spices] = 1;           // Only for the Pharma: a red arrow for the frame.
     }
     if (tick == 90)
     {
@@ -238,7 +243,7 @@ int TestCase_046::check(int tick)
         c->buildings.push_back(new ProcessingPlant());
         stock(c, 0);
         c->resources[sugar] = 1;
-        REQUIRE(rowOf(rum).enough, "the rum to be made this year counts");
+        REQUIRE(shown(rum) && rowOf(rum).enough && getLuxuryRows(c).size() == 1, "the rum to be made this year counts");
         c->at = 0.5f; c->st = 0.0f;
         endOfYear();
         REQUIRE(c->resources[sugar] == 0 && c->resources[rum] == 0 && fabsf(c->at - 0.5f) < 0.001f, "the year's rum is converted");
@@ -249,9 +254,13 @@ int TestCase_046::check(int tick)
         map.cell(1,1).resource = SILVER;
         map.cell(1,1).buildMine();
         REQUIRE(c->getCommodityProductionRate(silver) == 1, "setup: a silver mine");
-        REQUIRE(rowOf(silver).enough && cityLuxuryConversionRate(c) == 1, "the mine's silver counts with none in stock");
+        REQUIRE(shown(silver) && rowOf(silver).enough && getLuxuryRows(c).size() == 1 && cityLuxuryConversionRate(c) == 1, "the mine's silver counts with none in stock");
         endOfYear();
         REQUIRE(c->resources[silver] == 0, "and it is used the same year");
+        c->useresource[silver] = false;
+        REQUIRE(shown(silver) && rowOf(silver).disabled, "stopped, its row stays, grey");
+        endOfYear();
+        REQUIRE(c->resources[silver] == 1, "and the silver piles up");
 
         printf("TC046: 8 luxury resources, one each a year, stopped by the arrow, buildings first.\n");
         haspassed = true;

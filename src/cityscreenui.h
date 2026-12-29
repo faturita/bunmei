@@ -24,7 +24,8 @@ struct ManufactureRow
 };
 std::vector<ManufactureRow> getManufactureRows(City* city);
 
-// The right part of the same box: one row per ALL_LUXURY_RESOURCES, resource, arrow, LUXURY.
+// The right part of the same box: one row per ALL_LUXURY_RESOURCES in the city's storage
+// or arriving this year: resource, arrow, LUXURY.
 struct LuxuryRow
 {
     int r_id;

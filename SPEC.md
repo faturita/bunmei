@@ -548,6 +548,7 @@ Religion is an amazing aspect of society.
 | **Confucianism** | Ancient China | Code of Laws | FIRST_CONFUCIANISM |
 
 
+- A faction can pick its state religion using letter .... .  @TODO: This will also depend on the government type.
 - Each city has city->religion which is a vector indexed by the religions.
 - Religions appear on a random city that were not selected before, from the civilization that is the first to discover a certain technology (check if the FIRST_... exist).
 - @TODO: Religion spread between nearby cities.

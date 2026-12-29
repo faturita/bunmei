@@ -198,8 +198,13 @@ std::vector<LuxuryRow> getLuxuryRows(City* city)
     std::vector<LuxuryRow> rows;
     int i = 0;
     for (int r_id : ALL_LUXURY_RESOURCES)
-        rows.push_back({r_id, luxuryResourceAvailable(city, r_id), !city->useresource[r_id],
+    {
+        // Only what the city has in its storage, or gets this year (a mine, a building).
+        bool enough = luxuryResourceAvailable(city, r_id);
+        if (city->resources[r_id] <= 0 && !enough) continue;
+        rows.push_back({r_id, enough, !city->useresource[r_id],
                         PRODUCTION_ROW_TOP + 7*(i++), LUXURY_ROW_LEFT + 7});
+    }
     return rows;
 }
 
