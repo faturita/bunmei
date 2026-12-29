@@ -82,10 +82,11 @@
 #define TECH_COMPUTERS               0x42
 #define TECH_ROBOTICS                0x43
 #define TECH_ARTIFICIAL_INTELLIGENCE 0x44
+#define TECH_FUSION                  0x45
 
 // Lowest and highest technology code, so a range check does not have to hardcode the ends.
 #define TECH_FIRST              TECH_LANGUAGE
-#define TECH_LAST               TECH_ARTIFICIAL_INTELLIGENCE
+#define TECH_LAST               TECH_FUSION
 #define TECH_COUNT              (TECH_LAST - TECH_FIRST + 1)
 
 // The root every faction starts knowing (README.md: "Language" has no dependencies).
@@ -124,6 +125,16 @@
 #define INCAN_CIVILIZATION      0x20f
 #define JAPANESE_CIVILIZATION   0x210
 #define SPANISH_CIVILIZATION    0x211
+
+// Religion perks (World level): active once a civilization, the first one to know its technology,
+// founded the religion, see religion.h.
+#define FIRST_DINGIR            0x301
+#define FIRST_HINDUISM          0x302
+#define FIRST_BUDDHISM          0x303
+#define FIRST_JUDAISM           0x304
+#define FIRST_CHRISTIANITY      0x305
+#define FIRST_ISLAM             0x306
+#define FIRST_CONFUCIANISM      0x307
 
 
 // Dependency Trees (City Level): SPEC.md's "City perks for the dependency tree" table.

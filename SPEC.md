@@ -134,17 +134,17 @@ The discovery of a technology or other achievements enable unit productions or r
 | Hunting | `0x02` | Language (1.0) |
 | Agriculture | `0x03` | Hunting (1.0) |
 | Fishing | `0x04` | Hunting (1.0) |
-| Mining | `0x05` | Language (1.0) |
-| Masonry | `0x06` | Mining (0.9)|
+| Mining | `0x05` | Language (0.9), Hunting (0.8) |
+| Masonry | `0x06` | Mining (1.0)|
 | The Wheel | `0x07` | Agriculture (1.0) |
-| Archery | `0x08` | Fishing (0.8), Hunting (1.0) |
-| Warrior Code | `0x09` | Archery (0.8), Hunting (1.0) |
-| Bronze Working | `0x0A` | Mining (0.8), Hunting (1.0) |
-| Animal Husbandry | `0x0B` | Agriculture (0.8), Hunting (1.0) |
+| Archery | `0x08` | Fishing (0.8), Hunting (0.7) |
+| Warrior Code | `0x09` | Archery (0.8), Hunting (0.9) |
+| Bronze Working | `0x0A` | Mining (0.8), Hunting (0.8) |
+| Animal Husbandry | `0x0B` | Agriculture (0.8), Hunting (0.9) |
 | Pottery | `0x0C` | Masonry (1.0), Agriculture (1.0) |
 | Alphabet | `0x0D` | Language (1.0) |
 | Ceremonial Burial | `0x0E` | Warrior Code (1.0) |
-| Writing | `0x0F` | Alphabet (0.8) |
+| Writing | `0x0F` | Alphabet (1.0) |
 | Mathematics | `0x10` | Masonry (0.7), Alphabet (0.9) |
 | Iron Working | `0x11` | Mining (0.3), Bronze Working (1.0) |
 | Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (0.9) |
@@ -198,7 +198,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Computers | `0x42` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
 | Robotics | `0x43` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
 | Artificial Intelligence | `0x44` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
-| Fussion  | `0x45` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
+| Fusion  | `0x45` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
 
 ## Units
 
@@ -285,7 +285,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | Power Plant       | Electricity       | 200, 100 Coal      | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
 | Nuclear Plant     | Nuclear Energy    | 300, 200 Uranium   | SHIELD_SURPLUS_CODE_1      | SHIELD_SURPLUS_CODE_2      |                      |
 | Power Dam         | Electronics       | 300, 100 Tools     | CITY_ON_A_RIVER,SHIELD_SURPLUS_CODE_1 | SHIELD_SURPLUS_CODE_2 |                |
-| Fussion Reactor   | Fussion           | 1000, 300 Uranium  | SHIELD_SURPLUS_CODE_2      | SHIELD_SURPLUS_CODE_3      |                      |
+| Fusion Reactor   | Fusion           | 1000, 300 Uranium  | SHIELD_SURPLUS_CODE_2      | SHIELD_SURPLUS_CODE_3      |                      |
 | Rolling House     | Charters          | 100                | -                          |                            | tobacco→cigars       |
 | Processing Plant  | Ship Building     | 100                | -                          |                            | sugar→rum            |
 | Armory            | Gunpowder         | 100,50 Tools       | -                          |                            | tools+gunpowder→guns           |
@@ -377,7 +377,7 @@ The resources and their commodities are:
 | Oil       | Combustion        | Derrick | Oil |
 | Litium    | Electronics       | Mine | Litium |
 | Aluminium | Electronics       | Mine | Aluminium |
-| Helium-3  | Fussion           | Mine | Hellium-3 |
+| Helium-3  | Fusion           | Mine | Hellium-3 |
 
 (some special resources do not produce any commodity)
 
@@ -405,7 +405,7 @@ The yield effects apply to the tile's base rate: multiplied first, then added (e
 
 
 
-## Manufactured goods
+### Manufactured goods
 
 Some buildings take commodities and convert them into manufactured goods.  These are sold at much higher price and allow the increase in city building capacities (i.e. industrialization).  The list of manufactured goods are:
 
@@ -440,7 +440,7 @@ So the idea is that those who succeed are able to create the complex supply chai
 
 This will probably lead to the next level which is services.
 
-## Luxury
+### Luxury
 
 Silver, Gems, Silk, Species, Wine, Textiles, Rum, Cigars:  all of them can be converted in a city into Luxury.
 
@@ -537,22 +537,22 @@ Regardless of the unit headcount, when a Sklave population join a city, it adds 
 
 Religion is an amazing aspect of society.
 
-| Religion | Origin / Tradition | Tech |
-|---|---|---|
-| **Dingir** | Ancient Mesopotamian polytheism | Ceremonial Burial |
-| **Hinduism** | Ancient India | Polytheism |
-| **Buddhism** | Ancient India | Mysticism |
-| **Judaism** | Ancient Levant | Monotheism |
-| **Christianity** | Roman/Levantine world | Theology |
-| **Islam** | Arabia | Monarchy |
-| **Confucianism** | Ancient China | Code of Laws |
+| Religion | Origin / Tradition | Tech | Global PERK | 
+|---|---|---|---|
+| **Dingir** | Ancient Mesopotamian polytheism | Ceremonial Burial | FIRST_DINGIR |
+| **Hinduism** | Ancient India | Polytheism | FIRST_HINDUISM |
+| **Buddhism** | Ancient India | Mysticism | FIRST_BUDDHISM |
+| **Judaism** | Ancient Levant | Monotheism | FIRST_JUDAISM |
+| **Christianity** | Roman/Levantine world | Theology | FIRST_CHRISTIANITY |
+| **Islam** | Arabia | Monarchy | FIRST_ISLAM |
+| **Confucianism** | Ancient China | Code of Laws | FIRST_CONFUCIANISM |
 
 
-- Each city city->religion which is a vector indexed by the religions.
-- Religions appear on each city when a civilization is the first one in discovering its related tech.
-- Religions spread exactly like culture, indeed they should use the same code.
-- Religion monuments derive luxury points.
-- Diplomacy is affected by religion.
+- Each city has city->religion which is a vector indexed by the religions.
+- Religions appear on a random city that were not selected before, from the civilization that is the first to discover a certain technology (check if the FIRST_... exist).
+- @TODO: Religion spread between nearby cities.
+- Religion monuments increase 'Luxury' production.
+- @TODO: Diplomacy is affected by religion.
 
 ### Culture
 

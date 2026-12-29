@@ -36,7 +36,7 @@
 //   A. the scaffold's mechanics, on a tiny 4-node graph with PINNED weights/biases so every
 //      firing decision is exact and nothing depends on the random initialization. Its node
 //      ids are deliberately NOT codes.h codes -- the scaffold must not assume they are.
-//   B. the real README.md:307 table (68 technologies), whose codes now live in codes.h, built
+//   B. the real README.md:307 table (69 technologies), whose codes now live in codes.h, built
 //      here as TEST DATA and driven through TechTree::advance() for two factions to check the
 //      graph shape, the Frontier/Next bookkeeping at scale, the DEE bridge, and per-faction
 //      independence.
@@ -50,8 +50,8 @@ extern Coordinator coordinator;
 // README.md:307's table now lives in technologies.cpp (buildDefaultTechGraph) because the
 // game needs it -- this test drives THAT graph, so the two cannot drift apart. The numbers
 // below are the README table's own shape.
-#define README_TECH_COUNT       68
-#define README_DEPENDENCY_COUNT 191
+#define README_TECH_COUNT       69
+#define README_DEPENDENCY_COUNT 196
 
 TestCase_011::TestCase_011() {}
 TestCase_011::~TestCase_011() {}
@@ -308,6 +308,9 @@ int TestCase_011::check(int year)
         }
         if (readme.getTech(TECH_MILITARY_TRADITION)->inputs.size() != 7)
         { fail("Military Tradition should have 7 parents per the README table."); return 0; }
+        if (std::string(readme.getTech(TECH_FUSION)->name) != "Fusion" || readme.getTech(TECH_FUSION)->inputs.size() != 3 ||
+            readme.getWeight(TECH_NUCLEAR_ENERGY, TECH_FUSION) <= readme.getWeight(TECH_COMPUTERS, TECH_FUSION))
+        { fail("Fusion comes from Computers, Nuclear Energy (the most) and Atomic Theory."); return 0; }
         if (readme.getTech(TECH_LANGUAGE)->inputs.size() != 0)
         { fail("Language is the root -- it should have no parents."); return 0; }
 
@@ -317,9 +320,9 @@ int TestCase_011::check(int year)
         // here is that the game's graph is actually built through it.
         if (fabs(readme.getWeight(TECH_LANGUAGE, TECH_HUNTING) - TECH_DEFAULT_WEIGHT) > 0.0001f)
         { fail("Hunting depends on Language alone: that edge is the whole fan-in, TECH_DEFAULT_WEIGHT."); return 0; }
-        // Archery is Fishing (0.8) + Hunting (1.0): shares of 1.8, not 0.8 and 1.0 outright.
-        if (fabs(readme.getWeight(TECH_FISHING, TECH_ARCHERY) - (0.8f/1.8f)*TECH_DEFAULT_WEIGHT) > 0.0001f)
-        { fail("Fishing -> Archery should store 0.8/1.8 of TECH_DEFAULT_WEIGHT, its share of Archery's fan-in."); return 0; }
+        // Archery is Fishing (0.8) + Hunting (0.7): shares of 1.5, not 0.8 and 0.7 outright.
+        if (fabs(readme.getWeight(TECH_FISHING, TECH_ARCHERY) - (0.8f/1.5f)*TECH_DEFAULT_WEIGHT) > 0.0001f)
+        { fail("Fishing -> Archery should store 0.8/1.5 of TECH_DEFAULT_WEIGHT, its share of Archery's fan-in."); return 0; }
         // Music is the widest fan-in in the table (0.4 + 0.2 + 0.3 + 0.5 + 1.0 = 2.4), so its
         // (0.2) dependency ends up the smallest weight in the whole graph.
         if (fabs(readme.getWeight(TECH_MATHEMATICS, TECH_MUSIC) - (0.2f/2.4f)*TECH_DEFAULT_WEIGHT) > 0.0001f)
@@ -402,16 +405,17 @@ int TestCase_011::check(int year)
         if (tree.graph(0).isDiscovered(TECH_ALPHABET))
         { fail("A faction should start with the root only."); return 0; }
 
-        // Turns 1 to 3: however much SCIENCE goes into Language, one child fires per turn. They
-        // weigh the same, so they come in the table's order.
+        // Turns 1 to 3: however much SCIENCE goes into Language, one child fires per turn, the
+        // strongest first. Hunting and Alphabet weigh the same (table order); Mining, which also
+        // depends on Hunting, is weaker, although 1000 SCIENCE saturates all three sigmoids.
         std::unordered_map<int,int> plan;
         plan[TECH_LANGUAGE] = 1000;
         std::vector<int> got;
-        for (int child : {TECH_HUNTING, TECH_MINING, TECH_ALPHABET})
+        for (int child : {TECH_HUNTING, TECH_ALPHABET, TECH_MINING})
         {
             got = tree.advance(0, plan, techdee);
             if (got.size() != 1 || got[0] != child)
-            { fail("1000 SCIENCE in Language should discover exactly one child per turn: Hunting, Mining, Alphabet."); return 0; }
+            { fail("1000 SCIENCE in Language should discover exactly one child per turn: Hunting, Alphabet, Mining."); return 0; }
         }
         if (tree.graph(0).isDiscovered(TECH_WRITING))
         { fail("Writing is two layers deep -- it must not fire yet."); return 0; }
@@ -462,6 +466,22 @@ int TestCase_011::check(int year)
         got = tree.advance(0, plan, techdee);
         if (contains(got, TECH_INDUSTRIALIZATION) || tree.graph(0).isDiscovered(TECH_INDUSTRIALIZATION))
         { fail("SCIENCE poured into an undiscovered tech must be ignored, not shortcut a discovery."); return 0; }
+
+        // The whole table can be researched: a third faction feeds its whole Frontier every year.
+        {
+            TechTree full;
+            full.reset(1, readme);
+            DependencyEvaluationEngine fulldee;
+            for (int turn = 0; turn < 200 && !full.graph(0).getFrontier().empty(); turn++)
+            {
+                std::unordered_map<int,int> everything;
+                for (int id : full.graph(0).getFrontier()) everything[id] = 1000;
+                full.advance(0, everything, fulldee);
+            }
+            for (int code = TECH_FIRST; code <= TECH_LAST; code++)
+                if (!full.graph(0).isDiscovered(code) || (code != TECH_ROOT && !fulldee.verifyDep(factionContext(0), code)))
+                { fail("Every technology, Fusion included, must be reachable by research."); return 0; }
+        }
 
         // One graph per faction: faction 1 was never researched, so it still knows only the root.
         if (tree.graph(1).isDiscovered(TECH_ALPHABET) || tree.graph(1).isDiscovered(TECH_HUNTING))

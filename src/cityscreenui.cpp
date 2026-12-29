@@ -755,6 +755,16 @@ void drawCityScreen(int cla, int clo, City *city)
     snprintf(affluence,  sizeof(affluence),  "Affluence:  %.2f", city->at);
     placeWord(clo - 0.5f, cla + (-9), 4, 8, subsistant, -4);
     placeWord(clo - 0.5f, cla + (-9), 4, 8, affluence,   4);
+
+    // On top of them, every religion that has followers in the city.
+    int religionx = clo*16 - 7;
+    for (int type = 0; type < RELIGION_COUNT; type++)
+    {
+        const Religion* r = getReligion(type);
+        if (r == nullptr || city->religion[type] <= 0.0f) continue;
+        place(religionx  ,(cla + (-10))*16  ,7,7,r->assetname);
+        religionx += 8;
+    }
     
     
     {

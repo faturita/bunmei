@@ -175,6 +175,8 @@ public:
 
     // sigmoid( SUM(parent.science * w) - bias ). 0 for an unknown id.
     float activation(int id) const;
+    // The same before the sigmoid, which rounds to 1 from about 17 on: compare candidates with this.
+    float netInput(int id) const;
 
     // ---- tuning / testing hooks ---------------------------------------------------------
     float getWeight(int fromId, int toId) const;

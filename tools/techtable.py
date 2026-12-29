@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Own the relationship between README.md's tech table and the game's tech data.
+"""Own the relationship between SPEC.md's tech table and the game's tech data.
 
-README.md's "Science" section is the SOURCE for the technology graph: one row per
+SPEC.md's "Science" section is the SOURCE for the technology graph: one row per
 technology (name, code, and its dependencies with a weight factor). Three places in
 the code have to agree with it -- src/codes.h's TECH_* defines, and
 src/technologies.cpp's DEFAULT_TECHS[] and DEFAULT_DEPS[] arrays -- and all three are
 easy to get subtly wrong by hand (118 dependency rows, each with a weight).
 
-So: generate them from the README instead of transcribing them, and keep a `check`
+So: generate them from the SPEC instead of transcribing them, and keep a `check`
 mode that fails loudly when the doc and the code drift apart.
 
 Usage:
-  python3 tools/techtable.py check              # do README, codes.h and technologies.cpp agree?
+  python3 tools/techtable.py check              # do SPEC, codes.h and technologies.cpp agree?
   python3 tools/techtable.py emit codes         # the codes.h TECH_* block
   python3 tools/techtable.py emit techs         # the DEFAULT_TECHS[] rows
   python3 tools/techtable.py emit deps          # the DEFAULT_DEPS[] rows
@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.md"
+SPEC = ROOT / "SPEC.md"
 CODES = ROOT / "src" / "codes.h"
 TECHNOLOGIES_CPP = ROOT / "src" / "technologies.cpp"
 TECHNOLOGIES_H = ROOT / "src" / "technologies.h"
@@ -55,14 +55,14 @@ def macro(name):
     return "TECH_" + name.upper().replace(" ", "_")
 
 
-def read_readme():
+def read_spec():
     """[(name, code, [(parent_name, factor), ...]), ...] in table order.
 
-    Only rows inside the "## Science" section are taken -- README.md has other tables
+    Only rows inside the "## Science" section are taken -- SPEC.md has other tables
     (governments, for one) that would otherwise match the same row shape.
     """
     techs, in_science = [], False
-    for line in README.read_text(encoding="utf-8").splitlines():
+    for line in SPEC.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
             in_science = line.strip() == "## Science"
             continue
@@ -79,18 +79,18 @@ def read_readme():
             for part in deps.split(","):
                 d = DEP.match(part.strip())
                 if not d:
-                    sys.exit("README.md: dependency '%s' of '%s' has no (weight)" % (part.strip(), name))
+                    sys.exit("SPEC.md: dependency '%s' of '%s' has no (weight)" % (part.strip(), name))
                 parsed.append((d.group(1).strip(), float(d.group(2))))
         techs.append((name, code, parsed))
 
     if not techs:
-        sys.exit("README.md: no technology rows found under '## Science'")
+        sys.exit("SPEC.md: no technology rows found under '## Science'")
 
     known = {n for n, _, _ in techs}
     for name, _, deps in techs:
         for parent, _ in deps:
             if parent not in known:
-                sys.exit("README.md: '%s' depends on unknown technology '%s'" % (name, parent))
+                sys.exit("SPEC.md: '%s' depends on unknown technology '%s'" % (name, parent))
     return techs
 
 
@@ -113,7 +113,7 @@ def depths(techs):
             break
     missing = [n for n, _, _ in techs if n not in depth]
     if missing:
-        sys.exit("README.md: unreachable technologies (a dependency cycle?): %s" % ", ".join(missing))
+        sys.exit("SPEC.md: unreachable technologies (a dependency cycle?): %s" % ", ".join(missing))
     return depth
 
 
@@ -176,11 +176,11 @@ def check(techs):
     expected_codes = {macro(n): c for n, c, _ in techs}
     for name, code in sorted(expected_codes.items()):
         if name not in defined:
-            problems.append("codes.h is missing %s (README says 0x%02x)" % (name, code))
+            problems.append("codes.h is missing %s (SPEC says 0x%02x)" % (name, code))
         elif defined[name] != code:
-            problems.append("codes.h has %s = 0x%02x, README says 0x%02x" % (name, defined[name], code))
+            problems.append("codes.h has %s = 0x%02x, SPEC says 0x%02x" % (name, defined[name], code))
     for name in sorted(set(defined) - set(expected_codes)):
-        problems.append("codes.h defines %s, which README.md's table does not list" % name)
+        problems.append("codes.h defines %s, which SPEC.md's table does not list" % name)
 
     cpp = TECHNOLOGIES_CPP.read_text(encoding="utf-8")
 
@@ -188,7 +188,7 @@ def check(techs):
                            array_body(cpp, "DEFAULT_TECHS[]"))
     want_techs = [(macro(n), n) for n, _, _ in techs]
     if got_techs != want_techs:
-        problems.append("DEFAULT_TECHS[] does not match README.md (%d rows vs %d); "
+        problems.append("DEFAULT_TECHS[] does not match SPEC.md (%d rows vs %d); "
                         "regenerate with `emit techs`" % (len(got_techs), len(want_techs)))
 
     got_deps = [(a, b, float(w)) for a, b, w in
@@ -196,11 +196,11 @@ def check(techs):
                            array_body(cpp, "DEFAULT_DEPS[]"))]
     want_deps = [(macro(p), macro(n), w) for n, _, deps in techs for p, w in deps]
     if got_deps != want_deps:
-        problems.append("DEFAULT_DEPS[] does not match README.md (%d edges vs %d); "
+        problems.append("DEFAULT_DEPS[] does not match SPEC.md (%d edges vs %d); "
                         "regenerate with `emit deps`" % (len(got_deps), len(want_deps)))
         for i, (g, e) in enumerate(zip(got_deps, want_deps)):
             if g != e:
-                problems.append("  first difference at edge %d: code has %s, README says %s" % (i, g, e))
+                problems.append("  first difference at edge %d: code has %s, SPEC says %s" % (i, g, e))
                 break
 
     if problems:
@@ -208,7 +208,7 @@ def check(techs):
             print("MISMATCH: " + p)
         return 1
 
-    print("OK: README.md, codes.h and technologies.cpp agree "
+    print("OK: SPEC.md, codes.h and technologies.cpp agree "
           "(%d technologies, %d dependencies)." % (len(techs), len(want_deps)))
     return 0
 
@@ -252,7 +252,7 @@ def costs(techs):
 
 
 def main(argv):
-    techs = read_readme()
+    techs = read_spec()
 
     if len(argv) < 2:
         print(__doc__)

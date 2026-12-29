@@ -45,8 +45,12 @@ void loadUnitStatus(std::istream& in);
 void loadDisabledResources(std::istream& in);
 
 // Restore the units' Barracks and Stable bonuses (Unit::veteran(), Unit::veteranRider()).
-// Last block in the file, so a savegame written before it existed just hits EOF and no-ops.
+// A savegame written before this block existed just hits EOF and no-ops.
 void loadVeterans(std::istream& in);
+
+// Restore each city's religions (City::religion, City::sourceof).
+// Last block in the file, so a savegame written before it existed just hits EOF and no-ops.
+void loadReligions(std::istream& in);
 
 
 #endif // SAVEGAME_H

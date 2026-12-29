@@ -9,6 +9,7 @@
 #include "buildings/Building.h"
 #include "mapmodel.h"
 #include "Faction.h"
+#include "religion.h"
 
 // People in a newly founded city, and the least a city can ever hold (see getHeadCount).
 #define CITY_BASE_HEADCOUNT 500
@@ -46,6 +47,13 @@ public:
     // buildings or to make LUXURY?
     // All true at first; false keeps the stock (e.g. to sell it). See Command::SetResourceUsageOrder.
     std::unordered_map<int, bool> useresource;
+
+    // How much the people agree with each religion, by ReligionType: a convex sum (they add up to 1).
+    // A new city has no religion. Changed by religion.cpp:convertCity().
+    std::vector<float> religion;
+
+    // The religion founded in this city (ReligionType): the city is its source. RELIGION_NONE for the rest.
+    int sourceof = RELIGION_NONE;
 
     // @NOTE: default people is just content, middle class.  No poverty, no wealthy.
     float st=0.0f;                                                   // Subsistence level, determines the threshold for Indigent > Content

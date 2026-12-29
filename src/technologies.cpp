@@ -113,7 +113,7 @@ void TechGraph::normalizeWeights()
             continue;                      // the root, or a node whose edges are all zero
 
         for (TechEdge& e : t.inputs)
-            e.weight = TECH_DEFAULT_WEIGHT * e.weight / sum;
+            e.weight = TECH_DEFAULT_WEIGHT * (e.weight / sum);   // A lone parent is exactly 1: ties stay ties.
     }
 }
 
@@ -209,6 +209,14 @@ bool TechGraph::invest(int id, int amount)
 // discovered ones, and needs no extra bookkeeping.
 float TechGraph::activation(int id) const
 {
+    if (techs.find(id) == techs.end())
+        return 0.0f;
+
+    return techSigmoid(netInput(id));
+}
+
+float TechGraph::netInput(int id) const
+{
     auto it = techs.find(id);
     if (it == techs.end())
         return 0.0f;
@@ -223,7 +231,7 @@ float TechGraph::activation(int id) const
             sum += (float)p->second.science * e.weight;
     }
 
-    return techSigmoid(sum - t.bias);
+    return sum - t.bias;
 }
 
 bool TechGraph::hasUndiscoveredChild(int id) const
@@ -282,20 +290,22 @@ std::vector<int> TechGraph::step()
     // evaluated again with what is left.
     while (true)
     {
+        bool fires = false;
         int winner = 0;
         float strongest = 0.0f;
         for (int id : order)               // A tie goes to the first one in the table.
         {
             if (next.count(id) == 0)
                 continue;
-            float a = activation(id);
-            if (a >= TECH_FIRING_THRESHOLD && a > strongest)
+            float a = netInput(id);
+            if (techSigmoid(a) >= TECH_FIRING_THRESHOLD && (!fires || a > strongest))
             {
+                fires = true;
                 winner = id;
                 strongest = a;
             }
         }
-        if (strongest == 0.0f)
+        if (!fires)
             break;
 
         for (const TechEdge& e : techs[winner].inputs)
@@ -618,7 +628,8 @@ static const DefaultTechRow DEFAULT_TECHS[] = {
     { TECH_ROCKETRY,                "Rocketry"                },
     { TECH_COMPUTERS,               "Computers"               },
     { TECH_ROBOTICS,                "Robotics"                },
-    { TECH_ARTIFICIAL_INTELLIGENCE, "Artificial Intelligence" }
+    { TECH_ARTIFICIAL_INTELLIGENCE, "Artificial Intelligence" },
+    { TECH_FUSION,                  "Fusion"                  }
 };
 
 // One row per (dependency -> technology) pair of README.md's table, carrying that table's
@@ -630,19 +641,19 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_LANGUAGE, TECH_HUNTING, 1.0f },
     { TECH_HUNTING, TECH_AGRICULTURE, 1.0f },
     { TECH_HUNTING, TECH_FISHING, 1.0f },
-    { TECH_LANGUAGE, TECH_MINING, 1.0f },
-    { TECH_MINING, TECH_MASONRY, 0.9f },
+    { TECH_LANGUAGE, TECH_MINING, 0.9f }, { TECH_HUNTING, TECH_MINING, 0.8f },
+    { TECH_MINING, TECH_MASONRY, 1.0f },
     { TECH_AGRICULTURE, TECH_THE_WHEEL, 1.0f },
-    { TECH_FISHING, TECH_ARCHERY, 0.8f }, { TECH_HUNTING, TECH_ARCHERY, 1.0f },
-    { TECH_ARCHERY, TECH_WARRIOR_CODE, 0.8f }, { TECH_HUNTING, TECH_WARRIOR_CODE, 1.0f },
-    { TECH_MINING, TECH_BRONZE_WORKING, 0.8f }, { TECH_HUNTING, TECH_BRONZE_WORKING, 1.0f },
-    { TECH_AGRICULTURE, TECH_ANIMAL_HUSBANDRY, 0.8f }, { TECH_HUNTING, TECH_ANIMAL_HUSBANDRY, 1.0f },
+    { TECH_FISHING, TECH_ARCHERY, 0.8f }, { TECH_HUNTING, TECH_ARCHERY, 0.7f },
+    { TECH_ARCHERY, TECH_WARRIOR_CODE, 0.8f }, { TECH_HUNTING, TECH_WARRIOR_CODE, 0.9f },
+    { TECH_MINING, TECH_BRONZE_WORKING, 0.8f }, { TECH_HUNTING, TECH_BRONZE_WORKING, 0.8f },
+    { TECH_AGRICULTURE, TECH_ANIMAL_HUSBANDRY, 0.8f }, { TECH_HUNTING, TECH_ANIMAL_HUSBANDRY, 0.9f },
     { TECH_MASONRY, TECH_POTTERY, 1.0f }, { TECH_AGRICULTURE, TECH_POTTERY, 1.0f },
     { TECH_LANGUAGE, TECH_ALPHABET, 1.0f },
     { TECH_WARRIOR_CODE, TECH_CEREMONIAL_BURIAL, 1.0f },
-    { TECH_ALPHABET, TECH_WRITING, 0.8f },
+    { TECH_ALPHABET, TECH_WRITING, 1.0f },
     { TECH_MASONRY, TECH_MATHEMATICS, 0.7f }, { TECH_ALPHABET, TECH_MATHEMATICS, 0.9f },
-    { TECH_BRONZE_WORKING, TECH_IRON_WORKING, 1.0f },
+    { TECH_MINING, TECH_IRON_WORKING, 0.3f }, { TECH_BRONZE_WORKING, TECH_IRON_WORKING, 1.0f },
     { TECH_WARRIOR_CODE, TECH_HORSEBACK_RIDING, 1.0f }, { TECH_ANIMAL_HUSBANDRY, TECH_HORSEBACK_RIDING, 1.0f },
     { TECH_ARCHERY, TECH_HORSEBACK_RIDING, 0.9f },
     { TECH_MASONRY, TECH_CONSTRUCTION, 1.0f }, { TECH_IRON_WORKING, TECH_CONSTRUCTION, 0.9f },
@@ -740,7 +751,9 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_ELECTRONICS, TECH_ROBOTICS, 0.3f }, { TECH_COMPUTERS, TECH_ROBOTICS, 0.7f },
     { TECH_INDUSTRIALIZATION, TECH_ROBOTICS, 0.2f },
     { TECH_ELECTRONICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.6f }, { TECH_COMPUTERS, TECH_ARTIFICIAL_INTELLIGENCE, 0.7f },
-    { TECH_MATHEMATICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.3f }
+    { TECH_MATHEMATICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.3f },
+    { TECH_COMPUTERS, TECH_FUSION, 0.4f }, { TECH_NUCLEAR_ENERGY, TECH_FUSION, 0.9f },
+    { TECH_ATOMIC_THEORY, TECH_FUSION, 0.3f }
 };
 
 TechGraph buildDefaultTechGraph()

@@ -906,6 +906,7 @@ void endOfYear()
         }
     }
 
+    foundReligions(dee);
 
     for(auto& f:factions)
     {
@@ -2479,6 +2480,7 @@ void processCommandOrders()
             message(year, f_id, "Our scholars have discovered %s.", t->name.c_str());
             // As after any discovery: the Frontier changed, so the faction picks its research again.
             chooseResearch(f_id, true);
+            foundReligions(dee);
         }
         continue;
     }

@@ -78,6 +78,9 @@ City::City(Map *mn, int pfaction, int pid, int platitude, int plongitude)
     for (auto& [r_id, amount] : resources)
         useresource[r_id] = true;
 
+    religion.assign(RELIGION_COUNT, 0.0f);
+    religion[RELIGION_NONE] = 1.0f;
+
     isCapital = false;
     pop = 1;
     hc = CITY_BASE_HEADCOUNT;

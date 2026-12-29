@@ -426,6 +426,41 @@ void loadVeterans(std::istream& in)
     }
 }
 
+// Every city's religions, as (city id, religion it is the source of, RELIGION_COUNT floats) records.
+static void saveReligions(std::ostream& out)
+{
+    size_t count = cities.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (auto& [cid, c] : cities)
+    {
+        out.write(reinterpret_cast<const char*>(&cid), sizeof(cid));
+        out.write(reinterpret_cast<const char*>(&c->sourceof), sizeof(c->sourceof));
+        out.write(reinterpret_cast<const char*>(c->religion.data()), RELIGION_COUNT*sizeof(float));
+    }
+}
+
+void loadReligions(std::istream& in)
+{
+    size_t count = 0;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!in) return;            // Written before this block existed: no city has a religion.
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        int cid = 0, sourceof = RELIGION_NONE;
+        float shares[RELIGION_COUNT];
+        in.read(reinterpret_cast<char*>(&cid), sizeof(cid));
+        in.read(reinterpret_cast<char*>(&sourceof), sizeof(sourceof));
+        in.read(reinterpret_cast<char*>(shares), sizeof(shares));
+        if (!in) return;
+
+        auto it = cities.find(cid);
+        if (it == cities.end()) continue;
+        it->second->religion.assign(shares, shares + RELIGION_COUNT);
+        it->second->sourceof = sourceof;
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // File layout.
 //
@@ -441,7 +476,7 @@ void loadVeterans(std::istream& in)
 //           char     gameVersion[]        BUNMEI::version, e.g. "v0.0.1"
 //       SAVEGAME DATA
 //           year, factions, diplomacy, cities, units, dependencies, technologies, unit status,
-//           disabled resources, veterans
+//           disabled resources, veterans, religions
 //
 // The payload is built in memory first so it can be hashed before a byte reaches the disk,
 // which is also why every writer here takes an ostream rather than an ofstream.
@@ -743,6 +778,7 @@ void savegame(const char* filename)
     saveUnitStatus(out);
     saveDisabledResources(out);
     saveVeterans(out);
+    saveReligions(out);
 
     // ---- general header, then the payload it describes -----------------------------------
     const std::string bytes = payload.str();

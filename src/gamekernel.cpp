@@ -244,6 +244,7 @@ void loadWorldModelling()
     loadUnitStatus(in);
     loadDisabledResources(in);
     loadVeterans(in);
+    loadReligions(in);
 
     //initUnits();
 
