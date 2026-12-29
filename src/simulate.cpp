@@ -82,6 +82,9 @@ void egyptians() {} void babylonians() {} void english() {}    void mongols() {}
 void russians() {}  void zulus() {}       void germans() {}    void french() {}
 void aztec() {}     void americans() {}   void indians() {}    void incan() {}
 void japanese() {}  void spanish() {}
+// -- One song per religion (religion.cpp) --------------------------------------------------
+void dingir() {}    void hinduism() {}    void buddhism() {}   void judaism() {}
+void christianity() {}  void islam() {}   void confucianism() {}
 void win() {}  void lose() {}  void sink() {}  void march() {}   // The combat sounds (engine.cpp:attack/captureCity).
 void built() {}     // The "city has built something" sound (engine.cpp:endOfYear).
 void discovery() {} // The "new technology" sound (engine.cpp:endOfYear).

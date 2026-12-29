@@ -47,6 +47,15 @@ void incan();
 void japanese();
 void spanish();
 
+// The songs of the religions (tools/religionsongs.cpp).
+void dingir();
+void hinduism();
+void buddhism();
+void judaism();
+void christianity();
+void islam();
+void confucianism();
+
 void peace();
 void war();
 

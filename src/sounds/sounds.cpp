@@ -48,8 +48,11 @@ void * sound_handler(void *arg)
     {
         if (newsound)
         {
-            playthissound_(soundelement.source, soundelement.soundname);
+            // @NOTE: Take the order before playing it: starting a sound is slow, and one asked for
+            //   meanwhile (a religion's song right after discovery()) must not be forgotten.
             newsound = false;
+            SoundOrder order = soundelement;
+            playthissound_(order.source, order.soundname);
         }
 
         usleep(100);
@@ -290,6 +293,41 @@ void japanese()
 void spanish()
 {
     playthissound(Vec3f(0,0,0), "sounds/spanish.wav");
+}
+
+void dingir()
+{
+    playthissound(Vec3f(0,0,0), "sounds/dingir.wav");
+}
+
+void hinduism()
+{
+    playthissound(Vec3f(0,0,0), "sounds/hinduism.wav");
+}
+
+void buddhism()
+{
+    playthissound(Vec3f(0,0,0), "sounds/buddhism.wav");
+}
+
+void judaism()
+{
+    playthissound(Vec3f(0,0,0), "sounds/judaism.wav");
+}
+
+void christianity()
+{
+    playthissound(Vec3f(0,0,0), "sounds/christianity.wav");
+}
+
+void islam()
+{
+    playthissound(Vec3f(0,0,0), "sounds/islam.wav");
+}
+
+void confucianism()
+{
+    playthissound(Vec3f(0,0,0), "sounds/confucianism.wav");
 }
 
 void peace()

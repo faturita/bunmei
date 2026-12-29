@@ -2,10 +2,10 @@
 //  bunmei
 //
 //  Religions (SPEC.md "Religion", religion.h). The Vikings have two cities, the Romans one.
-//    A: the SPEC table: technology, FIRST_* perk, an icon that exists. A new city has no religion
+//    A: the SPEC table: technology, FIRST_* perk, an icon and a song that exist. A new city has no religion
 //       and shows no icon.
 //    B: a discovery (/discover's order) founds the religion: the world perk, and all the people of
-//       ONE city of the Vikings, which the message names. The Romans discover it later: nothing changes.
+//       ONE city of the Vikings, which the message names, with its song (the Vikings are on screen). The Romans discover it later: nothing changes.
 //    C: the city is a random one: over many foundings each of the two gets some. A source is not
 //       picked while there is another city; with only sources left, one is replaced.
 //    D: a year of research (endOfYear()) founds one too, for the first one in the turn order; it
@@ -121,15 +121,15 @@ void TestCase_047::init()
 #define REQUIRE(cond, msg) if (!(cond)) { message = msg; isdone = true; return 0; }
 
 // @NOTE: A copy of SPEC.md's religion table. Edit both together.
-struct SpecRow { int type; const char *name; int tech, perk; };
+struct SpecRow { int type; const char *name; int tech, perk; const char *song; };
 static const std::vector<SpecRow> SPEC_RELIGIONS = {
-    { RELIGION_DINGIR,       "Dingir",       TECH_CEREMONIAL_BURIAL, FIRST_DINGIR },
-    { RELIGION_HINDUISM,     "Hinduism",     TECH_POLYTHEISM,        FIRST_HINDUISM },
-    { RELIGION_BUDDHISM,     "Buddhism",     TECH_MYSTICISM,         FIRST_BUDDHISM },
-    { RELIGION_JUDAISM,      "Judaism",      TECH_MONOTHEISM,        FIRST_JUDAISM },
-    { RELIGION_CHRISTIANITY, "Christianity", TECH_THEOLOGY,          FIRST_CHRISTIANITY },
-    { RELIGION_ISLAM,        "Islam",        TECH_MONARCHY,          FIRST_ISLAM },
-    { RELIGION_CONFUCIANISM, "Confucianism", TECH_CODE_OF_LAWS,      FIRST_CONFUCIANISM },
+    { RELIGION_DINGIR,       "Dingir",       TECH_CEREMONIAL_BURIAL, FIRST_DINGIR, "dingir" },
+    { RELIGION_HINDUISM,     "Hinduism",     TECH_POLYTHEISM,        FIRST_HINDUISM, "hinduism" },
+    { RELIGION_BUDDHISM,     "Buddhism",     TECH_MYSTICISM,         FIRST_BUDDHISM, "buddhism" },
+    { RELIGION_JUDAISM,      "Judaism",      TECH_MONOTHEISM,        FIRST_JUDAISM, "judaism" },
+    { RELIGION_CHRISTIANITY, "Christianity", TECH_THEOLOGY,          FIRST_CHRISTIANITY, "christianity" },
+    { RELIGION_ISLAM,        "Islam",        TECH_MONARCHY,          FIRST_ISLAM, "islam" },
+    { RELIGION_CONFUCIANISM, "Confucianism", TECH_CODE_OF_LAWS,      FIRST_CONFUCIANISM, "confucianism" },
 };
 
 static void discover(int faction, int tech)
@@ -140,6 +140,11 @@ static void discover(int faction, int tech)
     co.parameters.techid = tech;
     coordinator.push(co);
 }
+
+// The last sound asked for (sounds.cpp).
+struct SoundOrder { Vec3f source; char soundname[256]; };
+extern SoundOrder soundelement;
+extern bool mute;
 
 static bool is(float a, float b) { return fabsf(a - b) < 0.0001f; }
 
@@ -208,6 +213,7 @@ int TestCase_047::check(int tick)
     City *k = cities[kattegat], *b = cities[birka], *r = cities[roma];
     if (tick == 50)
     {
+        mute = true;        // Many foundings follow: the sounds are still asked for, but not played.
         // ---- A ----
         REQUIRE(SPEC_RELIGIONS.size() + 1 == RELIGION_COUNT && getReligion(RELIGION_NONE) == nullptr, "the religions are the SPEC ones");
         for (const SpecRow &row : SPEC_RELIGIONS)
@@ -215,9 +221,13 @@ int TestCase_047::check(int tick)
             const Religion *rel = getReligion(row.type);
             REQUIRE(rel && std::string(rel->name) == row.name && rel->techCode == row.tech && rel->perkCode == row.perk, "each religion has the SPEC name, technology and perk");
             REQUIRE(std::ifstream(rel->assetname).good(), "each religion has its icon");
+            rel->song();
+            REQUIRE(soundelement.soundname == "sounds/" + std::string(row.song) + ".wav" && std::ifstream(soundelement.soundname).good(), "each religion has its song");
             REQUIRE(!dee.verifyDep(worldContext(), row.perk), "nobody founded it yet");
         }
         REQUIRE(convex() && noReligion(k), "a new city has no religion");
+        strcpy(soundelement.soundname, "");
+        coordinator.v_f_id = vikings;
         discover(vikings, TECH_MYSTICISM);
     }
     if (tick == 60)
@@ -230,6 +240,7 @@ int TestCase_047::check(int tick)
         bool told = false;
         for (auto& m : messages) told |= m.msg == std::string("Buddhism has been founded in ") + source->name + ".";
         REQUIRE(told, "the message names the city");
+        REQUIRE(strcmp(soundelement.soundname, "sounds/buddhism.wav") == 0, "and its song plays");
         discover(romans, TECH_MYSTICISM);
     }
     if (tick == 70)
@@ -267,10 +278,10 @@ int TestCase_047::check(int tick)
             foundReligions(dee);
             REQUIRE(sourceOf(RELIGION_BUDDHISM) == buddhist && sourceOf(RELIGION_HINDUISM) == hindu, "believers alone do not make a source");
         }
-        dee.unregDep(worldContext(), FIRST_BUDDHISM);
+        dee.regDep(factionContext(vikings), TECH_THEOLOGY);
         foundReligions(dee);
-        City *last = sourceOf(RELIGION_BUDDHISM);
-        REQUIRE(last != nullptr && last->sourceof == RELIGION_BUDDHISM && convex(), "with only sources left, one is replaced");
+        City *last = sourceOf(RELIGION_CHRISTIANITY);
+        REQUIRE(last != nullptr && last->sourceof == RELIGION_CHRISTIANITY && convex(), "with only sources left, one is replaced");
 
         k->religion = { 0, 0, 0.5f, 0.3f, 0, 0, 0.2f, 0 };
         b->religion = { 0, 0.2f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.3f };
@@ -314,11 +325,15 @@ int TestCase_047::check(int tick)
         REQUIRE(noReligion(late), "a city founded later has no religion");
         r->faction = vikings;                       // The Romans are left without cities...
         dee.regDep(factionContext(romans), TECH_MONARCHY);
+        coordinator.v_f_id = vikings;
+        strcpy(soundelement.soundname, "");
         foundReligions(dee);
         REQUIRE(!dee.verifyDep(worldContext(), FIRST_ISLAM), "without cities there is nowhere to found Islam");
         r->faction = romans;
         foundReligions(dee);
         REQUIRE(dee.verifyDep(worldContext(), FIRST_ISLAM) && sourceOf(RELIGION_ISLAM) == r, "with one they found it");
+
+        REQUIRE(strlen(soundelement.soundname) == 0, "a religion of a faction that is not on screen is silent");
 
         // ---- F ----
         k->religion = { 0.1f, 0, 0.4f, 0.3f, 0, 0, 0.2f, 0 };

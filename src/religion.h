@@ -26,6 +26,7 @@ struct Religion
     int techCode;           // The first civilization to know this TECH_* founds it (codes.h)
     int perkCode;           // The FIRST_* registered for the world once it is founded (codes.h)
     const char* assetname;  // The icon on the city screen
+    void (*song)();         // Played when it is founded (sounds.cpp)
 };
 
 // nullptr when type is not a religion.
