@@ -74,6 +74,10 @@ City::City(Map *mn, int pfaction, int pid, int platitude, int plongitude)
         resources[ALL_MFG_GOODS[i]] = 0;
     }
 
+    // The buildings may use every resource until the player says otherwise.
+    for (auto& [r_id, amount] : resources)
+        useresource[r_id] = true;
+
     isCapital = false;
     pop = 1;
     hc = CITY_BASE_HEADCOUNT;

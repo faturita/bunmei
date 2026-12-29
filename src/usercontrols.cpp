@@ -761,7 +761,9 @@ void processMouse(int button, int state, int mods, int x, int y)
                         coordinate c((int)floorf((dy+8)/16), (int)floorf((dx+8)/16));
                         coordinate c2((int)floorf((dy+4)/8), (int)floorf((dx+4)/8));
                         printf("Location on the World Map (Lat,Lon)= (%d,%d)\n",c.lat,c.lon);
-                        clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon);
+                        // The production arrows are 7 px icons, finer than both grids.
+                        if (!clickOnProductionArrow(cityIt->second, dx, dy))
+                            clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon);
                     }
                 }
             }

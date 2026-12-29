@@ -181,7 +181,11 @@ enum class Command {
     // A Worker cleans its tile (Swamp/Jungle -> Grassland, Forest -> Plains): BuildCleanOrder
     // puts it to work, BuildClean (pushed by processWork(), tile coordinates) changes the bioma.
     BuildCleanOrder=47,
-    BuildClean=48
+    BuildClean=48,
+    // Lets city parameters.cityid (of parameters.factionid) use resource parameters.resourceid,
+    // to manufacture goods and to make LUXURY, or not: parameters.enabled. Pushed by the arrows
+    // of the city screen's "City Production" box.
+    SetResourceUsageOrder=49
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -246,7 +250,7 @@ struct commandparameters
     // A GovernmentType (government.h) -- SetGovernmentOrder.
     int governmentid = 0;
 
-    // On/off -- SetAutoPlayerOrder.
+    // On/off -- SetAutoPlayerOrder, SetResourceUsageOrder.
     bool enabled = false;
 
     // DEP_SCOPE_* above, and the codes.h code to register -- RegisterDependencyOrder.

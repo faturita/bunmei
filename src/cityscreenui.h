@@ -9,6 +9,37 @@ class Unit;
 
 void drawCityScreen(int centerlatitude, int centerlongitude, City *city);
 void clickOnCityScreen(int lat, int lon, int lat2, int lon2);
+
+// One manufacturing row of the "City Production" box: inputs, arrow, output. x,y are pixels from
+// the centre of the city's tile. Shared by drawCityScreen and clickOnProductionArrow.
+struct ManufactureRow
+{
+    class Building* building;
+    int mfg_id;                 // what it makes (a commodity for the Stable)
+    std::vector<int> inputs;    // buildingInputs(), with its `enough` and `disabled`
+    bool enough;
+    bool disabled;
+    int y;                      // centre of the row
+    int arrowx;                 // centre of the arrow
+};
+std::vector<ManufactureRow> getManufactureRows(City* city);
+
+// The right part of the same box: one row per ALL_LUXURY_RESOURCES, resource, arrow, LUXURY.
+struct LuxuryRow
+{
+    int r_id;
+    bool enough;                // luxuryResourceAvailable()
+    bool disabled;              // the city may not use it (City::useresource)
+    int y;                      // centre of the row
+    int arrowx;                 // centre of the arrow
+};
+std::vector<LuxuryRow> getLuxuryRows(City* city);
+
+// A click dx,dy pixels from the centre of the city's tile. On a row's arrow: stops the city
+// from using the inputs shown, or allows all the row's inputs again if the arrow is grey.
+// False if there is no arrow there.
+bool clickOnProductionArrow(City* city, float dx, float dy);
+
 // A city screen is entered: its Change list starts closed, as it was never opened for this city.
 void enterCityScreen();
 

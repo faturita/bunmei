@@ -133,6 +133,7 @@
 #define HALF_POPULATION_CODE_1  0x03    // Food required to grow halved (Granary)
 #define TRADE_SURPLUS_CODE      0x04    // Trade output +100%
 #define GOLD_SURPLUS_CODE       0x05    // Gold production per turn +20%
+#define VETERAN_RIDER           0x09    // Riders (RIDERS, Unit.h) created in the city: attack +50% (Stable)
 #define STORAGE_EXPANSION_1     0x0a    // Storage of each resource 300 -> 600
 #define STORAGE_EXPANSION_2     0x0b    // Storage of each resource 600 -> 900 (the limit)
 #define SCIENCE_SURPLUS_CODE    0x0c    // Science output x2

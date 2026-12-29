@@ -146,6 +146,9 @@ const int ALL_COMMODITIES_AND_MFGGOODS[] = {
     rum, cigars, tools, guns, textiles, steel, automobiles, plastics, pharmaceuticals, electronics, robotics
 };
 
+// What a city can convert into LUXURY (SPEC.md "Luxury" section), see engine.cpp:produceLuxury().
+const int ALL_LUXURY_RESOURCES[] = {silver, gems, silk, spices, wine, textiles, rum, cigars};
+
 // Display name of a commodity or mfg good (README.md spelling), e.g. for the market screen.
 inline const char* resourceName(int id)
 {

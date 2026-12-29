@@ -305,7 +305,7 @@ Units should strip population from their city, and they could rejoin the city ba
 | HALF_POPULATION_CODE          | 0x03         |  The amount of food required for population growth is reduced by half.|
 | TRADE_SURPLUS_CODE            | 0x04         |  Trade output in the city increases by 100%.|
 | GOLD_SURPLUS_CODE.            | 0x05         |  Gold production per turn increase 20%.|
-| VETERAN_RIDER                 | 0x09         |  Horseman, Horsemanarcher have attack increased by 50%. |
+| VETERAN_RIDER                 | 0x09         |  Horseman, Horsemanarcher, Cavalry = RIDERS set, have attack increased by 50%. |
 | STORAGE_EXPANSION_1           | 0x0a         |  Storage of each resource in the city increases from 300 to 600.|
 | STORAGE_EXPANSION_2           | 0x0b         |  Storage of each resource in the city increases a further 300, from 600 to 900 (the limit).|
 | SCIENCE_SURPLUS_CODE          | 0x0c         |  Duplicates science output in the city.|
@@ -411,6 +411,7 @@ Some buildings take commodities and convert them into manufactured goods.  These
 
 | Mfg Good (output) | Scientific Advancement | Building | Input materials |
 |---|---|---|---|
+| Horses     | Horseback Riding  | Stable | Horses |
 | Cigars     | Charters          | Rolling House | Tobacco |
 | Rum        | Ship Building     | Processing Plant | Sugar |
 | Textiles   | Steam Power       | Textile Mill | Cotton / Furs |
@@ -423,9 +424,9 @@ Some buildings take commodities and convert them into manufactured goods.  These
 | Electronics | Electronics      | Semiconductor Fab | Aluminium / Litium / Silver|
 | Robots |  Robotics           | Gigafactory  | Electronics + Steel |
 
-- Cigars: Tabacco is used to make Cigars.  @TODO Cigars can be converted in a city into 'Luxury'.
-- Rum: Sugar is used to make Rum.  @TODO Rum can be converted in a city into 'Luxury'.
-- Textiles: Sugar is used to make Rum.  @TODO Rum can be converted in a city into 'Luxury'.
+- Cigars: Tabacco is used to make Cigars.  Cigars can be converted in a city into 'Luxury'.
+- Rum: Sugar is used to make Rum.  Rum can be converted in a city into 'Luxury'.
+- Textiles: Cotton and Furs are used to make Textiles.  Textiles can be converted into a 'Luxury'.
 - Tools: Tools are a key mfg good.  They can be produced from either Iron or Copper.  Tools are required for buildings and some units.  They can also be converted into Guns
 - Guns: Allow to produce gunpowder units.  Tools and Gunpowder, produces Guns.  Fired-arm units require Guns.
 - Steel: Allow to produce armored units and advanced ships.  Produced from Tools.
@@ -438,6 +439,10 @@ Some buildings take commodities and convert them into manufactured goods.  These
 So the idea is that those who succeed are able to create the complex supply chains that in the end allow to create better armies.
 
 This will probably lead to the next level which is services.
+
+## Luxury
+
+Silver, Gems, Silk, Species, Wine, Textiles, Rum, Cigars:  all of them can be converted in a city into Luxury.
 
 ## Trade
 

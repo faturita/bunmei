@@ -2,11 +2,11 @@
 //  bunmei
 //
 //  The manufacturing buildings (README.md Cities table + Manufactured goods table), plus the
-//  Warehouse, Depot, Forge and Aqueduct rows.
+//  Warehouse, Depot, Forge, Aqueduct and Stable rows.
 //  One Viking city on a grassland island.
 //    A: every row of the README copy below matches its factory (id, name, tech, city perk,
 //       shields, tools) and its building (subtype, asset, inputs, either-of inputs, output).
-//    B: each building, given its inputs, makes 1 of its output in operateCityBuildings().
+//    B: each building, given its inputs, makes 1 of its output (a Stable 2) in operateCityBuildings().
 //    C: with Feudalism and Ship Building a city can build a Forge but not a Factory; once the
 //       Forge stands (SHIELD_SURPLUS_CODE) the Factory is buildable.
 //    D: with the Forge a year adds 50% more shields (endOfYear()).
@@ -58,12 +58,14 @@ struct ReadmeBuilding
     std::vector<int> required, alternatives;
     int output;     // -1: makes nothing
     int perk;       // -1: produces no perk
+    int made = 1;   // how many of its output a turn
 };
 
 static const std::vector<ReadmeBuilding> README_BUILDINGS = {
     { BUILDABLE_WAREHOUSE,        BUILDING_WAREHOUSE,        "Warehouse",         "warehouse",        TECH_POTTERY,       -1,                  100, 0,   {},                    {},                           -1,              STORAGE_EXPANSION_1 },
     { BUILDABLE_DEPOT,            BUILDING_DEPOT,            "Depot",             "depot",            TECH_POTTERY,       STORAGE_EXPANSION_1, 100, 100, {},                    {},                           -1,              STORAGE_EXPANSION_2 },
     { BUILDABLE_AQUEDUCT,         BUILDING_AQUEDUCT,         "Aqueduct",          "aqueduct",         TECH_CONSTRUCTION,  -1,                  200, 0,   {},                    {},                           -1,              CITY_TILE_IRRIGATION },
+    { BUILDABLE_STABLE,           BUILDING_STABLE,           "Stable",            "stable",           TECH_HORSEBACK_RIDING, -1,               60,  0,   {horses},              {},                           horses,          VETERAN_RIDER, 2 },
     { BUILDABLE_FORGE,            BUILDING_FORGE,            "Forge",             "forge",            TECH_FEUDALISM,     -1,                  100, 0,   {},                    {},                           -1,              SHIELD_SURPLUS_CODE },
     { BUILDABLE_FACTORY,          BUILDING_FACTORY,          "Factory",           "factory",          TECH_SHIP_BUILDING, SHIELD_SURPLUS_CODE, 200, 0,   {},                    {iron, copper},               tools,           -1 },
     { BUILDABLE_ROLLINGHOUSE,     BUILDING_ROLLINGHOUSE,     "Rolling House",     "rollinghouse",     TECH_CHARTERS,      -1,                  100, 0,   {tobacco},             {},                           cigars,          -1 },
@@ -206,8 +208,10 @@ int TestCase_033::check(int tick)
                 c->buildings.clear();
                 c->buildings.push_back(b);
                 operateCityBuildings(c);
-                REQUIRE(c->resources[r.output] == 1, "the building makes 1 of its output");
-                for (int id : r.required) REQUIRE(c->resources[id] == 2, "the building uses 1 of each required input");
+                // The Stable's output is also its input: 3 horses - 1 + 2.
+                bool same = std::find(r.required.begin(), r.required.end(), r.output) != r.required.end();
+                REQUIRE(c->resources[r.output] == (same ? 2 : 0) + r.made, "the building makes its amount of output");
+                for (int id : r.required) if (id != r.output) REQUIRE(c->resources[id] == 2, "the building uses 1 of each required input");
                 if (!r.alternatives.empty()) REQUIRE(c->resources[r.alternatives.back()] == 2, "the building uses 1 of the alternative in stock");
             }
             c->buildings.clear();

@@ -86,6 +86,7 @@
 #include "buildings/Supermarket.h"
 #include "buildings/Hospital.h"
 #include "buildings/Aqueduct.h"
+#include "buildings/Stable.h"
 #include "resources.h"
 #include "math/yamathutil.h"
 #include "tiles.h"
@@ -525,7 +526,8 @@ int cityTradeConversionRate(City* city, int r_id)
 // See engine.h.
 int cityProductionRate(City* city, int r_id)
 {
-    return city->getProductionRate(r_id) + cityTradeConversionRate(city, r_id) + cityPerkProductionBonus(city, r_id);
+    return city->getProductionRate(r_id) + cityTradeConversionRate(city, r_id) + cityPerkProductionBonus(city, r_id)
+         + (r_id == LUXURY ? cityLuxuryConversionRate(city) : 0);
 }
 
 int getNextUnitId()
@@ -687,6 +689,9 @@ void endOfYear()
         // Production from building and costs deductions.
         operateCityBuildings(c);
 
+        // After the buildings: what they made this year counts, and they come first for a shared input.
+        produceLuxury(c);
+
         // @NOTE: c->coresources[COINS] can be negative.
 
         // @NOTE: Pay salaries to units
@@ -738,6 +743,11 @@ void endOfYear()
                     unit->id = getNextUnitId();
                     unit->faction = c->faction;
                     unit->availablemoves = unit->getUnitMoves();
+
+                    if (RIDERS.count(unit->getSubType()) && dee.verifyDep(cityContext(c->id), VETERAN_RIDER))
+                    {
+                        unit->veteranRider();
+                    }
 
                     if (dee.verifyDep(cityContext(c->id), VETERAN_CODE))  // Set the code name as something that depends on the feature
                     {
@@ -2053,6 +2063,19 @@ void processCommandOrders()
             cityIt->second->deAssignWorkingTile();
         continue;
     }
+    if (co.command == Command::SetResourceUsageOrder)
+    {
+        // Addresses a CITY (parameters.cityid) -- before the unit guard. Only its own faction,
+        // and only a resource the city knows (find: [] would insert the unknown id).
+        auto cityIt = cities.find(co.parameters.cityid);
+        if (cityIt != cities.end() && cityIt->second->faction == co.parameters.factionid)
+        {
+            auto use = cityIt->second->useresource.find(co.parameters.resourceid);
+            if (use != cityIt->second->useresource.end())
+                use->second = co.parameters.enabled;
+        }
+        continue;
+    }
     if (co.command == Command::ChangeProductionOrder)
     {
         // Addresses a CITY (parameters.cityid), not the active unit -- before the unit guard.
@@ -3109,7 +3132,8 @@ static std::unordered_map<int, BuildableFactory*>& buildableRegistry()
             new RollingHouseFactory(), new ProcessingPlantFactory(), new TextileMillFactory(),
             new SteelworksFactory(),  new AssemblyPlantFactory(), new OilRefineryFactory(),
             new PharmaFactory(),      new SemiconductorFabFactory(), new GigafactoryFactory(),
-            new SupermarketFactory(), new HospitalFactory(),   new AqueductFactory()
+            new SupermarketFactory(), new HospitalFactory(),   new AqueductFactory(),
+            new StableFactory()
         };
 
         for (BuildableFactory* bf : all)
@@ -3181,10 +3205,11 @@ void populateCityBuildables(City* city)
 
 }
 
-std::vector<int> buildingInputs(City* c, Building* building, bool& enough)
+std::vector<int> buildingInputs(City* c, Building* building, bool& enough, bool* disabled)
 {
     std::vector<int> chosen;
     std::vector<int> alternatives = building->getAlternativeInputs();
+    bool off = false;       // An input the player does not let the buildings use.
     enough = true;
 
     // @NOTE: Inputs are commodities or mfg goods (an Armory turns tools into guns).
@@ -3198,10 +3223,12 @@ std::vector<int> buildingInputs(City* c, Building* building, bool& enough)
         if (cr <= 0) continue;
         if (std::find(alternatives.begin(), alternatives.end(), r_id) != alternatives.end()) continue;
         if (c->resources[r_id] < cr) enough = false;
+        if (!c->useresource[r_id]) off = true;
         chosen.push_back(r_id);
     }
 
-    // Either-of inputs: the first one in stock, or the first one listed when none is.
+    // Either-of inputs: the first usable one in stock. When none is, the first one the player
+    // disabled (that is why the building is stopped), or else the first one listed.
     if (!alternatives.empty())
     {
         int pick = -1;
@@ -3209,11 +3236,20 @@ std::vector<int> buildingInputs(City* c, Building* building, bool& enough)
         {
             // @NOTE: An alternative without a consumption rate is a typo in the building.
             assert(building->getConsumptionRate(r_id) > 0);
-            if (c->resources[r_id] >= building->getConsumptionRate(r_id)) { pick = r_id; break; }
+            if (c->useresource[r_id] && c->resources[r_id] >= building->getConsumptionRate(r_id)) { pick = r_id; break; }
         }
-        if (pick == -1) { enough = false; pick = alternatives[0]; }
+        if (pick == -1)
+        {
+            enough = false;
+            pick = alternatives[0];
+            for (int r_id : alternatives)
+                if (!c->useresource[r_id]) { pick = r_id; off = true; break; }
+        }
         chosen.push_back(pick);
     }
+
+    if (off) enough = false;
+    if (disabled != nullptr) *disabled = off;
     return chosen;
 }
 
@@ -3232,8 +3268,12 @@ void operateCityBuildings(City* c)
         }
 
 
-        bool enoughResources = true;
-        std::vector<int> consumedResources = buildingInputs(c, building, enoughResources);
+        bool enoughResources = true, disabled = false;
+        std::vector<int> consumedResources = buildingInputs(c, building, enoughResources, &disabled);
+
+        // Stopped by the player: not a shortage, so there is nothing to report every year.
+        if (disabled)
+            continue;
 
         if (!enoughResources)
         {
@@ -3242,8 +3282,9 @@ void operateCityBuildings(City* c)
         }
 
         // Output is gated on the PRODUCTION rate (getConsumptionRate is 0 for a building's
-        // outputs -- a Factory consumes iron, produces tools).
-        for (int r_id : ALL_MFG_GOODS)
+        // outputs -- a Factory consumes iron, produces tools). An output can be a commodity too:
+        // a Stable makes horses.
+        for (int r_id : ALL_COMMODITIES_AND_MFGGOODS)
         {
             int pr = building->getProductionRate(r_id);
             if (pr > 0)
@@ -3253,6 +3294,40 @@ void operateCityBuildings(City* c)
         for (int r_id : consumedResources)
             c->resources[r_id] -= building->getConsumptionRate(r_id);
     }
+}
+
+void produceLuxury(City* c)
+{
+    for (int r_id : ALL_LUXURY_RESOURCES)
+        if (c->useresource[r_id] && c->resources[r_id] > 0)
+        {
+            c->resources[r_id]--;
+            c->resources[LUXURY]++;
+        }
+}
+
+bool luxuryResourceAvailable(City* c, int r_id)
+{
+    int amount = c->resources[r_id] + c->getCommodityProductionRate(r_id);
+    for (Building* building : c->buildings)
+    {
+        bool enough;
+        std::vector<int> inputs = buildingInputs(c, building, enough);
+        if (!enough) continue;
+        amount += building->getProductionRate(r_id);
+        if (std::find(inputs.begin(), inputs.end(), r_id) != inputs.end())
+            amount -= building->getConsumptionRate(r_id);
+    }
+    return amount > 0;
+}
+
+int cityLuxuryConversionRate(City* c)
+{
+    int rate = 0;
+    for (int r_id : ALL_LUXURY_RESOURCES)
+        if (c->useresource[r_id] && luxuryResourceAvailable(c, r_id))
+            rate++;
+    return rate;
 }
 
 void reSetCities()

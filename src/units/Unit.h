@@ -2,6 +2,7 @@
 #define UNIT_H
 
 #include <iostream>
+#include <set>
 #include <string.h>
 #include <unordered_map>
 #include <vector>
@@ -60,6 +61,13 @@ enum UNIT_SUBTYPE
     UNIT_IMPI = 39
 };
 
+// What the perks add, as a share of the unit's own attack/defense (SPEC.md city perks). They add up.
+#define VETERAN_BONUS       1.0f
+#define VETERAN_RIDER_BONUS 0.5f
+
+// The units that ride: the Stable's VETERAN_RIDER makes them attack better. Add new riders here.
+const std::set<int> RIDERS = { UNIT_HORSEMAN, UNIT_HORSEARCHER, UNIT_CAVALRY };
+
 class Unit : public Buildable
 {
     protected:
@@ -75,6 +83,10 @@ class Unit : public Buildable
         float aw = 1.0;
         float dw = 1.0;
         float utw = 1.0;
+
+        // Perks of the city that built it, applied by getAttack()/getDefense(). Saved with the unit.
+        bool bVeteran = false;
+        bool bVeteranRider = false;
 
         int oldlatitude;
         int oldlongitude;
@@ -161,7 +173,10 @@ class Unit : public Buildable
 
     float getAttack();
     float getDefense();
-    void veteran();
+    void veteran();             // VETERAN_CODE (Barracks): attack and defense +VETERAN_BONUS
+    bool isVeteran();
+    void veteranRider();        // VETERAN_RIDER (Stable): attack +VETERAN_RIDER_BONUS
+    bool isVeteranRider();
 
     bool movementCompleted();
 

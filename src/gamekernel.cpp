@@ -242,6 +242,8 @@ void loadWorldModelling()
 
     // Last: unit status and cargo name the units they belong to, so every unit must exist.
     loadUnitStatus(in);
+    loadDisabledResources(in);
+    loadVeterans(in);
 
     //initUnits();
 

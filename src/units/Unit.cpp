@@ -183,12 +183,12 @@ coordinate Unit::getCoordinate()
 
 float Unit::getAttack()
 {
-    return aw;
+    return aw * (1.0f + (bVeteran ? VETERAN_BONUS : 0.0f) + (bVeteranRider ? VETERAN_RIDER_BONUS : 0.0f));
 }
 
 float Unit::getDefense()
 {
-    return dw;
+    return dw * (1.0f + (bVeteran ? VETERAN_BONUS : 0.0f));
 }
 
 void Unit::update(int newlat, int newlon)
@@ -429,9 +429,24 @@ void Unit::veteran()
     e[3] += 0.1;
     e[4] += 0.1;
 
-    aw += 1.0;
-    dw += 1.0;
     utw += 1.0;
+
+    bVeteran = true;
+}
+
+bool Unit::isVeteran()
+{
+    return bVeteran;
+}
+
+void Unit::veteranRider()
+{
+    bVeteranRider = true;
+}
+
+bool Unit::isVeteranRider()
+{
+    return bVeteranRider;
 }
 
 int Unit::getId()

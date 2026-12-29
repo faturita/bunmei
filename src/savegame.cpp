@@ -81,6 +81,7 @@
 #include "buildings/Supermarket.h"
 #include "buildings/Hospital.h"
 #include "buildings/Aqueduct.h"
+#include "buildings/Stable.h"
 #include "buildings/Depot.h"
 #include "buildings/Warehouse.h"
 
@@ -350,6 +351,81 @@ static void saveUnitStatus(std::ostream& out)
     }
 }
 
+// The resources each city does not let its buildings use, as (city id, resource id) pairs.
+static void saveDisabledResources(std::ostream& out)
+{
+    std::vector<std::pair<int,int>> disabled;
+    for (auto& [cid, c] : cities)
+        for (auto& [r_id, use] : c->useresource)
+            if (!use) disabled.push_back({cid, r_id});
+
+    size_t count = disabled.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (auto& [cid, r_id] : disabled)
+    {
+        out.write(reinterpret_cast<const char*>(&cid), sizeof(cid));
+        out.write(reinterpret_cast<const char*>(&r_id), sizeof(r_id));
+    }
+}
+
+void loadDisabledResources(std::istream& in)
+{
+    size_t count = 0;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!in) return;            // Written before this block existed: everything is usable.
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        int cid = 0, r_id = 0;
+        in.read(reinterpret_cast<char*>(&cid), sizeof(cid));
+        in.read(reinterpret_cast<char*>(&r_id), sizeof(r_id));
+        if (!in) return;
+
+        auto it = cities.find(cid);
+        if (it != cities.end()) it->second->useresource[r_id] = false;
+    }
+}
+
+// The units built with a Barracks and/or a Stable, as (unit id, veteran, rider) records.
+static void saveVeterans(std::ostream& out)
+{
+    std::vector<Unit*> veterans;
+    for (auto& [id, u] : units)
+        if (u->isVeteran() || u->isVeteranRider()) veterans.push_back(u);
+
+    size_t count = veterans.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (Unit* u : veterans)
+    {
+        char veteran = u->isVeteran(), rider = u->isVeteranRider();
+        out.write(reinterpret_cast<const char*>(&u->id), sizeof(u->id));
+        out.write(&veteran, sizeof(veteran));
+        out.write(&rider, sizeof(rider));
+    }
+}
+
+void loadVeterans(std::istream& in)
+{
+    size_t count = 0;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!in) return;            // Written before this block existed: nobody has a bonus.
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        int id = 0;
+        char veteran = 0, rider = 0;
+        in.read(reinterpret_cast<char*>(&id), sizeof(id));
+        in.read(&veteran, sizeof(veteran));
+        in.read(&rider, sizeof(rider));
+        if (!in) return;
+
+        auto it = units.find(id);
+        if (it == units.end()) continue;
+        if (veteran) it->second->veteran();
+        if (rider)   it->second->veteranRider();
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // File layout.
 //
@@ -364,7 +440,8 @@ static void saveUnitStatus(std::ostream& out)
 //           uint32   gameVersionLength
 //           char     gameVersion[]        BUNMEI::version, e.g. "v0.0.1"
 //       SAVEGAME DATA
-//           year, factions, diplomacy, cities, units, dependencies, technologies, unit status
+//           year, factions, diplomacy, cities, units, dependencies, technologies, unit status,
+//           disabled resources, veterans
 //
 // The payload is built in memory first so it can be hashed before a byte reaches the disk,
 // which is also why every writer here takes an ostream rather than an ofstream.
@@ -664,6 +741,8 @@ void savegame(const char* filename)
     saveDependencies(out);
     saveTechnologies(out);
     saveUnitStatus(out);
+    saveDisabledResources(out);
+    saveVeterans(out);
 
     // ---- general header, then the payload it describes -----------------------------------
     const std::string bytes = payload.str();
@@ -852,6 +931,9 @@ void loadCities(std::istream& in)
                 break;
                 case BUILDING_AQUEDUCT:
                 building = new Aqueduct();
+                break;
+                case BUILDING_STABLE:
+                building = new Stable();
                 break;
                 case BUILDING_DEPOT:
                 building = new Depot();

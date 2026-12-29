@@ -158,6 +158,107 @@ void enterCityScreen()
     selectionOffset = 0;
 }
 
+// "City Production" box, pixels from the centre of the city's tile: rows start a half-tile
+// inside the box's left border, one every 7 px.
+#define PRODUCTION_ROW_LEFT ((-3)*16 + 8)
+#define PRODUCTION_ROW_TOP  ((-7)*16 - 4)
+// The luxury rows: three icons, right part of the box.
+#define LUXURY_ROW_LEFT     (3*16 - 25)
+
+std::vector<ManufactureRow> getManufactureRows(City* city)
+{
+    std::vector<ManufactureRow> rows;
+
+    // The gathered commodities come first, one row each.
+    int i = 0;
+    for (int commodity_id : ALL_COMMODITIES)
+        if (city->getCommodityProductionRate(commodity_id) > 0) i++;
+
+    for (Building* b : city->buildings)
+        for (int mfg_id : ALL_COMMODITIES_AND_MFGGOODS)     // a Stable makes a commodity, horses
+        {
+            if (b->getProductionRate(mfg_id) <= 0) continue;
+
+            ManufactureRow row;
+            row.building = b;
+            row.mfg_id = mfg_id;
+            row.inputs = buildingInputs(city, b, row.enough, &row.disabled);
+            row.y = PRODUCTION_ROW_TOP + 7*i;
+            row.arrowx = PRODUCTION_ROW_LEFT;
+            for (int r_id : row.inputs)
+                row.arrowx += 7*b->getConsumptionRate(r_id);
+            rows.push_back(row);
+            i++;
+        }
+    return rows;
+}
+
+std::vector<LuxuryRow> getLuxuryRows(City* city)
+{
+    std::vector<LuxuryRow> rows;
+    int i = 0;
+    for (int r_id : ALL_LUXURY_RESOURCES)
+        rows.push_back({r_id, luxuryResourceAvailable(city, r_id), !city->useresource[r_id],
+                        PRODUCTION_ROW_TOP + 7*(i++), LUXURY_ROW_LEFT + 7});
+    return rows;
+}
+
+static void placeArrow(int x, int y, bool enough, bool disabled)
+{
+    const char* asset =
+           disabled ? "assets/assets/city/slashdisabled.png"
+         : enough   ? "assets/assets/city/slashok.png"
+                    : "assets/assets/city/slashnook.png";
+    // @NOTE: slashok.png's green is the key green that sprites swap for a colour: swap it for itself.
+    placeOnMap(x, y, 7, 7, asset, 96, 224, 100);
+}
+
+// The arrows are 7x7 icons.
+static bool onArrow(int arrowx, int arrowy, float dx, float dy)
+{
+    return fabsf(dx - arrowx) <= 3.5f && fabsf(dy - arrowy) <= 3.5f;
+}
+
+static void pushResourceUsage(City* city, int r_id, bool enabled)
+{
+    CommandOrder co;
+    co.command = Command::SetResourceUsageOrder;
+    co.parameters.cityid = city->id;
+    co.parameters.factionid = city->faction;
+    co.parameters.resourceid = r_id;
+    co.parameters.enabled = enabled;
+    coordinator.push(co);
+}
+
+bool clickOnProductionArrow(City* city, float dx, float dy)
+{
+    for (const LuxuryRow& row : getLuxuryRows(city))
+        if (onArrow(row.arrowx, row.y, dx, dy))
+        {
+            pushResourceUsage(city, row.r_id, row.disabled);
+            return true;
+        }
+
+    for (const ManufactureRow& row : getManufactureRows(city))
+    {
+        if (!onArrow(row.arrowx, row.y, dx, dy)) continue;
+
+        // Grey: allow every input of the building again. Otherwise: stop using the ones shown.
+        std::vector<int> changed = row.inputs;
+        if (row.disabled)
+        {
+            changed.clear();
+            for (int r_id : ALL_COMMODITIES_AND_MFGGOODS)
+                if (row.building->getConsumptionRate(r_id) > 0) changed.push_back(r_id);
+        }
+
+        for (int r_id : changed)
+            pushResourceUsage(city, r_id, row.disabled);
+        return true;
+    }
+    return false;
+}
+
 void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
 {
     printf("Click on City Screen %d,%d - %d, %d\n",lat,lon, lat2, lon2);
@@ -715,15 +816,16 @@ void drawCityScreen(int cla, int clo, City *city)
         //      (getCommodityProductionRate > 0).
         //   2. mfg goods MANUFACTURED this turn by the city's buildings: drawn as
         //      "<consumed commodity icons> <slash icon> <produced mfg good icons>", where the
-        //      slash icon is slashok.png when the city stocks every input this turn and
-        //      slashnook.png when it is short one (nothing is produced then -- the same
-        //      `enough` test engine.cpp operateCityBuildings() gates production on).
+        //      slash icon (an arrow) is slashok.png when the city stocks every input this turn,
+        //      slashnook.png when it is short one and slashdisabled.png when the player stopped
+        //      it by clicking on the arrow (the same buildingInputs() test engine.cpp
+        //      operateCityBuildings() gates production on). See getManufactureRows().
+        // On the right part of the box, the resources converted into LUXURY, with the same
+        // arrows. See getLuxuryRows().
         placeWord(clo + (-3),cla + (-8),4,8,"City Production");
         drawBoundingBox(clo,cla,-3,-8,3,-4);
 
-        // Row icons start a half-tile inside the box's left border (was -4, which drew them
-        // on top of the border tile).
-        const int rowLeftPx = (clo + (-3))*16 + 8;
+        const int rowLeftPx = clo*16 + PRODUCTION_ROW_LEFT;
 
         int i=0;
         for (int commodity_id : ALL_COMMODITIES)
@@ -731,45 +833,36 @@ void drawCityScreen(int cla, int clo, City *city)
             int rate = city->getCommodityProductionRate(commodity_id);
             if (rate<=0) continue;
 
-            int colsepar = clipInt( floor(7*(16.0/rate)),1,7);
+            int colsepar = clipInt( floor(7*(8.0/rate)),1,7);     // the left part of the box
             for(int j=0;j<rate;j++)
             {
-                place(rowLeftPx+colsepar*j  ,(cla + (-7))*16-4+7*(i)  ,7,7,tiles[commodity_id].c_str());
+                place(rowLeftPx+colsepar*j  ,cla*16 + PRODUCTION_ROW_TOP+7*(i)  ,7,7,tiles[commodity_id].c_str());
             }
             i++;
         }
 
-        for (Building* b : city->buildings)
+        for (const ManufactureRow& row : getManufactureRows(city))
         {
-            for (int mfg_id : ALL_MFG_GOODS)
-            {
-                int prate = b->getProductionRate(mfg_id);
-                if (prate<=0) continue;
+            int rowY = cla*16 + row.y;
+            int x = rowLeftPx;
 
-                int rowY = (cla + (-7))*16-4+7*(i);
-                int x = rowLeftPx;
+            // Consumed commodities, one icon per unit of consumption rate.
+            for (int cmd_id : row.inputs)
+                for (int j=0;j<row.building->getConsumptionRate(cmd_id);j++, x+=7)
+                    place(x  ,rowY  ,7,7,tiles[cmd_id].c_str());
 
-                // Consumed commodities, one icon per unit of consumption rate. `enough` is
-                // the same check operateCityBuildings() gates production on.
-                bool enough = true;
-                for (int cmd_id : buildingInputs(city, b, enough))
-                {
-                    int crate = b->getConsumptionRate(cmd_id);
-                    for (int j=0;j<crate;j++, x+=7)
-                        place(x  ,rowY  ,7,7,tiles[cmd_id].c_str());
-                }
+            placeArrow(clo*16 + row.arrowx  ,rowY  ,row.enough, row.disabled);
+            x += 7;
 
-                // The "/" divider icon: slashok when every input is covered, slashnook on a
-                // shortage (the same `enough` test operateCityBuildings() gates production on).
-                place(x  ,rowY  ,7,7, enough ? "assets/assets/city/slashok.png"
-                                             : "assets/assets/city/slashnook.png");
-                x += 7;
+            for (int j=0;j<row.building->getProductionRate(row.mfg_id);j++, x+=7)
+                place(x  ,rowY  ,7,7,tiles[row.mfg_id].c_str());
+        }
 
-                for (int j=0;j<prate;j++, x+=7)
-                    place(x  ,rowY  ,7,7,tiles[mfg_id].c_str());
-
-                i++;
-            }
+        for (const LuxuryRow& row : getLuxuryRows(city))
+        {
+            place(clo*16 + LUXURY_ROW_LEFT  ,cla*16 + row.y  ,7,7,tiles[row.r_id].c_str());
+            placeArrow(clo*16 + row.arrowx  ,cla*16 + row.y  ,row.enough, row.disabled);
+            place(clo*16 + row.arrowx + 7   ,cla*16 + row.y  ,7,7,coreresources[LUXURY].c_str());
         }
     }
 

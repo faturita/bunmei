@@ -38,8 +38,15 @@ void loadTechnologies(std::istream& in);
 // Restore each unit's passive state (fortified/sentried/automated with its destination), the
 // improvement it was building -- restarted from full effort, the counters are not saved -- and
 // everything aboard a Transport: boarded units are re-boarded by id, resource cargo is rebuilt.
-// Last block in the file, so a savegame written before it existed just hits EOF and no-ops.
 void loadUnitStatus(std::istream& in);
+
+// Restore the resources each city does not let itself use (City::useresource).
+// A savegame written before this block existed just hits EOF and no-ops.
+void loadDisabledResources(std::istream& in);
+
+// Restore the units' Barracks and Stable bonuses (Unit::veteran(), Unit::veteranRider()).
+// Last block in the file, so a savegame written before it existed just hits EOF and no-ops.
+void loadVeterans(std::istream& in);
 
 
 #endif // SAVEGAME_H

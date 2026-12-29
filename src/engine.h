@@ -178,7 +178,7 @@ int cityTradeConversionRate(City* city, int r_id);
 int cityPerkProductionBonus(City* city, int r_id);
 
 // What a city produces this turn of a resource, as the screens show it: its tiles, plus its
-// TRADE converted at the faction's rates, plus its perk bonus.  The city and info screens both use it.
+// TRADE converted at the faction's rates, plus its perk bonus, plus the LUXURY made from resources.  The city and info screens both use it.
 int cityProductionRate(City* city, int r_id);
 
 // Sets City::growthfactor from the city's food perks (Granary HALF_POPULATION_CODE_1,
@@ -201,16 +201,29 @@ void populateCityBuildables(City* city);
 
 // Runs every Building in the city once for the year: a building that consumes commodities or
 // mfg goods (Building::getConsumptionRate > 0 over ALL_COMMODITIES and ALL_MFG_GOODS) and produces
-// mfg goods (Building::getProductionRate > 0 over ALL_MFG_GOODS) -- e.g. a Factory turning iron
+// mfg goods or commodities (Building::getProductionRate > 0 over the same ids) -- e.g. a Factory turning iron
 // into tools, an Armory tools into guns -- deducts its inputs from city->resources and adds its outputs to city->resources,
 // but only if the city stocks enough of every input (one of its either-of inputs is enough); a building short even one input
 // produces and consumes nothing that year.  Called from endOfYear().
 void operateCityBuildings(City* c);
 
+// Once a year, after the buildings (endOfYear()): the city turns one of each ALL_LUXURY_RESOURCES
+// it has, and may use (City::useresource), into one LUXURY.
+void produceLuxury(City* c);
+
+// Will the city have resource r_id to make LUXURY this year? Its stock, plus what it gathers and
+// what its buildings make this year, minus what they take first. Ignores City::useresource.
+bool luxuryResourceAvailable(City* c, int r_id);
+
+// How much LUXURY produceLuxury() will make this year. Part of cityProductionRate().
+int cityLuxuryConversionRate(City* c);
+
 // The inputs `building` would consume this turn in city `c`: every required input plus ONE of
 // its Building::getAlternativeInputs() (the first in stock). `enough` is false when any is short.
 // Single source for operateCityBuildings() and the city screen's production row.
-std::vector<int> buildingInputs(City* c, class Building* building, bool& enough);
+// An input the city may not use (City::useresource) stops the building: `enough` is false and
+// `disabled` (if given) true. An either-of input is skipped instead, while another one is in stock.
+std::vector<int> buildingInputs(City* c, class Building* building, bool& enough, bool* disabled = nullptr);
 
 // Every turn (setUpFaction(), update()): faction pop and coins recomputed from the cities, each
 // city's defended flag, its centre tile and its working-tile allowance.

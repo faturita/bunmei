@@ -96,7 +96,8 @@ enum BuildableId {
     BUILDABLE_IMPI             = 64,
 
     // Buildings added after the units above
-    BUILDABLE_AQUEDUCT         = 65
+    BUILDABLE_AQUEDUCT         = 65,
+    BUILDABLE_STABLE           = 66
 };
 
 class BuildableFactory {
