@@ -189,7 +189,11 @@ enum class Command {
     // Changes the state religion of parameters.factionid to parameters.religionid, a ReligionType
     // (religion.h); 0 is no state religion. The handler refuses one that nobody founded yet.
     // Pushed by the religion dialog ('W'), and the way in for an AI or a remote player.
-    SetStateReligionOrder=50
+    SetStateReligionOrder=50,
+    // Adds parameters.selectedbuildableid at the end of the productionQueue of city
+    // parameters.cityid (FIFO), after what it is building now. It is checked only when its turn
+    // comes: if the city cannot build it then, it is skipped. Pushed by CTRL + "Change".
+    AddProductionOrder=51
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those

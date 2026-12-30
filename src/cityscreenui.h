@@ -8,7 +8,8 @@
 class Unit;
 
 void drawCityScreen(int centerlatitude, int centerlongitude, City *city);
-void clickOnCityScreen(int lat, int lon, int lat2, int lon2);
+// ctrl: the CTRL key was down. On "Change", what is picked next is added to the production queue.
+void clickOnCityScreen(int lat, int lon, int lat2, int lon2, bool ctrl);
 
 // One manufacturing row of the "City Production" box: inputs, arrow, output. x,y are pixels from
 // the centre of the city's tile. Shared by drawCityScreen and clickOnProductionArrow.

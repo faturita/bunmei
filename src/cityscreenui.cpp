@@ -138,6 +138,7 @@ void drawBoundingBox(int clo,int cla, int startleft, int starttop, int endright,
 // @FIXME: This is super ugly, but it works for now.
 // @FIXME: Improve this please.....
 bool changeIsActive = false;
+bool changeAppends = false;     // The list was opened with CTRL: the pick goes to the end of the queue.
 int selectionOffset = 0;
 
 // Scroll offset for the "Units" box, same mechanism as selectionOffset above (0 = top of
@@ -264,7 +265,7 @@ bool clickOnProductionArrow(City* city, float dx, float dy)
     return false;
 }
 
-void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
+void clickOnCityScreen(int lat, int lon, int lat2, int lon2, bool ctrl)
 {
     printf("Click on City Screen %d,%d - %d, %d\n",lat,lon, lat2, lon2);
     if ((lat==4 && lon==5) || (lat==4 && lon==4))
@@ -283,6 +284,7 @@ void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
             selectionOffset = 0;
         }
         changeIsActive = true;
+        changeAppends = ctrl;
 
         // @NOTE: This click only opens the list. Going on, its row was read as a row of the list.
         return;
@@ -322,7 +324,7 @@ void clickOnCityScreen(int lat, int lon, int lat2, int lon2)
                 idx >= 0 && idx < (int)changeCityIt->second->buildable.size())
             {
                 CommandOrder co;
-                co.command = Command::ChangeProductionOrder;
+                co.command = changeAppends ? Command::AddProductionOrder : Command::ChangeProductionOrder;
                 co.parameters.cityid = controller.cityid;
                 co.parameters.selectedbuildableid = changeCityIt->second->buildable[idx]->getId();
                 coordinator.push(co);

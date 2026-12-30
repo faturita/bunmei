@@ -773,6 +773,8 @@ void endOfYear()
                         built();
                 }
 
+                // After the new building and its perks: they count for what comes next.
+                startNextProduction(c);
             }
         } else { // Reset resources if there is nothing to build.
             c->resources[SHIELDS] = 0;
@@ -2111,12 +2113,33 @@ void processCommandOrders()
             continue;
         }
 
-        // One thing at a time: the queue holds what is being built now, so changing it
-        // replaces rather than appends.
+        // Replaces the whole queue: AddProductionOrder is the one that appends.
         while (!city->productionQueue.empty()) city->productionQueue.pop();
         city->productionQueue.push(chosen);
 
         message(year, city->faction, "%s is now building %s.", city->name, chosen->name);
+        continue;
+    }
+    if (co.command == Command::AddProductionOrder)
+    {
+        // Addresses a CITY (parameters.cityid), not the active unit -- before the unit guard.
+        // Whether the city can build it is only checked when its turn comes (startNextProduction()).
+        auto cityIt = cities.find(co.parameters.cityid);
+        BuildableFactory* chosen = buildableFactoryById(co.parameters.selectedbuildableid);
+        if (cityIt == cities.end() || chosen == nullptr)
+        {
+            printf("AddProductionOrder: no city %d or no buildable id %d.\n",
+                   co.parameters.cityid, co.parameters.selectedbuildableid);
+            continue;
+        }
+
+        City* city = cityIt->second;
+        city->productionQueue.push(chosen);
+
+        if (city->productionQueue.size() == 1)
+            startNextProduction(city);          // Nothing was being built: its turn is now.
+        else
+            message(year, city->faction, "%s will build %s later.", city->name, chosen->name);
         continue;
     }
     if (co.command == Command::PopulateBuildableOrder)
@@ -3206,35 +3229,39 @@ std::vector<BuildableFactory*> allBuildableFactories()
     return out;
 }
 
+bool canCityBuild(City* city, BuildableFactory* buildableFactory)
+{
+    if (!dee.verifyDepAll(factionContext(city->faction), buildableFactory->getDependencyCodes()))
+        return false;
+    if (!dee.verifyDepAll(cityContext(city->id), buildableFactory->getCityDependencyCodes()))
+        return false;
+
+    // Buildings can only be built once per city (units have no such limit, and
+    // city->buildings only ever holds Buildings, never Units, so this check is a
+    // no-op for unit factories). Factory and instance share the same name (e.g.
+    // GranaryFactory/Granary are both "Granary"), so a name match is enough to tell
+    // a building has already been built here.
+    for (auto& b : city->buildings)
+        if (strcmp(b->name, buildableFactory->name) == 0)
+            return false;
+
+    return true;
+}
+
 void populateCityBuildables(City* city)
 {
-    std::vector<BuildableFactory*> buildable = allBuildableFactories();
+    for (auto& buildableFactory : allBuildableFactories())
+        if (canCityBuild(city, buildableFactory))
+            city->buildable.push_back(buildableFactory);
+}
 
-    for (auto& buildableFactory : buildable)
-    {
-        if (!dee.verifyDepAll(factionContext(city->faction), buildableFactory->getDependencyCodes()))
-            continue;
-        if (!dee.verifyDepAll(cityContext(city->id), buildableFactory->getCityDependencyCodes()))
-            continue;
+void startNextProduction(City* city)
+{
+    while (!city->productionQueue.empty() && !canCityBuild(city, city->productionQueue.front()))
+        city->productionQueue.pop();
 
-        // Buildings can only be built once per city (units have no such limit, and
-        // city->buildings only ever holds Buildings, never Units, so this check is a
-        // no-op for unit factories). Factory and instance share the same name (e.g.
-        // GranaryFactory/Granary are both "Granary"), so a name match is enough to tell
-        // a building has already been built here.
-        bool alreadyBuilt = false;
-        for (auto& b : city->buildings)
-            if (strcmp(b->name, buildableFactory->name) == 0)
-            {
-                alreadyBuilt = true;
-                break;
-            }
-        if (alreadyBuilt)
-            continue;
-
-        city->buildable.push_back(buildableFactory);
-    }
-
+    if (!city->productionQueue.empty())
+        message(year, city->faction, "%s is now building %s.", city->name, city->productionQueue.front()->name);
 }
 
 std::vector<int> buildingInputs(City* c, Building* building, bool& enough, bool* disabled)

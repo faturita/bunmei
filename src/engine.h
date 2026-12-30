@@ -194,6 +194,14 @@ BuildableFactory* buildableFactoryById(int id);
 // Every registered factory, in no particular order.
 std::vector<BuildableFactory*> allBuildableFactories();
 
+// The faction and the city have what the buildable depends on, and it is not a building the city
+// already has. The resources are not checked: production waits for them.
+bool canCityBuild(City* city, BuildableFactory* buildableFactory);
+
+// The front of city->productionQueue is what the city builds now: drops the ones it cannot build
+// and announces the first it can. The queue ends empty ("Nothing") if there is none.
+void startNextProduction(City* city);
+
 // Fills city->buildable with everything the city can currently build (based on the faction
 // type -- this is all, for now). Does NOT clear the list first; callers that want a fresh
 // list (e.g. Command::PopulateBuildableOrder) must clear() before calling.

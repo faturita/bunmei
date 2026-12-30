@@ -796,7 +796,7 @@ void processMouse(int button, int state, int mods, int x, int y)
                         printf("Location on the World Map (Lat,Lon)= (%d,%d)\n",c.lat,c.lon);
                         // The production arrows are 7 px icons, finer than both grids.
                         if (!clickOnProductionArrow(cityIt->second, dx, dy))
-                            clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon);
+                            clickOnCityScreen(c.lat,c.lon, c2.lat, c2.lon, (mods & GLFW_MOD_CONTROL) != 0);
                     }
                 }
             }
