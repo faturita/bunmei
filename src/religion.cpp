@@ -2,6 +2,7 @@
  *
  * @NOTE: A founded religion is known by its FIRST_* perk, registered in the DEE at world scope:
  *   dee.verifyDep(worldContext(), FIRST_BUDDHISM). Each city holds its own shares, City::religion.
+ * @NOTE: Faction::religion is the state religion. It has no effect on the game yet.
  * @TODO: Religion spread between nearby cities, hopping from the city where it was founded.
  * @TODO: Religion monuments increase 'Luxury' production (which buildings, and how much?).
  * @TODO: Diplomacy is affected by religion.
@@ -15,14 +16,12 @@
 #include "dee.h"
 #include "City.h"
 #include "Faction.h"
-#include "coordinator.h"
 #include "messages.h"
 #include "math/yamathutil.h"
 
 extern std::unordered_map<int, City*> cities;
 extern Factions factions;
 extern int year;
-extern Coordinator coordinator;
 
 // The songs (sounds.cpp), declared here because the engine does not include sounds.h.
 void dingir();       void hinduism();  void buddhism();  void judaism();
@@ -70,11 +69,8 @@ void foundReligions(DependencyEvaluationEngine& dee)
             City* source = pool[getRandomInteger(0, (int)pool.size() - 1)];
             convertCity(source, r.type);
             source->sourceof = r.type;
-            message(year, f->id, "%s has been founded in %s.", r.name, source->name);
-
-            // Only for the faction on screen, the one that sees the message (hud.cpp).
-            if (f->id == coordinator.v_f_id)
-                r.song();
+            message(year, -1, "%s has been founded in %s.", r.name, source->name);
+            r.song();                   // Everybody gets the message (-1), so everybody hears it.
         }
 }
 
@@ -84,4 +80,21 @@ void convertCity(City* c, int type)
 
     c->religion.assign(RELIGION_COUNT, 0.0f);
     c->religion[type] = 1.0f;
+}
+
+bool canAdoptReligion(int type, DependencyEvaluationEngine& dee)
+{
+    if (type == RELIGION_NONE)
+        return true;
+    const Religion* r = getReligion(type);
+    return r != nullptr && dee.verifyDep(worldContext(), r->perkCode);
+}
+
+std::vector<int> availableReligions(DependencyEvaluationEngine& dee)
+{
+    std::vector<int> available;
+    for (int type = RELIGION_NONE; type < RELIGION_COUNT; type++)
+        if (canAdoptReligion(type, dee))
+            available.push_back(type);
+    return available;
 }

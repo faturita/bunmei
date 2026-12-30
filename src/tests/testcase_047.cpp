@@ -5,13 +5,13 @@
 //    A: the SPEC table: technology, FIRST_* perk, an icon and a song that exist. A new city has no religion
 //       and shows no icon.
 //    B: a discovery (/discover's order) founds the religion: the world perk, and all the people of
-//       ONE city of the Vikings, which the message names, with its song (the Vikings are on screen). The Romans discover it later: nothing changes.
+//       ONE city of the Vikings, which the message names, with its song; every faction receives it. The Romans discover it later: nothing changes.
 //    C: the city is a random one: over many foundings each of the two gets some. A source is not
 //       picked while there is another city; with only sources left, one is replaced.
 //    D: a year of research (endOfYear()) founds one too, for the first one in the turn order; it
 //       converts all the people of a city with several religions.
 //    E: a city founded later has no religion; a faction without cities founds nothing.
-//    F: a savegame brings the shares and the perks back.
+//    F: a savegame brings the shares, the perks and the state religions back.
 //    City screens dumped: tmp/tc047.ppm (three religions), tmp/tc047_all.ppm (the seven) and
 //    tmp/tc047_none.ppm (none).
 
@@ -238,8 +238,8 @@ int TestCase_047::check(int tick)
         REQUIRE(convex() && (source == k || source == b), "in one city of the Vikings, all of its people");
         REQUIRE(noReligion(source == k ? b : k) && noReligion(r), "and in no other city");
         bool told = false;
-        for (auto& m : messages) told |= m.msg == std::string("Buddhism has been founded in ") + source->name + ".";
-        REQUIRE(told, "the message names the city");
+        for (auto& m : messages) told |= m.faction == -1 && m.msg == std::string("Buddhism has been founded in ") + source->name + ".";
+        REQUIRE(told, "the message names the city, and is for every faction");
         REQUIRE(strcmp(soundelement.soundname, "sounds/buddhism.wav") == 0, "and its song plays");
         discover(romans, TECH_MYSTICISM);
     }
@@ -333,7 +333,7 @@ int TestCase_047::check(int tick)
         foundReligions(dee);
         REQUIRE(dee.verifyDep(worldContext(), FIRST_ISLAM) && sourceOf(RELIGION_ISLAM) == r, "with one they found it");
 
-        REQUIRE(strlen(soundelement.soundname) == 0, "a religion of a faction that is not on screen is silent");
+        REQUIRE(strcmp(soundelement.soundname, "sounds/islam.wav") == 0, "its song plays for everybody, also when the founder is not on screen");
 
         // ---- F ----
         k->religion = { 0.1f, 0, 0.4f, 0.3f, 0, 0, 0.2f, 0 };
@@ -341,6 +341,7 @@ int TestCase_047::check(int tick)
         std::unordered_map<int, int> beforesource;
         for (auto& [id, c] : cities) { before[id] = c->religion; beforesource[id] = c->sourceof; }
         REQUIRE(beforesource[roma] == RELIGION_ISLAM, "setup: Rome is a source");
+        factions[romans]->religion = RELIGION_ISLAM;
         savegame("tc047.sav");
         std::string data; SaveGameInfo info;
         REQUIRE(readSaveGame("saves/tc047.sav", data, info), "the savegame reads back");
@@ -366,6 +367,7 @@ int TestCase_047::check(int tick)
         loadReligions(sin);
         REQUIRE(cities.size() == before.size(), "every city comes back");
         for (auto& [id, c] : cities) REQUIRE(c->religion == before[id] && c->sourceof == beforesource[id], "with its religions");
+        REQUIRE(factions[romans]->religion == RELIGION_ISLAM && factions[vikings]->religion == RELIGION_NONE, "every faction with its state religion");
         REQUIRE(dee.verifyDep(worldContext(), FIRST_BUDDHISM) && !dee.verifyDep(worldContext(), FIRST_CONFUCIANISM), "and exactly the founded ones stay founded");
 
         printf("TC047: religions founded once, by the first with the technology; shares add up to 1; saved.\n");

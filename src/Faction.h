@@ -7,6 +7,7 @@
 
 #include "resources.h"    // FUNDAMENTAL_RATES
 #include "government.h"
+#include "religion.h"
 
 class Faction {
     protected:
@@ -20,6 +21,7 @@ class Faction {
         int red, green, blue;
 
         GovernmentType gvt = GOVERNMENT_DESPOTISM;   // Change it with Command::SetGovernmentOrder.
+        ReligionType religion = RELIGION_NONE;       // The state religion. Change it with Command::SetStateReligionOrder.
 
         bool autoPlayer = true; //@NOTE Change this if you want to be able to control the other factions.
 

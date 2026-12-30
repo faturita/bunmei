@@ -426,7 +426,8 @@ void loadVeterans(std::istream& in)
     }
 }
 
-// Every city's religions, as (city id, religion it is the source of, RELIGION_COUNT floats) records.
+// Every city's religions, as (city id, religion it is the source of, RELIGION_COUNT floats) records,
+// then every state religion, as (faction id, religion).
 static void saveReligions(std::ostream& out)
 {
     size_t count = cities.size();
@@ -436,6 +437,14 @@ static void saveReligions(std::ostream& out)
         out.write(reinterpret_cast<const char*>(&cid), sizeof(cid));
         out.write(reinterpret_cast<const char*>(&c->sourceof), sizeof(c->sourceof));
         out.write(reinterpret_cast<const char*>(c->religion.data()), RELIGION_COUNT*sizeof(float));
+    }
+
+    count = factions.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (auto& f : factions)
+    {
+        out.write(reinterpret_cast<const char*>(&f->id), sizeof(f->id));
+        out.write(reinterpret_cast<const char*>(&f->religion), sizeof(f->religion));
     }
 }
 
@@ -458,6 +467,19 @@ void loadReligions(std::istream& in)
         if (it == cities.end()) continue;
         it->second->religion.assign(shares, shares + RELIGION_COUNT);
         it->second->sourceof = sourceof;
+    }
+
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!in) return;            // Written before the state religions: every faction has none.
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        int id = -1;
+        ReligionType type = RELIGION_NONE;
+        in.read(reinterpret_cast<char*>(&id), sizeof(id));
+        in.read(reinterpret_cast<char*>(&type), sizeof(type));
+        if (!in) return;
+        if (factions.has(id)) factions[id]->religion = type;
     }
 }
 

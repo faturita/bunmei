@@ -548,7 +548,7 @@ Religion is an amazing aspect of society.
 | **Confucianism** | Ancient China | Code of Laws | FIRST_CONFUCIANISM |
 
 
-- A faction can pick its state religion using letter .... .  @TODO: This will also depend on the government type.
+- A faction can pick its state religion using letter `W` (Worship): none, or any religion already founded in the world, even if none of its cities follows it.  @TODO: This will also depend on the government type.
 - Each city has city->religion which is a vector indexed by the religions.
 - Religions appear on a random city that were not selected before, from the civilization that is the first to discover a certain technology (check if the FIRST_... exist).
 - @TODO: Religion spread between nearby cities.
@@ -653,6 +653,7 @@ If Indigent is higher, cities can revolt (create a new faction) or they can flip
 If a city->Indigent > 0.3 -> Deplete storages randomly
     city->Indigent > 0.5 -> Buildings destroyed randomly
     city->Indigent > 0.8 in 3 cities within a radius of 10 -> create a new faction.
+    city->Indigent > 0.9 -> City stops production.
 ```
 
 ### Breakdown of government types vs game actions

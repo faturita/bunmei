@@ -2314,6 +2314,36 @@ void processCommandOrders()
         continue;
     }
 
+    if (co.command == Command::SetStateReligionOrder)
+    {
+        // Addresses a FACTION, not the active unit -- before the unit guard below.
+        const int id = co.parameters.factionid;
+        const int type = co.parameters.religionid;
+
+        if (!knownFaction(id))
+        {
+            printf("SetStateReligionOrder: faction %d does not exist.\n", id);
+        }
+        else if (!canAdoptReligion(type, dee))
+        {
+            printf("SetStateReligionOrder: faction %d cannot adopt religion %d.\n", id, type);
+        }
+        else if (factions[id]->religion != type)
+        {
+            factions[id]->religion = (ReligionType)type;
+            if (type == RELIGION_NONE)
+                message(year, id, "The %s have no state religion any more.", factions[id]->name);
+            else
+            {
+                message(year, id, "%s is now the state religion of the %s.", getReligion(type)->name, factions[id]->name);
+                // Only for the faction on screen, the one that sees the message (hud.cpp).
+                if (id == coordinator.v_f_id)
+                    getReligion(type)->song();
+            }
+        }
+        continue;
+    }
+
     if (co.command == Command::SetDiplomacyOrder)
     {
         // Addresses TWO factions. This changes state that belongs to the other faction as

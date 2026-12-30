@@ -31,6 +31,7 @@
 #include "mapio.h"
 #include "dee.h"
 #include "government.h"
+#include "religion.h"
 
 
 extern Coordinator coordinator;
@@ -438,6 +439,38 @@ void handleKeypress(unsigned char key, int x, int y) {
                 co.command = Command::SetGovernmentOrder;
                 co.parameters.factionid    = factionId;
                 co.parameters.governmentid = choices[i];
+                coordinator.push(co);
+            };
+        }
+        break;
+        case 'W':   // Worship: the state religion
+        {
+            int factionId = coordinator.a_f_id;
+
+            // Only a human chooses here, and only one dialog fits on the screen.
+            if (!factions.has(factionId) || factions[factionId]->autoPlayer || controller.query.active)
+                break;
+
+            std::vector<int> choices = availableReligions(dee);
+            std::vector<std::string> options;
+            for (int type : choices)
+            {
+                std::string option = (type == RELIGION_NONE) ? "None" : getReligion(type)->name;
+                if (type == factions[factionId]->religion)
+                    option += " (current)";
+                options.push_back(option);
+            }
+
+            controller.query.active  = true;
+            controller.query.message = std::string("What shall be the state religion of the ") + factions[factionId]->name + "?";
+            controller.query.options = options;
+            // The answer only pushes the order; picking the current religion changes nothing.
+            controller.query.selected = [factionId, choices](int i)
+            {
+                CommandOrder co;
+                co.command = Command::SetStateReligionOrder;
+                co.parameters.factionid  = factionId;
+                co.parameters.religionid = choices[i];
                 coordinator.push(co);
             };
         }

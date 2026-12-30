@@ -1,6 +1,8 @@
 #ifndef RELIGION_H
 #define RELIGION_H
 
+#include <vector>
+
 class City;
 class DependencyEvaluationEngine;
 
@@ -26,7 +28,7 @@ struct Religion
     int techCode;           // The first civilization to know this TECH_* founds it (codes.h)
     int perkCode;           // The FIRST_* registered for the world once it is founded (codes.h)
     const char* assetname;  // The icon on the city screen
-    void (*song)();         // Played when it is founded (sounds.cpp)
+    void (*song)();         // Played when it is founded, or picked as a state religion (sounds.cpp)
 };
 
 // nullptr when type is not a religion.
@@ -40,5 +42,11 @@ void foundReligions(DependencyEvaluationEngine& dee);
 
 // All the people of the city become followers of the religion, whatever they were before.
 void convertCity(City* c, int type);
+
+// The state religions a faction can pick: RELIGION_NONE, and every religion already founded in
+// the world, by anyone.
+// @TODO: It will also depend on the government type.
+bool canAdoptReligion(int type, DependencyEvaluationEngine& dee);
+std::vector<int> availableReligions(DependencyEvaluationEngine& dee);
 
 #endif // RELIGION_H

@@ -185,7 +185,11 @@ enum class Command {
     // Lets city parameters.cityid (of parameters.factionid) use resource parameters.resourceid,
     // to manufacture goods and to make LUXURY, or not: parameters.enabled. Pushed by the arrows
     // of the city screen's "City Production" box.
-    SetResourceUsageOrder=49
+    SetResourceUsageOrder=49,
+    // Changes the state religion of parameters.factionid to parameters.religionid, a ReligionType
+    // (religion.h); 0 is no state religion. The handler refuses one that nobody founded yet.
+    // Pushed by the religion dialog ('W'), and the way in for an AI or a remote player.
+    SetStateReligionOrder=50
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -249,6 +253,9 @@ struct commandparameters
 
     // A GovernmentType (government.h) -- SetGovernmentOrder.
     int governmentid = 0;
+
+    // A ReligionType (religion.h) -- SetStateReligionOrder.
+    int religionid = 0;
 
     // On/off -- SetAutoPlayerOrder, SetResourceUsageOrder.
     bool enabled = false;
