@@ -181,6 +181,18 @@ int cityPerkProductionBonus(City* city, int r_id);
 // TRADE converted at the faction's rates, plus its perk bonus, plus the LUXURY made from resources.  The city and info screens both use it.
 int cityProductionRate(City* city, int r_id);
 
+// The capital of a faction: where its cities send the city tax, and what pays its units. nullptr if
+// it has none (lost); then there is no tax and nobody pays the units.
+City* factionCapital(int faction_id);
+
+// The city tax (Faction::citytax) on the coins a city gathers in a year, rounded down. 0 for the
+// capital itself.
+int cityTax(City* city, int gathered);
+
+// What the city tax changes this turn in the coins of a city: minus what it pays, or for the capital
+// everything the other cities send. For the city screen.
+int cityTaxBalance(City* city);
+
 // Sets City::growthfactor from the city's food perks (Granary HALF_POPULATION_CODE_1,
 // Supermarket _2, Hospital _3): each one halves the food it needs to grow. Call it whenever the
 // city's perks change (a building completed, a code registered, a game loaded).

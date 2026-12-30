@@ -469,6 +469,32 @@ City* factionTreasury(int faction_id)
     return firstCity;
 }
 
+City* factionCapital(int faction_id)
+{
+    City* treasury = factionTreasury(faction_id);
+    return (treasury != nullptr && treasury->isCapitalCity()) ? treasury : nullptr;
+}
+
+int cityTax(City* city, int gathered)
+{
+    City* capital = factionCapital(city->faction);
+    if (capital == nullptr || capital == city || gathered <= 0)
+        return 0;
+    return (int)((float)gathered * factions[city->faction]->citytax);
+}
+
+int cityTaxBalance(City* city)
+{
+    if (factionCapital(city->faction) != city)
+        return -cityTax(city, cityProductionRate(city, COINS));
+
+    int received = 0;
+    for (auto& [k, c] : cities)
+        if (c->faction == city->faction)
+            received += cityTax(c, cityProductionRate(c, COINS));
+    return received;
+}
+
 void updateGrowthFactor(City* city)
 {
     city->growthfactor = 1.0f;
@@ -608,6 +634,29 @@ void checkUnitMeetings(Unit* u)
     }
 }
 
+// The city is not a capital any more: its Palace is destroyed.
+static void loseCapital(City* c)
+{
+    c->setCapitalCity(false);
+    for (auto it = c->buildings.begin(); it != c->buildings.end(); )
+        if ((*it)->getSubType() == BUILDING_PALACE)
+        {
+            delete *it;
+            it = c->buildings.erase(it);
+        }
+        else
+            ++it;
+}
+
+// The city has just built a Palace: it is the capital now, and the previous one loses its Palace.
+static void moveCapital(City* capital)
+{
+    for (auto& [k, c] : cities)
+        if (c->faction == capital->faction && c != capital)
+            loseCapital(c);
+    capital->setCapitalCity();
+}
+
 void endOfYear()
 {
     year++;
@@ -638,6 +687,7 @@ void endOfYear()
 
     }
 
+    std::unordered_map<int, int> taxes;     // What the cities of each faction send to its capital.
     std::vector<int> todelete;
     // Iterate on every city....
     for (auto& [k, c] : cities) 
@@ -648,6 +698,8 @@ void endOfYear()
         // @FIXME: verify that there is only one city with a palace and that city reset it as the capital.
 
         printf("City %s\t\t\thas %02d pop and %03d food\n",c->name,c->getCityPop(),c->resources[FOOD]);
+        const int savedcoins = c->resources[COINS];
+
         // Go through all the map locations and gather all the resources.
         for(int r_id : ALL_CORE_RESOURCES)
         {
@@ -686,6 +738,12 @@ void endOfYear()
             c->resources[SCIENCE] *= 2;   // Double the science if the city has the science surplus perk
         }
 
+        // The city tax, on the coins gathered this year (not on the savings), before the city pays
+        // for its buildings with what is left.
+        int tax = cityTax(c, c->resources[COINS] - savedcoins);
+        c->resources[COINS] -= tax;
+        taxes[c->faction] += tax;
+
         // Production from building and costs deductions.
         operateCityBuildings(c);
 
@@ -693,13 +751,6 @@ void endOfYear()
         produceLuxury(c);
 
         // @NOTE: c->coresources[COINS] can be negative.
-
-        // @NOTE: Pay salaries to units
-        if (c->isCapitalCity())
-        {
-            c->resources[COINS] -= salaries[c->faction];
-            printf("City %s\t\t\thas paid %d in salaries (Net in city %d).\n",c->name,salaries[c->faction],c->resources[COINS]);
-        }
 
         // Peek the production queue.
         if (c->productionQueue.size()>0)
@@ -767,6 +818,9 @@ void endOfYear()
                     dee.regDep(cityContext(c->id), building->getPerkCodes());
                     updateGrowthFactor(c);
 
+                    if (building->getSubType() == BUILDING_PALACE)
+                        moveCapital(c);
+
                     message(year, c->faction, "City %s has built %s.",c->name,building->name);
                     // Only the faction the user is looking at hears its own cities building.
                     if (c->faction == coordinator.v_f_id)
@@ -811,6 +865,16 @@ void endOfYear()
 
         }
 
+    }
+
+    // The capital receives the taxes and pays the salaries of the units, into deficit if needed.
+    // After the loop: every city has to send its tax first.
+    for (auto& f : factions)
+    {
+        City* c = factionCapital(f->id);
+        if (c == nullptr) continue;
+        c->resources[COINS] += taxes[f->id] - salaries[f->id];
+        printf("City %s\t\t\thas received %d in taxes and paid %d in salaries (Net in city %d).\n",c->name,taxes[f->id],salaries[f->id],c->resources[COINS]);
     }
 
     for(auto& cid:todelete)
@@ -1374,6 +1438,10 @@ bool captureCity(Unit* invader, int lat, int lon, bool &forceBreak)
                 std::set<int> losers = { city->faction };
                 city->faction = invader->faction;
                 city->setDefense();
+
+                // The faction that lost it has no capital until it builds a Palace somewhere else.
+                if (city->isCapitalCity())
+                    loseCapital(city);
 
                 // Units caught inside the city could not defend it (or it would not have been
                 // captured): they are captured too and flip to the conquering faction.
@@ -2279,6 +2347,24 @@ void processCommandOrders()
             message(year, co.parameters.factionid,
                     "%s fundamental rates set to coins %.2f, science %.2f, culture %.2f, luxury %.2f.",
                     f->name, f->rates[0], f->rates[1], f->rates[2], f->rates[3]);
+        }
+        continue;
+    }
+
+    if (co.command == Command::SetCityTaxOrder)
+    {
+        // Addresses a FACTION, not the active unit -- before the unit guard below.
+        const int id = co.parameters.factionid;
+        const float tax = co.parameters.rates[0];
+
+        if (!factions.has(id) || !(tax >= 0.0f && tax <= 1.0f))
+        {
+            printf("SetCityTaxOrder: faction %d cannot set a city tax of %f.\n", id, tax);
+        }
+        else
+        {
+            factions[id]->citytax = tax;
+            message(year, id, "%s city tax set to %.2f.", factions[id]->name, tax);
         }
         continue;
     }

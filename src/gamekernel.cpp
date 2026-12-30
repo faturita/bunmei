@@ -245,6 +245,7 @@ void loadWorldModelling()
     loadDisabledResources(in);
     loadVeterans(in);
     loadReligions(in);
+    loadCityTaxes(in);
 
     //initUnits();
 

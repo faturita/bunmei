@@ -254,7 +254,7 @@ Units should strip population from their city, and they could rejoin the city ba
 
 | Building          | Dep Tech          | Build Requirements | City-Perk Required         | City-Perk Produced         | Manufacture          |
 |-------------------|-------------------|--------------------|----------------------------|----------------------------|----------------------|
-| Palace            | -                 | 10000              | -                          | 0x01                       |                      |
+| Palace            | -                 | 1000              | -                          | 0x01                       |                      |
 | Barracks          | Warrior Code      | 50                 |                            | VETERAN_CODE               |                      |
 | Granary           | Pottery           | 50                 |                            | HALF_POPULATION_CODE_1     | -                    |
 | Market            | Currency          | 80                 | -                          | TRADE_SURPLUS_CODE         | -                    |
@@ -525,6 +525,19 @@ So these government type affect economy, society, production and so on.
 | **Renminism** | Electronics | GOVT_RENMINISM |
 | **Technofeudalism** | Computers | GOVT_TECHNOFEUDALISM |
 
+When there is a government change the perk for the old government type is removed and the one for the new one is added.
+
+### Capital City
+
+The capital city is the city where the Palace has been built.  The first city that is constructed receives the first Palace and serves as the capital city.  Building a Palace in another city, moves the capital.
+
+A faction without a city with a Palace has NO capital, and it needs to build one.
+
+What happens today while a faction has no capital:
+- Salaries: nobody pays them. Your rule was to share them equally between all the cities.
+- Trade: the first city found pays and receives the money. Your rule was that money from sales is lost.
+- City tax: none is collected, which already fits your idea.
+- AIs: they never build a Palace, so an AI that loses its capital stays without one for the rest of the game.
 
 
 ### Slaves
@@ -655,6 +668,16 @@ If a city->Indigent > 0.3 -> Deplete storages randomly
     city->Indigent > 0.8 in 3 cities within a radius of 10 -> create a new faction.
     city->Indigent > 0.9 -> City stops production.
 ```
+
+### Economy
+
+The economy structure depends on the government type and religion (@TODO) but the basic structure is:
+
+- The government coins are the ones from the capital city, the city with the palace.
+- The Fundamental Tax Rate rules how each city converts trade into Coins, Science, Culture, Luxury.
+- Each city must pay for their buildings according to their costs.
+- Each unit cost one coin, and the money is payed from the Capital Treasure Chest.
+- The 'City Tax' Rate, '/citytax <value>' is a tax which determines how much of the money from the whole amount of coins gathered by each city (harvested coins + converted from trade) moves to the capital city each year.  A value of '1.0' means ALL the coins from the city are moved to the Capital Treasure Chest and the city will need to enter in deficit to cover their basic expenses.  Getting into deficit increases Subsistant and Affluence, leading to unrest.
 
 ### Breakdown of government types vs game actions
 

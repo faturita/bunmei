@@ -483,6 +483,35 @@ void loadReligions(std::istream& in)
     }
 }
 
+// Every faction's city tax, as (faction id, tax) records.
+static void saveCityTaxes(std::ostream& out)
+{
+    size_t count = factions.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (auto& f : factions)
+    {
+        out.write(reinterpret_cast<const char*>(&f->id), sizeof(f->id));
+        out.write(reinterpret_cast<const char*>(&f->citytax), sizeof(f->citytax));
+    }
+}
+
+void loadCityTaxes(std::istream& in)
+{
+    size_t count = 0;
+    in.read(reinterpret_cast<char*>(&count), sizeof(count));
+    if (!in) return;            // Written before this block existed: no city tax.
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        int id = -1;
+        float tax = 0.0f;
+        in.read(reinterpret_cast<char*>(&id), sizeof(id));
+        in.read(reinterpret_cast<char*>(&tax), sizeof(tax));
+        if (!in) return;
+        if (factions.has(id)) factions[id]->citytax = tax;
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // File layout.
 //
@@ -498,7 +527,7 @@ void loadReligions(std::istream& in)
 //           char     gameVersion[]        BUNMEI::version, e.g. "v0.0.1"
 //       SAVEGAME DATA
 //           year, factions, diplomacy, cities, units, dependencies, technologies, unit status,
-//           disabled resources, veterans, religions
+//           disabled resources, veterans, religions, city taxes
 //
 // The payload is built in memory first so it can be hashed before a byte reaches the disk,
 // which is also why every writer here takes an ostream rather than an ofstream.
@@ -801,6 +830,7 @@ void savegame(const char* filename)
     saveDisabledResources(out);
     saveVeterans(out);
     saveReligions(out);
+    saveCityTaxes(out);
 
     // ---- general header, then the payload it describes -----------------------------------
     const std::string bytes = payload.str();

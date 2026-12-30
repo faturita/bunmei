@@ -51,6 +51,7 @@ void loadVeterans(std::istream& in);
 // Restore each city's religions (City::religion, City::sourceof).
 // Last block in the file, so a savegame written before it existed just hits EOF and no-ops.
 void loadReligions(std::istream& in);
+void loadCityTaxes(std::istream& in);
 
 
 #endif // SAVEGAME_H

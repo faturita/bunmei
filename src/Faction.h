@@ -34,6 +34,10 @@ class Faction {
 
         float rates[FUNDAMENTAL_RATES];
 
+        // The share (0 to 1) of the coins each city gathers in the year that goes to the capital.
+        // Change it with Command::SetCityTaxOrder.
+        float citytax = 0.0f;
+
         void (*song)() = nullptr; // Pointer to a function that plays the faction's song.
 
     Faction ()

@@ -408,9 +408,9 @@ bool City::isCapitalCity()
     return isCapital;
 }
 
-void City::setCapitalCity()
+void City::setCapitalCity(bool capital)
 {
-    isCapital = true;
+    isCapital = capital;
 }
 
 int City::getProductionRate(int r_id)

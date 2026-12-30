@@ -22,7 +22,7 @@ PalaceFactory::PalaceFactory()
 {
     id = BUILDABLE_PALACE;
     strncpy(this->name,"Palace",256);
-    addRequiredAmount(SHIELDS, 10000);
+    addRequiredAmount(SHIELDS, 1000);
 }
 
 std::vector<int> PalaceFactory::getRequiredResources()

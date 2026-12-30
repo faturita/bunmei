@@ -111,7 +111,7 @@ public:
     bool assignTile(coordinate c);
     bool deAssignTile(coordinate c);
     bool isCapitalCity();
-    void setCapitalCity();
+    void setCapitalCity(bool capital = true);
     int getProductionRate(int r_id);
     int getConsumptionRate(int r_id);
     // Total upkeep of resource r_id across every Building already built in this city

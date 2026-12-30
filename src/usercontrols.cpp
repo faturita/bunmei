@@ -65,7 +65,7 @@ void handleKeypress(unsigned char key, int x, int y) {
             // bunmei's six commands, verbatim.
             if (controller.str.find("/help")!=std::string::npos)
             {
-                message(year, coordinator.a_f_id, "Available commands: /savemap, /save, /newciv, /fundamental");
+                message(year, coordinator.a_f_id, "Available commands: /savemap, /save, /newciv, /fundamental, /citytax");
             } else
             if (controller.str.find("/nofog")!=std::string::npos)
             {
@@ -164,6 +164,27 @@ void handleKeypress(unsigned char key, int x, int y) {
                 else
                 {
                     message(year, coordinator.a_f_id, "Usage: /fundamental <coins>,<science>,<culture>,<luxury>");
+                }
+            } else
+            if (controller.str.find("/citytax")!=std::string::npos)
+            {
+                // /citytax <value>  -> the share (0 to 1) of the coins gathered by each city of the
+                // CALLING faction that goes to its capital every year. Goes through a CommandOrder.
+                std::istringstream iss(controller.str);
+                std::string cmd, rest;
+                float tax;
+
+                if ((iss >> cmd >> tax) && !(iss >> rest) && tax >= 0.0f && tax <= 1.0f)
+                {
+                    CommandOrder co;
+                    co.command = Command::SetCityTaxOrder;
+                    co.parameters.factionid = coordinator.a_f_id;
+                    co.parameters.rates[0] = tax;
+                    coordinator.push(co);
+                }
+                else
+                {
+                    message(year, coordinator.a_f_id, "Usage: /citytax <value from 0 to 1>, e.g. /citytax 0.3");
                 }
             } else
             if (controller.str.find("/autoplayer")!=std::string::npos)

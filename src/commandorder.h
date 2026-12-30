@@ -193,7 +193,10 @@ enum class Command {
     // Adds parameters.selectedbuildableid at the end of the productionQueue of city
     // parameters.cityid (FIFO), after what it is building now. It is checked only when its turn
     // comes: if the city cannot build it then, it is skipped. Pushed by CTRL + "Change".
-    AddProductionOrder=51
+    AddProductionOrder=51,
+    // Sets the city tax of parameters.factionid (Faction::citytax) to parameters.rates[0], from
+    // 0 to 1. The handler refuses anything else. Pushed by the /citytax teletype command.
+    SetCityTaxOrder=52
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those
@@ -242,7 +245,8 @@ struct commandparameters
     int quantity = 0;
 
     // The four TRADE conversion shares (COINS, SCIENCE, CULTURE, LUXURY) -- for
-    // SetFundamentalRatesOrder only. Same order and meaning as Faction::rates.
+    // SetFundamentalRatesOrder. Same order and meaning as Faction::rates. SetCityTaxOrder carries
+    // its only value in the first one.
     float rates[FUNDAMENTAL_RATES] = {};
 
     // The OTHER faction -- for a command addressing a PAIR of them (SetDiplomacyOrder), where

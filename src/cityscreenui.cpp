@@ -794,6 +794,7 @@ void drawCityScreen(int cla, int clo, City *city)
             // substituted: a GOLD or GEMS tile does yield COINS/CULTURE directly.
             // cityProductionRate() (engine.cpp) sums the three.
             int production      = cityProductionRate(city, r);
+            if (r == COINS) production += cityTaxBalance(city);     // The city tax, sent or received.
             int netproduction   = production - consumptionrate;
             if (netproduction < 0) netproduction = 0;   // a shortfall shows no "added" icons
 

@@ -11,7 +11,7 @@
 //    D: a year of research (endOfYear()) founds one too, for the first one in the turn order; it
 //       converts all the people of a city with several religions.
 //    E: a city founded later has no religion; a faction without cities founds nothing.
-//    F: a savegame brings the shares, the perks and the state religions back.
+//    F: a savegame brings the shares, the perks and the state religions back (and the city tax).
 //    City screens dumped: tmp/tc047.ppm (three religions), tmp/tc047_all.ppm (the seven) and
 //    tmp/tc047_none.ppm (none).
 
@@ -342,6 +342,7 @@ int TestCase_047::check(int tick)
         for (auto& [id, c] : cities) { before[id] = c->religion; beforesource[id] = c->sourceof; }
         REQUIRE(beforesource[roma] == RELIGION_ISLAM, "setup: Rome is a source");
         factions[romans]->religion = RELIGION_ISLAM;
+        factions[romans]->citytax = 0.3f;
         savegame("tc047.sav");
         std::string data; SaveGameInfo info;
         REQUIRE(readSaveGame("saves/tc047.sav", data, info), "the savegame reads back");
@@ -365,6 +366,8 @@ int TestCase_047::check(int tick)
         for (auto& f : factions) f->song = nullptr;
         REQUIRE(noReligion(cities[kattegat]), "setup: new city objects");
         loadReligions(sin);
+        loadCityTaxes(sin);
+        REQUIRE(factions[romans]->citytax == 0.3f && factions[vikings]->citytax == 0.0f, "every faction with its city tax");
         REQUIRE(cities.size() == before.size(), "every city comes back");
         for (auto& [id, c] : cities) REQUIRE(c->religion == before[id] && c->sourceof == beforesource[id], "with its religions");
         REQUIRE(factions[romans]->religion == RELIGION_ISLAM && factions[vikings]->religion == RELIGION_NONE, "every faction with its state religion");

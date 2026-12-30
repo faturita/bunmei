@@ -230,7 +230,7 @@ int TestCase_033::check(int tick)
         REQUIRE0(canBuildHere(c, BUILDABLE_FACTORY), "with a Forge the city can build a Factory");
         REQUIRE0(!canBuildHere(c, BUILDABLE_FORGE), "and no second Forge");
 
-        // ---- D ----  A Palace in the queue (10000 shields) keeps the shields accumulating.
+        // ---- D ----  A Palace in the queue (1000 shields) keeps the shields accumulating.
         while (!c->productionQueue.empty()) c->productionQueue.pop();
         c->productionQueue.push(buildableFactoryById(BUILDABLE_PALACE));
         c->resources[SHIELDS] = 0;
