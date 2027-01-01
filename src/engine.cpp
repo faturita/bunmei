@@ -1327,6 +1327,15 @@ bool attack(Unit* attacker, int lat, int lon, bool &forceBreak)
             return false;
         }
 
+        if (winner == attacker && attacker->getMovementType() == OCEANTYPE && map.cell(lat,lon).code == LAND)
+        {
+            // A ship fires from the sea: it never moves into the land tile, nor do its passengers.
+            attacker->availablemoves--;
+
+            loser->destroy();
+            confirmed = true;
+        }
+        else
         if (winner == attacker && city == nullptr && numberofdefenders==1)
         {
             // The attacker wins, move forward capturing the new tile.
@@ -1561,9 +1570,15 @@ bool land(Unit* navalunit, int lat, int lon)
     {
         if(Ship* trireme = dynamic_cast<Ship*>(units[coordinator.a_u_id]))
         {
-            // @FIXME: Check that there are no enemy units and that there are cities and there are no places controlled by cities.
-            if (!map.cell(lat,lon).isFreeLand())
+            // Same rule as walking in (SPEC.md DefCon table): at war the coast of the enemy can be invaded.
+            LandEntry entry = evaluateLandEntry(navalunit->faction, map.cell(lat,lon));
+            if (entry == LandEntry::BLOCKED || findCityAt(lat,lon) != nullptr)
                 return false;
+
+            // Nobody lands on top of an enemy unit: that is a combat.
+            for (Unit* u : unitsAt(coordinate(lat,lon)))
+                if (u->faction != navalunit->faction && diplomacy[navalunit->faction][u->faction].landSeizure)
+                    return false;
 
             // unboardUnit() (not unboard()) skips over any resource cargo (Commodity/MfgGood)
             // aboard -- only an actual passenger Unit disembarks here; cargo stays aboard
@@ -1574,7 +1589,8 @@ bool land(Unit* navalunit, int lat, int lon)
                 passenger->wakeUp();
                 passenger->update(lat,lon);
 
-                map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
+                if (entry == LandEntry::ENTER_AND_CLAIM)
+                    map.cell(passenger->latitude, passenger->longitude).setOwnedBy(passenger->faction);
 
                 passenger->availablemoves=0;
 

@@ -23,7 +23,7 @@
 #include "../mapmodel.h"
 #include "../tiles.h"
 #include "../engine.h"
-#include "../ai.h"
+#include "../opus5_5.h"
 #include "../Faction.h"
 #include "../diplomacy.h"
 #include "../coordinator.h"
@@ -188,16 +188,16 @@ int TestCase_024::check(int tick)
         // ---- E ----
         offer(vikings, romans, VASSALAGE);
         coordinator.a_f_id = romans;
-        autoPlayerTurn();
+        miraPlayerTurn();
         processCommandOrders();
         REQUIRE(relation.status == PEACE, "an AI accepts up to PEACE");
         relation.setStatus(COALITION);
         offer(vikings, romans, VASSALAGE);
-        autoPlayerTurn();
+        miraPlayerTurn();
         processCommandOrders();
         REQUIRE(relation.status == COALITION, "an AI never answers below the current status");
         offer(vikings, romans, ARMISTICE);
-        autoPlayerTurn();
+        miraPlayerTurn();
         processCommandOrders();
         REQUIRE(relation.status == ARMISTICE, "an AI lets the other side lower the relation");
         coordinator.a_f_id = vikings;
