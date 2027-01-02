@@ -175,30 +175,31 @@ The discovery of a technology or other achievements enable unit productions or r
 | Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Steam Power  | `0x2D` | Education (0.1), Chemistry (0.2), Physics (0.4), Metal Casting (0.3) | 
-| Industrialization | `0x2E` | Steam Power (0.9), Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
-| Medicine          | `0x2F` | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
-| Scientific Method | `0x30` | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
-| Military Tradition | `0x31` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
-| Capitalism | `0x32` |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
-| Communism  | `0x33` | Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
-| Fascism    | `0x34` | Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
-| Steel      | `0x35` | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
-| Combustion | `0x36` | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
-| Electricity| `0x37` | Steam Power (0.2), Combustion (0.2), Magnetism (0.2), Physics (0.2) |
-| Plastics   | `0x38` | Scientific Method (0.2), Chemistry (0.3), Combustion (0.4), Capitalism (0.1) |
-| Automobiles | `0x39` | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
-| Flight     | `0x3A` | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
-| Atomic Theory | `0x3B` | Scientific Method (0.2), Physics (0.5), Magnetism (0.5), Electricity (0.2), Education (0.2) |
-| Sanitation | `0x3C` | Scientific Method (0.2), Medicine (0.9), Capitalism (0.2) |
-| Refrigeration | `0x3D` | Medicine (0.3), Chemistry (0.2), Electricity (0.4) |
-| Luftwaffe  | `0x3E` | Flight (0.7), Military Tradition (0.2), Fascism (0.2)  |
-| Nuclear Energy | `0x3F` | Atomic Theory (0.6), Magnetism (0.7), Education (0.2) |
-| Electronics | `0x40` | Atomic Theory (0.3), Magnetism (0.3), Electricity (0.4) |
-| Rocketry   | `0x41` | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
-| Computers | `0x42` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
-| Robotics | `0x43` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
-| Artificial Intelligence | `0x44` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
-| Fusion  | `0x45` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
+| Railroad     | `0x2E` | Steam Power (0.6), Metallurgy (0.4) |
+| Industrialization | `0x2F` | Steam Power (0.9), Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
+| Medicine          | `0x30` | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
+| Scientific Method | `0x31` | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
+| Military Tradition | `0x32` | Warrior Code (0.3), Horseback Riding (0.3), Literature (0.5), Chivalry (0.6), Education (0.7), Gunpowder (0.8), Chemistry (0.9) |
+| Capitalism | `0x33` |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
+| Communism  | `0x34` | Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
+| Fascism    | `0x35` | Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
+| Steel      | `0x36` | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
+| Combustion | `0x37` | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
+| Electricity| `0x38` | Steam Power (0.2), Combustion (0.2), Magnetism (0.2), Physics (0.2) |
+| Plastics   | `0x39` | Scientific Method (0.2), Chemistry (0.3), Combustion (0.4), Capitalism (0.1) |
+| Automobiles | `0x3A` | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
+| Flight     | `0x3B` | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
+| Atomic Theory | `0x3C` | Scientific Method (0.2), Physics (0.5), Magnetism (0.5), Electricity (0.2), Education (0.2) |
+| Sanitation | `0x3D` | Scientific Method (0.2), Medicine (0.9), Capitalism (0.2) |
+| Refrigeration | `0x3E` | Medicine (0.3), Chemistry (0.2), Electricity (0.4) |
+| Luftwaffe  | `0x3F` | Flight (0.7), Military Tradition (0.2), Fascism (0.2)  |
+| Nuclear Energy | `0x40` | Atomic Theory (0.6), Magnetism (0.7), Education (0.2) |
+| Electronics | `0x41` | Atomic Theory (0.3), Magnetism (0.3), Electricity (0.4) |
+| Rocketry   | `0x42` | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
+| Computers | `0x43` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
+| Robotics | `0x44` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
+| Artificial Intelligence | `0x45` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
+| Fusion  | `0x46` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
 
 ## Units
 
@@ -223,23 +224,30 @@ The discovery of a technology or other achievements enable unit productions or r
 | War Elephant    | L | Animal Husbandry      | (4,1,4) | 200 + 25 Elephants | - |
 | Catapult        | L | Construction          | (6,1,1) | 60 | - |
 | Trebuchet       | L | Metal Casting         | (7,1,1) | 80 + 10 Iron/Copper | - |
-| Trireme         | L | Map Making            | (2,1,4) | 40 | - |
-| Galley          | L | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
+| Trireme         | O | Map Making            | (2,1,4) (2) | 40 | - |
+| Galley          | O | Map Making + Horseback Riding  | (1,1,4) | 40 | - |
 | Horse Archer    | L | Animal Husbandry + Horseback Riding | (2,1,4) | 200 + 25 Horses | - |
-| Galleon         | L | Ship Building         | (4,1,4) | 200 + 100 Iron | - |
+| Merchantman     | O | Metallurgy            | (4,1,5) (4) | 100 + 50 Copper | - |
+| Galleon         | O | Ship Building         | (4,1,4) (6) | 200 + 100 Iron | - |
 | Maceman         | L | Feudalism             | (5,5,1) | 60 + 30 Iron/Copper | - |
 | Conquistador    | L | Feudalism             | (6,5,1) | 40 + 20 Iron/Copper | SPANISH_CIVILIZATION |
 | Musketman       | L | Gunpowder             | (6,6,1) | 50  + 20 Guns | - |
 | Redcoat         | L | Gunpowder             | (7,6,1) | 50  + 30 Guns | ENGLISH_CIVILIZATION |
+| Man-Of-War      | O | Charters              | (7,5,5) (2) | 200 + 100 Guns | - |
 | Granadier       | L | Chemistry             | (7,4,1) | 60  + 30 Guns + 10 Gunpowder | - |
 | Cavalry         | L | Military Tradition    | (6,3,3) | 60 + 50 Horses + 50 Guns | - |
 | Cannon          | L | Metallurgy            | (8,2,1) | 20  + 100 Iron | - |
 | Diplomat        | L | Philosophy            | (1,1,3) | 40  | - |
-| Troopship       | L | Combustion            | (3,6,5) | 100 + 20 Oil | - |
-| Rifleman        | L | Electricity           | (7,10,1)| 50  | - | 
-| Marine          | L | Electricity           | (9,10,1)| 50  | AMERICAN_CIVILIZATION |
+| Troopship       | O | Combustion            | (3,6,6) (6) | 100 + 20 Oil | - |
+| Rifleman        | L | Electricity           | (7,10,1)| 50 + 20 Gun | - | 
+| Marine          | L | Electricity           | (9,10,1)| 50 + 20 Gun | AMERICAN_CIVILIZATION |
 | Spy             | L | Fascism               | (1,1,3) | 80  | - |
-| Rocket Launcher | L | Electronics           | (12,5,2) | 300  + 50 Aluminium + 50 Oil | - |
+| Tank            | L | Combustion            | (12, 10, 3) | 100 + 20 Steel + 20 Oil| - |
+| Cruiser         | O | Steel                 | (10,8,7) (0) | 300 + 20 Steel + 20 Oil|-|
+| Mech Infrantry  | L | Combustion + Electronics| (10,12,3) | 100 + 20 Steel + 20 Electronics | - |
+| Rocket Launcher | L | Electronics           | (13,5,2) | 300  + 50 Aluminium + 50 Oil | - |
+| Humvee          | L | Computers             | (10,10,4) | 50 + 20 Oil | - |
+| Gunship         | A | Luftwaffe + Computers | (14,8,8)  | 100 + 50 Aluminium + 50 Oil | - |
 | Missile         | A | Rocketry + Electronics| (20,1,10) | 500  + 50 Aluminium | - |
 | Nuclear         | A | Rocketry + Nuclear Energy | (100,1,40) | 1000  + 20 Uranium | WONDER_MANHATTAN_PROJECT |
 | Drone           | A | Artificial Intelligence   | (10,2,10) | 40  + 20 Robots | - |
@@ -392,9 +400,9 @@ Improvements are built by a Worker on the tile it stands on. The Worker works of
 | Improvement | Key | Effort (turns) | Where it can be built | Effect |
 |---|---|---|---|---|
 | Road       | r | 9 (5)  | Any land tile | Moving along a road costs 1/3.  Shields +1, Trade +1, Coins +1, Science x2, Culture x2 |
-| Railroad   | R | 9 (5)  | Any land tile (a road is not required) | Moving along a railroad costs 1/9.  Shields +1, Trade x2 +1, Coins x2 +1, Science x3 +1, Culture x3 +1 |
-| Irrigation | I | 9 (5)  | Not on Hills, Arctic, Mountains, Swamp or Forest.  A river, river mouth, lake, oasis or irrigated tile must be next to it (N, S, E or W) | Food x2 |
-| Mine       | M | 9 (5)  | Any land tile | Shields x2.  Gold, Copper, Iron, Silver, Gems, Carbon, Uranium, Litium, Aluminium and Helium-3 give their commodity only with a mine |
+| Railroad   | R | 9 (5)  | Any land tile (a road is not required).  Needs the Railroad technology | Moving along a railroad costs 1/9.  Shields +1, Trade x2 +1, Coins x2 +1, Science x3 +1, Culture x3 +1 |
+| Irrigation | I | 9 (5)  | Not on Hills, Arctic, Mountains, Swamp or Forest.  A river, river mouth, lake, oasis or irrigated tile must be next to it (N, S, E or W).  Needs the Agriculture technology | Food x2 |
+| Mine       | M | 9 (5)  | Any land tile.  Needs the Mining technology | Shields x2.  Gold, Copper, Iron, Silver, Gems, Carbon, Uranium, Litium, Aluminium and Helium-3 give their commodity only with a mine |
 | Quarry     | U | 9 (5)  | Only on Marble | Marble gives its commodity |
 | Camp       | A | 6 (3)  | Only on Doe, Game or Seal | They give Furs |
 | Derrick    | E | 12 (6) | Only on Oil | Oil gives its commodity |
@@ -864,6 +872,11 @@ The AI needs:
 - When a city is built it assigns the tiles to maximize food production.
 - A city can be built anywhere.
 - When a civilization discovers 'Artificial Intelligence' it connects to an orchestator and can delegate their control directly to a LLM model through the ochestator.
+
+
+# Map Editor
+
+- The map editor is used to create customs maps.
 
 
 # Remaining Open Questions without resolution (will be resolved in the future)

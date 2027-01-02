@@ -106,6 +106,7 @@ void TestCase_042::init()
     factions[vikings]->autoPlayer = false;
     factions[vikings]->song = nullptr;
     initDiplomacy(diplomacy, factions.size());
+    dee.regDep(factionContext(vikings), TECH_AGRICULTURE);
 
     City *c = new City(&map, vikings, getNextCityId(), 0, 0);
     c->setName("Kattegat");

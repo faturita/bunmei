@@ -210,14 +210,15 @@ static int countUnits(int faction, int subtype)
 // resource of the tile needs to give its commodity.  Then, for the tiles a city works: irrigation
 // (food is what grows a city), roads (+1 shield, trade and coin), mines where there are shields,
 // railroads.  For the ones nobody works yet, only the irrigation that will make them worth it.
-static Command wantedImprovement(int lat, int lon, bool worked)
+// Never one whose technology the faction does not know.
+static Command wantedImprovement(int faction, int lat, int lon, bool worked)
 {
     mapcell &cell = map.cell(lat, lon);
     if (cell.code != LAND)
         return Command::None;
 
     int required = cell.resource != 0 ? getRequiredImprovement(improvementresources, cell.resource) : 0;
-    if (required != 0 && (cell.improvements & required) != required)
+    if (required != 0 && (cell.improvements & required) != required && knowsImprovement(faction, required))
         switch (required)
         {
             case MINE:       return Command::BuildMineOrder;
@@ -227,7 +228,7 @@ static Command wantedImprovement(int lat, int lon, bool worked)
             case PLANTATION: return Command::BuildPlantationOrder;
         }
 
-    if (!cell.hasIrrigation() && tileHasWaterOasisOrIrrigationNearby(lat, lon))
+    if (knowsImprovement(faction, IRRIGATION) && !cell.hasIrrigation() && tileHasWaterOasisOrIrrigationNearby(lat, lon))
     {
         if (tileBiomaAllowsImprovement(improvementbiomarestrictions, IRRIGATION, cell.bioma))
             return Command::BuildIrrigationOrder;
@@ -241,9 +242,9 @@ static Command wantedImprovement(int lat, int lon, bool worked)
 
     if (!cell.hasRoad())
         return Command::BuildRoadOrder;
-    if (!cell.hasMine() && cell.getResourceProductionRate(SHIELDS) > 1)     // The road is one of them.
+    if (knowsImprovement(faction, MINE) && !cell.hasMine() && cell.getResourceProductionRate(SHIELDS) > 1)     // The road is one of them.
         return Command::BuildMineOrder;
-    if (!cell.hasRailroad())
+    if (knowsImprovement(faction, RAILROAD) && !cell.hasRailroad())
         return Command::BuildRailroadOrder;
 
     return Command::None;
@@ -276,7 +277,7 @@ static bool findWork(Unit* w, coordinate &found)
                     continue;
                 coordinate t = map.worldStep(c->latitude, c->longitude, i, j);
                 int d = steps(t, w->getCoordinate()) + (worked ? 0 : UNWORKED);
-                if (d >= best || wantedImprovement(t.lat, t.lon, worked) == Command::None || reserved(t, w->id))
+                if (d >= best || wantedImprovement(w->faction, t.lat, t.lon, worked) == Command::None || reserved(t, w->id))
                     continue;
                 best = d;
                 found = t;
@@ -1073,7 +1074,7 @@ static int chooseProduction(City* c)
             if (c->workingOn(i, j))
             {
                 coordinate t = map.worldStep(c->latitude, c->longitude, i, j);
-                work = wantedImprovement(t.lat, t.lon, true) != Command::None;
+                work = wantedImprovement(c->faction, t.lat, t.lon, true) != Command::None;
             }
 
     if (work && nworkers < ncities)
@@ -1427,7 +1428,7 @@ static void moveWorker(Unit* w)
     if ((it != workerTarget.end() && it->second == here) || !reserved(here, w->id))
     {
         mapcell &cell = map.cell(here.lat, here.lon);
-        Command c = wantedImprovement(here.lat, here.lon, cell.belongsToCity());
+        Command c = wantedImprovement(w->faction, here.lat, here.lon, cell.belongsToCity());
         bool sent = it != workerTarget.end() && it->second == here;
         if (c != Command::None && cell.f_id_owner == w->faction && (cell.belongsToCity() || sent))
         {

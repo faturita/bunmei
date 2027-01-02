@@ -24,6 +24,7 @@
 #include "../engine.h"
 #include "../Faction.h"
 #include "../diplomacy.h"
+#include "../dee.h"
 #include "../coordinator.h"
 #include "../usercontrols.h"
 #include "../messages.h"
@@ -36,6 +37,7 @@ extern std::unordered_map<int, std::string> tiles;
 extern Factions factions;
 extern DiplomacyTable diplomacy;
 extern Coordinator coordinator;
+extern DependencyEvaluationEngine dee;
 extern std::unordered_map<int, Unit*> units;
 extern std::vector<Message> messages;
 extern ImprovementEffort improvementeffort;
@@ -113,6 +115,8 @@ void TestCase_008::init()
     factions[vikings]->autoPlayer = false;
     factions[vikings]->song = nullptr;
     initDiplomacy(diplomacy, factions.size());
+    dee.regDep(factionContext(vikings), TECH_AGRICULTURE);
+    dee.regDep(factionContext(vikings), TECH_MINING);
 
     roadW     = placeUnit<Worker>(0,0)->id;
     dryW      = placeUnit<Worker>(-5,4)->id;

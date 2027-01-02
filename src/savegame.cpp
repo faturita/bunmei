@@ -540,7 +540,7 @@ void loadCityTaxes(std::istream& in)
 
 #define SAVEGAME_MAGIC          "BUNMEISV"
 #define SAVEGAME_MAGIC_SIZE     8
-#define SAVEGAME_FORMAT_VERSION 3u   // 2: the faction list follows the year. 3: diplomacy, city prosperity (st/at)
+#define SAVEGAME_FORMAT_VERSION 4u   // 2: the faction list follows the year. 3: diplomacy, city prosperity (st/at). 4: Railroad moved the technology codes
 
 // magic + headerSize + payloadSize + digest
 #define SAVEGAME_HEADER_SIZE (SAVEGAME_MAGIC_SIZE + 4 + 8 + MD5_DIGEST_SIZE)

@@ -56,6 +56,7 @@ void chooseResearch(int factionId, bool force = false);
 // already irrigated (irrigation extends as a network). lat/lon are REAL map coordinates --
 // the neighbours are read with map.cell(), never the screen-space map.north/south/east/west,
 // which would add the viewing faction's map offset.
+bool knowsImprovement(int factionid, int improvement);
 bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon);
 
 // ---- Civilizations: the table factions are made from, and how they arise and are lost ----

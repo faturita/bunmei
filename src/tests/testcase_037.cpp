@@ -5,7 +5,7 @@
 //  Vikings (human) and Romans, every faction at the root (Language). A Viking city.
 //    A: /discover 0x2d: the Vikings know Steam Power (not its parents), its code is in the DEE,
 //       it is in their Frontier, a Textile Mill becomes buildable; the Romans learn nothing.
-//    B: a decimal code works too: /discover 46 is Industrialization.
+//    B: a decimal code works too: /discover 47 is Industrialization.
 //    C: /discover 0x2d again: "We already know Steam Power."; /discover 0x99: no such
 //       technology; /discover abc: the usage line.
 
@@ -154,12 +154,12 @@ int TestCase_037::check(int tick)
         REQUIRE(canBuild(BUILDABLE_TEXTILEMILL), "what it unlocks can be built");
         REQUIRE(posted("Our scholars have discovered Steam Power."), "the discovery is announced");
         REQUIRE(!techtree.graph(romans).isDiscovered(TECH_STEAM_POWER) && !dee.verifyDep(factionContext(romans), TECH_STEAM_POWER), "the other faction learns nothing");
-        typeLine("/discover 46");
+        typeLine("/discover 47");
     }
     if (tick == 70)
     {
         // ---- B ----
-        REQUIRE(techtree.graph(vikings).isDiscovered(TECH_INDUSTRIALIZATION), "a decimal code works too: 46 is Industrialization");
+        REQUIRE(techtree.graph(vikings).isDiscovered(TECH_INDUSTRIALIZATION), "a decimal code works too: 47 is Industrialization");
 
         // ---- C ----
         typeLine("/discover 0x2d");

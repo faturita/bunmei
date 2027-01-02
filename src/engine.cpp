@@ -2002,6 +2002,18 @@ static int requestedQuantity(const CommandOrder& co)
     return co.parameters.quantity == 0 ? 100 : std::min(100, co.parameters.quantity);
 }
 
+// Some improvements can only be built by a faction that knows their technology (SPEC.md Improvements).
+bool knowsImprovement(int factionid, int improvement)
+{
+    switch (improvement)
+    {
+        case IRRIGATION: return dee.verifyDep(factionContext(factionid), TECH_AGRICULTURE);
+        case MINE:       return dee.verifyDep(factionContext(factionid), TECH_MINING);
+        case RAILROAD:   return dee.verifyDep(factionContext(factionid), TECH_RAILROAD);
+        default:         return true;
+    }
+}
+
 // See engine.h.  Verbatim from bunmei.
 bool tileHasWaterOasisOrIrrigationNearby(int lat, int lon)
 {
@@ -2864,7 +2876,11 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.cell(worker->latitude,worker->longitude).hasIrrigation())
+            if (!knowsImprovement(worker->faction, IRRIGATION))
+            {
+                message(year, co.parameters.factionid, "Cannot build an irrigation: Agriculture has not been discovered.");
+            }
+            else if (map.cell(worker->latitude,worker->longitude).hasIrrigation())
             {
                 message(year, co.parameters.factionid, "Cannot build an irrigation here: already irrigated.");
             }
@@ -2889,7 +2905,11 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.cell(worker->latitude,worker->longitude).hasMine())
+            if (!knowsImprovement(worker->faction, MINE))
+            {
+                message(year, co.parameters.factionid, "Cannot build a mine: Mining has not been discovered.");
+            }
+            else if (map.cell(worker->latitude,worker->longitude).hasMine())
             {
                 message(year, co.parameters.factionid, "Cannot build a mine here: already built.");
             }
@@ -2906,7 +2926,11 @@ void processCommandOrders()
     {
         if(Worker* worker = dynamic_cast<Worker*>(units[co.parameters.spawnid]))
         {
-            if (map.cell(worker->latitude,worker->longitude).hasRailroad())
+            if (!knowsImprovement(worker->faction, RAILROAD))
+            {
+                message(year, co.parameters.factionid, "Cannot build a railroad: Railroad has not been discovered.");
+            }
+            else if (map.cell(worker->latitude,worker->longitude).hasRailroad())
             {
                 message(year, co.parameters.factionid, "Cannot build a railroad here: already built.");
             }

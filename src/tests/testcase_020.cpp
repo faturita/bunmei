@@ -9,7 +9,7 @@
 //  factions, Kattegat's prosperity (st/at), the Vikings' Monarchy.
 //    A: /save tc020.sav and /savemap tc020 typed in the teletype write saves/tc020.sav (+ .map)
 //       and saves/tc020.map.
-//    B: readSaveGame() accepts the file (format 3, md5 ok) and refuses a copy with one byte changed.
+//    B: readSaveGame() accepts the file (format 4, md5 ok) and refuses a copy with one byte changed.
 //    C: loadMap() puts back a tile that was changed after /savemap.
 //    D: the world is emptied and loaded back as loadWorldModelling() (-loadgame) does: every block.
 
@@ -219,7 +219,7 @@ int TestCase_020::check(int tick)
         // ---- B ----
         std::string data;
         SaveGameInfo info;
-        REQUIRE(readSaveGame("saves/tc020.sav", data, info) && info.savegameVersion == 3, "readSaveGame accepts the file (format 3, md5 ok)");
+        REQUIRE(readSaveGame("saves/tc020.sav", data, info) && info.savegameVersion == 4, "readSaveGame accepts the file (format 4, md5 ok)");
 
         std::ifstream in("saves/tc020.sav", std::ios::binary);
         std::stringstream all;
