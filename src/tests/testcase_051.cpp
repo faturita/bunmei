@@ -5,7 +5,7 @@
 //  and Uppsala, each with a Market; the Romans have Roma, their capital.
 //    A: a Palace needs 1000 shields: with one less nothing changes.
 //    B: completed in Birka: Birka has the flag and the only Palace, Kattegat keeps its Market. Roma,
-//       of another faction, does not change. Birka pays the units from that year on.
+//       of another faction, does not change. Kattegat still pays the units that year, Birka from the next one.
 //    C: Kattegat, without a Palace now, can build one again and take the capital back.
 //    D: a faction with no capital gets one by building a Palace.
 //    E: the Romans conquer Uppsala, the capital: its Palace is destroyed, its Market is not. The Vikings
@@ -125,6 +125,7 @@ void TestCase_051::init()
     }
     initDiplomacy(diplomacy, factions.size());
     initTechnologies(techtree, factions.size(), dee);
+    for (auto& f : factions) setGovernment(f, GOVERNMENT_REPUBLIC, dee);     // The common rules: no waste, debts allowed.
 
     birka    = placeCity(vikings, "Birka", 0, 15);
     kattegat = placeCity(vikings, "Kattegat", 0, 0);
@@ -197,11 +198,11 @@ int TestCase_051::check(int tick)
 
         // ---- B ----
         int coins = cityProductionRate(cities[birka], COINS), old = cityProductionRate(cities[kattegat], COINS);
-        palaceYear(birka, 1000);             // Kattegat may still pay its Palace (1 coin) this year.
+        palaceYear(birka, 1000);
         REQUIRE(cities[birka]->resources[SHIELDS] == 0, "the Palace takes 1000 shields");
         REQUIRE(capitalIs(birka), "Birka is the capital, with the only Palace of the Vikings");
         REQUIRE(cities[kattegat]->buildings.size() == 1 && cities[birka]->buildings.size() == 2, "the previous capital keeps its other buildings");
-        REQUIRE(cities[birka]->resources[COINS] == coins - 1 - 3 && cities[kattegat]->resources[COINS] >= old - 2, "the new capital pays the units, the previous one only its buildings");
+        REQUIRE(cities[birka]->resources[COINS] == coins - 1 && cities[kattegat]->resources[COINS] == old - 2 - 3, "the capital of that year paid the units and both its buildings");
         REQUIRE(factionCapital(vikings) == cities[birka], "and it is the treasury");
 
         // ---- C ----

@@ -18,6 +18,7 @@
 #include <unordered_map>
 
 #include "engine.h"
+#include "governmentrules.h"
 #include "mapmodel.h"
 #include "units/Unit.h"
 #include "units/Warrior.h"
@@ -479,18 +480,27 @@ int cityTax(City* city, int gathered)
     City* capital = factionCapital(city->faction);
     if (capital == nullptr || capital == city || gathered <= 0)
         return 0;
-    return (int)((float)gathered * factions[city->faction]->citytax);
+    return (int)((float)gathered * rulesOf(city->faction).cityTaxRate(factions[city->faction]));
 }
 
 int cityTaxBalance(City* city)
 {
-    if (factionCapital(city->faction) != city)
-        return -cityTax(city, cityProductionRate(city, COINS));
+    City* capital = factionCapital(city->faction);
+    bool paysbuildings = capital != nullptr && rulesOf(city->faction).capitalPaysBuildings();
+
+    // What a city sends, minus what the capital pays there.
+    auto sent = [&](City* c)
+    {
+        return cityTax(c, cityProductionRate(c, COINS)) - (paysbuildings ? c->getBuildingConsumptionRate(COINS) : 0);
+    };
+
+    if (capital != city)
+        return -sent(city);
 
     int received = 0;
     for (auto& [k, c] : cities)
-        if (c->faction == city->faction)
-            received += cityTax(c, cityProductionRate(c, COINS));
+        if (c->faction == city->faction && c != capital)
+            received += sent(c);
     return received;
 }
 
@@ -651,6 +661,20 @@ static void loseCapital(City* c)
             ++it;
 }
 
+void destroyBuilding(City* c, Building* building)
+{
+    c->buildings.erase(std::remove(c->buildings.begin(), c->buildings.end(), building), c->buildings.end());
+
+    // Its perks go with it, except the ones another building of the city gives too.
+    for (int code : building->getPerkCodes())
+        dee.unregDep(cityContext(c->id), code);
+    for (Building* other : c->buildings)
+        dee.regDep(cityContext(c->id), other->getPerkCodes());
+    updateGrowthFactor(c);
+
+    delete building;
+}
+
 // The city has just built a Palace: it is the capital now, and the previous one loses its Palace.
 static void moveCapital(City* capital)
 {
@@ -660,6 +684,8 @@ static void moveCapital(City* capital)
     capital->setCapitalCity();
 }
 
+// This is core of the game and does not depend on government's structure or policies.
+// What does depend on it is asked to rulesOf() (governmentrules.h).
 void endOfYear()
 {
     year++;
@@ -669,7 +695,6 @@ void endOfYear()
     // only reveals for units that actually moved.
     updateFogOfWar();
 
-    std::unordered_map<int, int> salaries;
     for (auto& [k, u] : units)
     {
         // Units in movement debt (negative moves) recover one year of moves at a time
@@ -685,160 +710,58 @@ void endOfYear()
 
         checkUnitMeetings(u);
 
-        // @NOTE: Calculate all the salaries....
-        salaries[u->faction] += u->getConsumptionRate(COINS);
-
     }
 
     std::unordered_map<int, int> taxes;     // What the cities of each faction send to its capital.
-    std::vector<int> todelete;
-    // Iterate on every city....
-    for (auto& [k, c] : cities) 
+    for (auto& [k, c] : cities)
     {
-        // Pick two food items per one population and gather the rest.
-        // If granary is present the amount of food that is required to increase the population is half.
+        // A debt from another government, or from the previous owner of the city, is forgotten.
+        if (!rulesOf(c->faction).allowsDebt())
+            c->resources[COINS] = std::max(0, c->resources[COINS]);
 
-        // @FIXME: verify that there is only one city with a palace and that city reset it as the capital.
-
-        printf("City %s\t\t\thas %02d pop and %03d food\n",c->name,c->getCityPop(),c->resources[FOOD]);
         const int savedcoins = c->resources[COINS];
-
-        // Go through all the map locations and gather all the resources.
-        for(int r_id : ALL_CORE_RESOURCES)
-        {
-            c->resources[r_id] += c->getProductionRate(r_id) + cityPerkProductionBonus(c, r_id);
-        }
-
-        // Commodities: gathered from every special resource within range regardless of
-        // whether the tile is worked (see City::getCommodityProductionRate).
-        for(int commodity_id : ALL_COMMODITIES)
-        {
-            c->resources[commodity_id] += c->getCommodityProductionRate(commodity_id);
-
-        }
-
-        // Reduce the number of resources according to what is required now.
-        for(int r_id : ALL_CORE_RESOURCES)
-        {
-            c->resources[r_id] -= c->getConsumptionRate(r_id);
-        }
-
-        // Convert trade accordingly.  Trade is not accummulated
-        if (dee.verifyDep(cityContext(c->id), TRADE_SURPLUS_CODE))
-        {
-            c->resources[TRADE] *= 2;   // Double the trade if the city has the trade surplus perk
-        }
-
-        c->resources[COINS] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[0]);
-        c->resources[SCIENCE] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[1]);
-        c->resources[CULTURE] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[2]);
-        c->resources[LUXURY] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[3]);
-
-        c->resources[TRADE]=0;
-
-        if (dee.verifyDep(cityContext(c->id), SCIENCE_SURPLUS_CODE))
-        {
-            c->resources[SCIENCE] *= 2;   // Double the science if the city has the science surplus perk
-        }
+        gatherBasicResources(c);
 
         // The city tax, on the coins gathered this year (not on the savings), before the city pays
         // for its buildings with what is left.
         int tax = cityTax(c, c->resources[COINS] - savedcoins);
         c->resources[COINS] -= tax;
         taxes[c->faction] += tax;
+    }
 
+    // After the loop: every city has to send its tax first.
+    for (auto& f : factions)
+        if (City* capital = factionCapital(f->id))
+            capital->resources[COINS] += taxes[f->id];
+
+    for (auto& [k, c] : cities)
+    {
         // Production from building and costs deductions.
         operateCityBuildings(c);
 
         // After the buildings: what they made this year counts, and they come first for a shared input.
         produceLuxury(c);
+    }
 
-        // @NOTE: c->coresources[COINS] can be negative.
+    // Before the production: a unit built this year gets its first salary next year.
+    for (auto& f : factions)
+        rulesOf(f->id).payExpenses(f->id);
 
-        // Peek the production queue.
-        if (c->productionQueue.size()>0)
-        {
-            BuildableFactory *bf = c->productionQueue.front();
+    for (auto& [k, c] : cities) 
+    {
+        peekResourceQueue(c);
+    }
 
-            // @FIXME: Allow to get all the required resources in a table and call the check with the list of the amount of
-            //.  required resources so each factory can check its own rule.
 
-            // Access bf and get the list of needed resources (just the ids)
-            // load the number of resources available into a list
-            // and check calling fullfilment(list) which will return the list of deductions.
-
-            // If true, the list of pairs (resource, amount) will be used to deduct the resources from the city.
-
-            std::vector<int> requiredResources = bf->getRequiredResources();
-
-            std::unordered_map<int, Resource*> availableResources;
-            for (int r_id : requiredResources)
-            {
-                availableResources[r_id] = new Resource{r_id, c->resources[r_id]};
-            }
-
-            std::vector<Resource*> consumedResources = bf->fullfillment(availableResources);
-            if ( consumedResources.size() > 0)
-            {
-                for (Resource* r : consumedResources)
-                {
-                    c->resources[r->id] -= r->amount;          // Consume the resources and confirm the creation.
-                }
-
-                // Access the production queue from the city, build the latest thing in the queue and move forward with the next one
-                c->productionQueue.pop();
-                Buildable *b = bf->create();
-
-                if (b->getType() == BuildableType::UNIT)
-                {
-                    Unit *unit = (Unit*)b;
-                    unit->longitude = c->longitude;
-                    unit->latitude = c->latitude;
-                    unit->id = getNextUnitId();
-                    unit->faction = c->faction;
-                    unit->availablemoves = unit->getUnitMoves();
-
-                    if (RIDERS.count(unit->getSubType()) && dee.verifyDep(cityContext(c->id), VETERAN_RIDER))
-                    {
-                        unit->veteranRider();
-                    }
-
-                    if (dee.verifyDep(cityContext(c->id), VETERAN_CODE))  // Set the code name as something that depends on the feature
-                    {
-                        unit->veteran();
-                    }
-
-                    units[unit->id] = unit;
-
-                    c->reduceHeadCount(unit->getSize());
-                }
-                else
-                {
-                    Building *building = (Building*)b;
-                    building->faction = c->faction;
-                    c->buildings.push_back(building);
-
-                    dee.regDep(cityContext(c->id), building->getPerkCodes());
-                    updateGrowthFactor(c);
-
-                    if (building->getSubType() == BUILDING_PALACE)
-                        moveCapital(c);
-
-                    message(year, c->faction, "City %s has built %s.",c->name,building->name);
-                    // Only the faction the user is looking at hears its own cities building.
-                    if (c->faction == coordinator.v_f_id)
-                        built();
-                }
-
-                // After the new building and its perks: they count for what comes next.
-                startNextProduction(c);
-            }
-        } else { // Reset resources if there is nothing to build.
-            c->resources[SHIELDS] = 0;
-            //message(year, c->faction, "City %s has nothing to build.",c->name);
-        }
+    for (auto& [k, c] : cities) 
+    {
         capResources(c);
-        
+    }
+
+    // Manage city population growth (does not depend on government type)
+    std::vector<int> todelete;
+    for (auto& [k, c] : cities) 
+    {
         // Balance city population according to available resources. The box (reserve + growth
         // part, City::getFoodReserve()) is full: the growth part becomes the new population point
         // and the reserve stays. A shortage eats the growth part first, so the reserve protects pop.
@@ -865,21 +788,10 @@ void endOfYear()
 
                 // @FIXME: When a city is captured with pop 1 it should be burned.
             }
-
         }
-
     }
 
-    // The capital receives the taxes and pays the salaries of the units, into deficit if needed.
-    // After the loop: every city has to send its tax first.
-    for (auto& f : factions)
-    {
-        City* c = factionCapital(f->id);
-        if (c == nullptr) continue;
-        c->resources[COINS] += taxes[f->id] - salaries[f->id];
-        printf("City %s\t\t\thas received %d in taxes and paid %d in salaries (Net in city %d).\n",c->name,taxes[f->id],salaries[f->id],c->resources[COINS]);
-    }
-
+    // City keepup, deletion.
     for(auto& cid:todelete)
     {
         City* c = cities[cid];
@@ -899,21 +811,163 @@ void endOfYear()
     // do not radiate): spend each city's CULTURE heating the land around it.
     spreadCulture();
 
-    // --- Prosperity ----------------------------------------------------------------------
-     for (auto& [k, c] : cities)
-    {
-        const float FACTOR = 0.01f;
+    adjustProsperity();
 
-        // @NOTE: This is very libertarian for the current times, deficit makes people unhappy.
-        int deficit = std::abs( std::min(0, c->resources[COINS]) );
+    advanceResearch();
+
+    foundReligions(dee);
+
+    for(auto& f:factions)
+    {
+        f->ready();
+    }
+}
+
+void gatherBasicResources(City *&c)
+{
+    printf("City %s\t\t\thas %02d pop and %03d food\n", c->name, c->getCityPop(), c->resources[FOOD]);
+
+    // Go through all the map locations and gather all the resources.
+    for (int r_id : ALL_CORE_RESOURCES)
+    {
+        c->resources[r_id] += c->getProductionRate(r_id) + cityPerkProductionBonus(c, r_id);
+    }
+
+    // Commodities: gathered from every special resource within range regardless of
+    // whether the tile is worked (see City::getCommodityProductionRate).
+    for (int commodity_id : ALL_COMMODITIES)
+    {
+        c->resources[commodity_id] += c->getCommodityProductionRate(commodity_id);
+    }
+
+    // Reduce the number of resources according to what is required now.
+    for (int r_id : ALL_CORE_RESOURCES)
+    {
+        c->resources[r_id] -= c->getConsumptionRate(r_id);
+    }
+
+    // Convert trade accordingly.  Trade is not accummulated
+    if (dee.verifyDep(cityContext(c->id), TRADE_SURPLUS_CODE))
+    {
+        c->resources[TRADE] *= 2; // Double the trade if the city has the trade surplus perk
+    }
+
+    c->resources[COINS] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[0]);
+    c->resources[SCIENCE] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[1]);
+    c->resources[CULTURE] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[2]);
+    c->resources[LUXURY] += (int)((float)c->resources[TRADE] * factions[c->faction]->rates[3]);
+
+    // Basic trade has been used, reset it.
+    c->resources[TRADE] = 0;
+
+    // @NOTE: Apply perks to the city's resources after basic trade conversion.
+    if (dee.verifyDep(cityContext(c->id), SCIENCE_SURPLUS_CODE))
+    {
+        c->resources[SCIENCE] *= 2; // Double the science if the city has the science surplus perk
+    }
+}
+
+void peekResourceQueue(City *&c)
+{
+    // Peek the production queue.
+    if (c->productionQueue.size() > 0)
+    {
+        BuildableFactory *bf = c->productionQueue.front();
+
+        // @FIXME: Allow to get all the required resources in a table and call the check with the list of the amount of
+        //.  required resources so each factory can check its own rule.
+
+        // Access bf and get the list of needed resources (just the ids)
+        // load the number of resources available into a list
+        // and check calling fullfilment(list) which will return the list of deductions.
+
+        // If true, the list of pairs (resource, amount) will be used to deduct the resources from the city.
+
+        std::vector<int> requiredResources = bf->getRequiredResources();
+
+        std::unordered_map<int, Resource *> availableResources;
+        for (int r_id : requiredResources)
+        {
+            availableResources[r_id] = new Resource{r_id, c->resources[r_id]};
+        }
+
+        std::vector<Resource *> consumedResources = bf->fullfillment(availableResources);
+        if (consumedResources.size() > 0)
+        {
+            for (Resource *r : consumedResources)
+            {
+                c->resources[r->id] -= r->amount; // Consume the resources and confirm the creation.
+            }
+
+            // Access the production queue from the city, build the latest thing in the queue and move forward with the next one
+            c->productionQueue.pop();
+            Buildable *b = bf->create();
+
+            if (b->getType() == BuildableType::UNIT)
+            {
+                Unit *unit = (Unit *)b;
+                unit->longitude = c->longitude;
+                unit->latitude = c->latitude;
+                unit->id = getNextUnitId();
+                unit->faction = c->faction;
+                unit->availablemoves = unit->getUnitMoves();
+
+                if (RIDERS.count(unit->getSubType()) && dee.verifyDep(cityContext(c->id), VETERAN_RIDER))
+                {
+                    unit->veteranRider();
+                }
+
+                if (dee.verifyDep(cityContext(c->id), VETERAN_CODE)) // Set the code name as something that depends on the feature
+                {
+                    unit->veteran();
+                }
+
+                units[unit->id] = unit;
+
+                c->reduceHeadCount(unit->getSize());
+            }
+            else
+            {
+                Building *building = (Building *)b;
+                building->faction = c->faction;
+                c->buildings.push_back(building);
+
+                dee.regDep(cityContext(c->id), building->getPerkCodes());
+                updateGrowthFactor(c);
+
+                if (building->getSubType() == BUILDING_PALACE)
+                    moveCapital(c);
+
+                message(year, c->faction, "City %s has built %s.", c->name, building->name);
+                // Only the faction the user is looking at hears its own cities building.
+                if (c->faction == coordinator.v_f_id)
+                    built();
+            }
+
+            // After the new building and its perks: they count for what comes next.
+            startNextProduction(c);
+        }
+    }
+    else
+    { // Reset resources if there is nothing to build.
+        c->resources[SHIELDS] = 0;
+        // message(year, c->faction, "City %s has nothing to build.",c->name);
+    }
+}
+
+void adjustProsperity()
+{
+    // --- Prosperity ----------------------------------------------------------------------
+    for (auto &[k, c] : cities)
+    {
+        const float FACTOR = rulesOf(c->faction).luxuryFactor();
 
         // What makes people happy
         c->st -= (c->resources[LUXURY] * FACTOR);
         c->at -= (c->resources[LUXURY] * FACTOR);
 
-        // What makes people poor and sad.
-        c->st += (deficit * FACTOR);
-        c->at += (c->getCityPop() * FACTOR);
+        // What makes them poor and sad, or safe, depends on the government.
+        rulesOf(c->faction).adjustProsperity(c);
 
         // Clamp the subsistence and affluence levels to the range [0.0, 1.0].
         c->st = std::max(0.0f, c->st);
@@ -923,33 +977,28 @@ void endOfYear()
         c->at = std::min(1.0f, c->at);
 
         // @NOTE: Ensure that the subsistence level does not exceed the affluence level.
-        c->st = std::min( c->st, c->at);  
+        c->st = std::min(c->st, c->at);
 
         printf("City %s\t\t\tst=%.2f, at=%.2f (luxury spent=%d) for faction %d.\n", c->name, c->st, c->at, c->resources[LUXURY], c->faction);
 
-
         // City gathered luxury from this year is consumed.
         c->resources[LUXURY] = 0;
-    }   
+    }
+}
 
-    // ---- Research ----------------------------------------------------------------------
-    // Every city's SCIENCE for the year is pooled per faction, poured into whatever that
-    // faction currently has selected, and the city's counter cleared -- SCIENCE is spent on
-    // research, not stockpiled in the city. Then the tech graph is stepped: anything that
-    // fires is discovered and its dependency code registered, which is what makes the
-    // buildables gated behind it appear.
-    std::unordered_map<int,int> sciencePerFaction;
-    for (auto& [k, c] : cities)
+void advanceResearch()
+{
+    std::unordered_map<int, int> sciencePerFaction;
+    for (auto &[k, c] : cities)
     {
         sciencePerFaction[c->faction] += c->resources[SCIENCE];
 
         printf("City %s\t\t\thas contributed %d science to faction %d.\n", c->name, c->resources[SCIENCE], c->faction);
 
-
         c->resources[SCIENCE] = 0;
     }
 
-    for(auto& f:factions)
+    for (auto &f : factions)
     {
         // A faction with no target yet (or one that just went stale because everything it led
         // to is known) is asked now, if it is a human one: the AIs choose in their own turn.
@@ -958,7 +1007,7 @@ void endOfYear()
         std::vector<int> discovered = techtree.advance(f->id, sciencePerFaction[f->id], dee);
         for (int id : discovered)
         {
-            const Tech* t = techtree.graph(f->id).getTech(id);
+            const Tech *t = techtree.graph(f->id).getTech(id);
             message(year, f->id, "Our scholars have discovered %s.", t != nullptr ? t->name.c_str() : "something");
         }
 
@@ -974,52 +1023,7 @@ void endOfYear()
                 discovery();
         }
     }
-
-    foundReligions(dee);
-
-    for(auto& f:factions)
-    {
-        f->ready();
-    }
 }
-
-// This is core of the game and does not depend on government's structure or policies.
-void endOfYear_migrated()
-{
-    // @TODO: Migrate the rest of the end-of-year logic from endOfYear() to this function.
-    year++;
-
-    // Fog of war, once a turn: catches a unit that appeared without moving -- produced in a
-    // city, unloaded from a ship, or restored from a savegame -- since the movement path
-    // only reveals for units that actually moved.
-    updateFogOfWar();
-
-    for (auto& [k, u] : units)
-    {
-        // Units in movement debt (negative moves) recover one year of moves at a time
-        // instead of getting the full refresh: crossing a tile that costs more than the
-        // unit's moves-per-turn takes several turns.
-        if (u->availablemoves < 0)
-            u->availablemoves += u->getUnitMoves();
-        else
-            u->availablemoves = u->getUnitMoves();
-
-        if (u->hasPendingMove() && u->availablemoves >= 0)
-            completePendingMove(u);
-
-        checkUnitMeetings(u);
-
-    }
-
-    foundReligions(dee);
-
-    for(auto& f:factions)
-    {
-        f->ready();
-    }    
-}
-
-
 
 int findNearbyEnemyFactionId(int unitId, int radius)
 {
@@ -1267,6 +1271,22 @@ static void sinkPassengers(Unit* unit)
 
     message(year, ship->faction, lost == 1 ? "%d unit has been lost." : "%d units have been lost.", lost);
     sink();
+}
+
+void loseUnit(Unit* unit)
+{
+    int id = unit->id;
+    int f_id = unit->faction;
+    sinkPassengers(unit);
+    leaveShip(unit);
+    map.cell(unit->latitude,unit->longitude).releaseOwner();
+    units.erase(id);
+    delete unit;
+
+    checkFactionLost(f_id);
+
+    if (id == coordinator.a_u_id)
+        coordinator.a_u_id = nextMovableUnitId(coordinator.a_f_id);
 }
 
 void cleanUnits()
@@ -2753,15 +2773,7 @@ void processCommandOrders()
     }
     else if (co.command == Command::DisbandUnitOrder)
     {
-        Unit *unit = units[co.parameters.spawnid];
-        sinkPassengers(unit);
-        leaveShip(unit);
-        map.cell(unit->latitude,unit->longitude).releaseOwner();
-        int f_id = unit->faction;
-        units.erase(co.parameters.spawnid);
-        delete unit;
-
-        checkFactionLost(f_id);
+        loseUnit(units[co.parameters.spawnid]);
 
         coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);  //@FIXME: There could be the case that there are no more units.
     }
@@ -3554,9 +3566,12 @@ void reSetCities()
     {
         //printf("Faction %d - %s red %d\n",f->id,factions[f->id]->name,f->red);
 
-        // @NOTE: Pop and coins are reset here and recalculated later.
+        // @NOTE: Pop is reset here and recalculated later.
         f->pop = 0;
-        f->coins = 0;
+
+        // The coins of a faction are the ones in its capital, what it can really spend.
+        City* treasury = factionTreasury(f->id);
+        f->coins = treasury != nullptr ? treasury->resources[COINS] : 0;
     }
 
     // Update all the time if the city is or not defended...
@@ -3582,9 +3597,6 @@ void reSetCities()
             map.cell(c->latitude, c->longitude).setCityOwnership(c->faction, c->id);
         }
         c->deAssignWorkingTile();
-
-        // @NOTE: Faction->coins are DELETED every time so effective coins remain in cities.
-        factions[c->faction]->coins += c->resources[COINS];
 
         // @FIXME: Spread culture
 

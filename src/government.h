@@ -6,6 +6,7 @@
 
 class Faction;
 class DependencyEvaluationEngine;
+class GovernmentRules;
 
 // The government types of README.md's "Government and Society". The numbers travel in
 // CommandOrders (SetGovernmentOrder): never renumber them. 0 is "none", so an order that
@@ -33,6 +34,7 @@ struct Government
     const char* title;      // What goes before the faction's name: "Kingdom of the"
     int techCode;           // The TECH_* the faction must know (codes.h)
     int perkCode;           // The GOVT_* active on the faction while it rules (codes.h)
+    GovernmentRules* rules; // What it changes in the year (governmentrules.h)
 };
 
 // nullptr when type is not a government.

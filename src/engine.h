@@ -27,6 +27,10 @@ enum class LandEntry { BLOCKED, ENTER, ENTER_AND_CLAIM };
 // One turn of the world (bunmei's endOfYear()): units (moves, pending moves, first contact,
 // salaries), cities (production, growth, building, abandonment), culture, prosperity, research.
 void endOfYear();
+void advanceResearch();
+void adjustProsperity();
+void peekResourceQueue(City *&c);
+void gatherBasicResources(City *&c);
 // First contact between two human factions: one of them offers peace through the selector.
 // A no-op when one of them is an autoPlayer: an AI sends its own emissary in its turn.
 void checkUnitMeetings(Unit* u);
@@ -145,6 +149,11 @@ bool dockInCity(Unit* navalunit, int lat, int lon);
 // Deletes the units whose destroy animation ended (Unit::isMarkedForDeletion()); a faction
 // left with nothing is lost.  Every tick, from update().
 void cleanUnits();
+// The unit is gone at once, with no animation: disbanded, or nobody pays it. A ship at sea takes its
+// passengers down with it.
+void loseUnit(Unit* unit);
+// The building is gone, with the perks that only it gave to the city.
+void destroyBuilding(City* c, class Building* building);
 bool moveForward(Unit* unit, int lat, int lon);
 // One more than the highest unit id in `units` (ids are never reused while a unit lives).
 int getNextUnitId();

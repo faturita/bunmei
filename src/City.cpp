@@ -7,6 +7,7 @@
 #include "mapmodel.h"
 #include "tiles.h"
 #include "City.h"
+#include "governmentrules.h"
 
 extern Factions factions;
 extern std::unordered_map<int,int> commodityxresource;
@@ -413,6 +414,12 @@ void City::setCapitalCity(bool capital)
     isCapital = capital;
 }
 
+int City::getTileProductionRate(int lat, int lon, int r_id)
+{
+    int produced = map->cell(map->worldStep(latitude, longitude, lat, lon)).getResourceProductionRate(r_id);
+    return rulesOf(faction).tileYield(r_id, produced);
+}
+
 int City::getProductionRate(int r_id)
 {
     int production_rate = 0;
@@ -421,7 +428,7 @@ int City::getProductionRate(int r_id)
         {
             if (workingOn(lat,lon))
             {
-                production_rate += map->cell(map->worldStep(latitude, longitude, lat, lon)).getResourceProductionRate(r_id);
+                production_rate += getTileProductionRate(lat, lon, r_id);
             }
         }
 

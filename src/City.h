@@ -113,6 +113,8 @@ public:
     bool isCapitalCity();
     void setCapitalCity(bool capital = true);
     int getProductionRate(int r_id);
+    // What the city gets from one tile (relative to it) if it works it: its government can waste a part.
+    int getTileProductionRate(int lat, int lon, int r_id);
     int getConsumptionRate(int r_id);
     // Total upkeep of resource r_id across every Building already built in this city
     // (sum of Building::getConsumptionRate). Kept SEPARATE from getConsumptionRate() (which

@@ -690,23 +690,53 @@ The economy structure depends on the government type and religion (@TODO) but th
 ### Breakdown of government types vs game actions
 
 **Tribalism**
-* Slavery: allowed
-* Can break treaties: allowed
-* Treasury from the capital city only
-* Cities are more independence in terms of their own money
+* @TODO Slavery: allowed
+* Diplomacy: all allowed
+* Economic: Cities are more independent in terms of their own money
+* Treasury from the capital city only (this is what is being displayed on the HUD, the treasure from the capital, the one accumulated)
+* Cities pay for their buildings.
+* Cities pay for the salaries of the STATIONED UNITS fortified in the city.  
+* Negative Treasure on cities is not allowed.  Uncovered expenses for buildings triggering building destruction.
+* Negative Treasure on the capital is not allowed. Unpaid units are lost.
+* '/citytax' is meaningless.
+* Prosperity: cities are more independent
+* c->st and c->at increase when buildings are destroyed (get a boost increase).
+* Poor worryness: c->st increase when the city treasure is less than 10. FACTOR=0.02
+* Population worryness: c->at increase with c->getCityPop(). FACTOR=0.03
 * Religion: all allowed
+
+**Monarchy**
+* @TODO Slavery: allowed
+* Diplomacy: all allowed
+* Economic: treasure is collected at the capital city.
+* Treasury from the capital city only (this is what is being displayed on the HUD, the treasure from the capital, the one accumulated)
+* Capital collect coins from other cities using the '/citytax'.
+* Cities pay for their buildings (net after city tax).
+* The national treasure (from the capital) is used to pay for ALL the units.
+* Negative Treasure on cities is not allowed.  Uncovered expenses for buildings triggering building destruction.
+* Negative Treasure on the capital is not allowed. Unpaid units are lost.
+* Prosperity: cities belong to a kingdom.
+* c->st and c->at increase when buildings are destroyed (get a boost increase).
+* Poor worryness: c->st increase when the city treasure is less than 10. FACTOR=0.01
+* Population worryness: c->at increase with c->getCityPop(). FACTOR=0.01
+* Protection tranquility: c->st reduces depending on how many units defend the city. FACTOR=0.02.
 
 
 **Despotism**
-* Slavery: allowed
-* Diplomacy: can break treaties
-* Economic: treasure shared across cities.
+* @TODO Slavery: allowed
+* Diplomacy: all allowed
+* Economic: ALL the coins of the cities go to the capital. '/citytax' is meaningless.
+* The capital pays first the units, then ALL the buildings.
+* Each city supports UNITS_FOR_FREE_FOR_THE_RULER units = its population plus one for free (added up for the whole faction).
+* Negative Treasure is not allowed. Unpaid buildings are destroyed, unpaid units are lost.
+* Waste: a worked tile that produces 3 or more of a resource produces one less.
+* Prosperity: people live in fear.
+* c->st and c->at increase when buildings are destroyed (get a boost increase).
+* Population worryness: c->at increase with c->getCityPop(). FACTOR=0.02
+* Fear: c->st reduces depending on how many units defend the city. FACTOR=0.03.
 
-**Monarchy**
-* Slavery: allowed
-* Diplomacy: can break treaties
-* Economic: treasure shared across cities.
 
+@TODO
 **Republic**
 * Slavery: allowed
 * Diplomacy: Congress decides.

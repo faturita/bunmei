@@ -26,6 +26,7 @@
 #include "../mapcamera.h"
 #include "../tiles.h"
 #include "../engine.h"
+#include "../government.h"
 #include "../City.h"
 #include "../Faction.h"
 #include "../diplomacy.h"
@@ -92,6 +93,7 @@ void TestCase_046::init()
     for (auto& f : factions) { f->autoPlayer = false; f->song = nullptr; }
     initDiplomacy(diplomacy, factions.size());
     initTechnologies(techtree, factions.size(), dee);
+    for (auto& f : factions) setGovernment(f, GOVERNMENT_REPUBLIC, dee);     // The common rules: no waste, debts allowed.
 
     City *c = new City(&map, vikings, getNextCityId(), 0, 0);
     c->setName("Kattegat");

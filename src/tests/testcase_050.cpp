@@ -126,6 +126,7 @@ void TestCase_050::init()
     }
     initDiplomacy(diplomacy, factions.size());
     initTechnologies(techtree, factions.size(), dee);
+    for (auto& f : factions) setGovernment(f, GOVERNMENT_REPUBLIC, dee);     // The common rules: no waste, debts allowed.
 
     birka    = placeCity(vikings, "Birka", 0, 15);
     kattegat = placeCity(vikings, "Kattegat", 0, 0);
