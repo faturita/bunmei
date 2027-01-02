@@ -411,7 +411,15 @@ void update(int value)
 
     adjustMovements();
 
+    int playing = coordinator.a_f_id;
     processCommandOrders();
+
+    // The faction that was playing is lost and removed: the turn is of another one now.
+    if (coordinator.a_f_id != playing && factions[coordinator.a_f_id]->autoPlayer)
+    {
+        miraPlayerTurn();
+        processCommandOrders();
+    }
 
     if (coordinator.a_u_id != prevActiveUnit)
         ensureActiveUnitInView();

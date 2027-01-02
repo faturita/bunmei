@@ -151,6 +151,29 @@ void faturitaPlayerMoveUnits()
     if (units.find(coordinator.a_u_id)!=units.end())
     {
         Unit *unit = units[coordinator.a_u_id];
+
+        // Active again with nothing changed since its last order: it was refused, so it rests until
+        // next turn instead of trying the same on every tick.
+        struct LastOrder { int year, lat, lon; float moves; };
+        static std::unordered_map<int, LastOrder> last;
+        if (!unit->isAuto())
+        {
+            LastOrder now = { year, unit->latitude, unit->longitude, (float)unit->availablemoves };
+            auto it = last.find(unit->id);
+            bool refused = it != last.end() && it->second.year == now.year && it->second.lat == now.lat &&
+                           it->second.lon == now.lon && it->second.moves == now.moves;
+            last[unit->id] = now;
+            if (refused)
+            {
+                CommandOrder co;
+                co.command = Command::SkipUnitOrder;
+                co.parameters.spawnid = unit->id;
+                co.parameters.factionid = unit->faction;
+                coordinator.push(co);
+                return;
+            }
+        }
+
         if(Settler* s = dynamic_cast<Settler*>(units[coordinator.a_u_id]))
         {
             if (!s->isAuto())

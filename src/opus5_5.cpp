@@ -433,6 +433,22 @@ static bool stuck(Unit* u)
     return ++a.second > MIRA_STUCK_CALLS;
 }
 
+// How a unit was when it got its last order: the same unit, active again in the same year with
+// nothing changed, was refused (no path, a closed border, an enemy it cannot fight).
+struct LastOrder { int year, lat, lon; float moves; int cargo; };
+static std::map<int, LastOrder> lastOrder;
+
+static bool refused(Unit* u)
+{
+    Ship* ship = dynamic_cast<Ship*>(u);        // Landing somebody changes only the cargo.
+    LastOrder now = { year, u->latitude, u->longitude, (float)u->availablemoves, ship != nullptr ? ship->manifest() : 0 };
+    auto it = lastOrder.find(u->id);
+    bool same = it != lastOrder.end() && it->second.year == now.year && it->second.lat == now.lat && it->second.lon == now.lon
+                && it->second.moves == now.moves && it->second.cargo == now.cargo;
+    lastOrder[u->id] = now;
+    return same;
+}
+
 // ---- Overseas ----------------------------------------------------------------------------
 
 // Every land tile connected to this one (the 8 neighbours, as units walk).
@@ -706,7 +722,7 @@ static void offerTreaty(int me, int other, int status)
     coordinator.push(co);
 }
 
-// Has any unit of the two factions seen the other's people?  Same distance as checkUnitMeetings().
+// Has any unit of the two factions seen the other's people?
 static bool haveMet(int me, int other)
 {
     for (auto& [uid, u] : units)
@@ -743,13 +759,13 @@ static void miraDiplomacy(int me)
             continue;
         }
 
-        // @NOTE: The engine sends the first emissary to a human (checkUnitMeetings()), not to an AI.
-        bool first = d.status == NO_CONTACT && f->autoPlayer;
-        if (p.warmonger || d.status >= PEACE || (d.status == NO_CONTACT && !first))
+        bool first = d.status == NO_CONTACT;
+        if (p.warmonger || d.status >= PEACE)
             continue;
 
-        // A year at a time for the new ones: looking for them is the expensive part.
-        if (first && (year % MIRA_REVIEW_YEARS != 0 || !haveMet(me, f->id)))
+        // A year at a time for the new ones: looking for them is the expensive part.  Not for a
+        // human, who expects the emissary when they meet.
+        if (first && ((f->autoPlayer && year % MIRA_REVIEW_YEARS != 0) || !haveMet(me, f->id)))
             continue;
 
         auto last = lastOffer.find({me, f->id});
@@ -1590,6 +1606,13 @@ void miraPlayerMoveUnits()
     if (stuck(u))
     {
         unitOrder(isDefender(u) ? Command::FortifyUnitOrder : Command::SentryUnitOrder, u);
+        return;
+    }
+
+    // It would choose the same again: it thinks again next turn.
+    if (refused(u))
+    {
+        unitOrder(Command::SkipUnitOrder, u);
         return;
     }
 

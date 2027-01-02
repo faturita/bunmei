@@ -569,10 +569,6 @@ void processGoTo()
     {
         printf("Unit %d: there is no way from (%d,%d) to (%d,%d).\n", unit->id, unit->latitude, unit->longitude, unit->target.lat, unit->target.lon);
         unit->resetGoTo();
-
-        // The AI would choose the same target again on every tick: it thinks again next turn.
-        if (factions[unit->faction]->autoPlayer)
-            unit->availablemoves = 0;
         return;
     }
 

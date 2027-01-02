@@ -7,13 +7,13 @@
 //    (0,2): PEACE (landSeizure=false, openBorders=false)  -> blocked, stays put
 //    (0,2): TRADE_AGREEMENT (openBorders=true only)       -> enters, does NOT seize
 //  Then, with a Roman warrior 3 tiles away:
-//    D: endOfYear() -> checkUnitMeetings(): the Romans' emissary offers PEACE and the human is asked;
+//    D: the Romans' AI, in its turn, sends an emissary that offers PEACE and the human is asked;
 //       a click on "Peace" (through processMouse(), so the dialog's own hit-testing) agrees on it.
 //    E: 'k' -> what to offer to the Romans; a click on "Declare WAR." pushes SetDiplomacyOrder FOE,
 //       applied by the next update().
 //    F: SetDiplomacyOrder with the same faction twice, a bad status, an unknown faction, or anything
 //       but war changes nothing.
-//  The Romans are an autoPlayer so only the human Vikings are asked (checkUnitMeetings() skips AI targets).
+//  The Romans are an autoPlayer so only the human Vikings are asked.
 
 #include <stdio.h>
 #include <math.h>
@@ -26,6 +26,7 @@
 #include "../mapmodel.h"
 #include "../tiles.h"
 #include "../engine.h"
+#include "../opus5_5.h"
 #include "../Faction.h"
 #include "../diplomacy.h"
 #include "../coordinator.h"
@@ -188,6 +189,11 @@ int TestCase_007::check(int tick)
         diplomacy[vikings][romans].setStatus(NO_CONTACT);
         REQUIRE(!controller.query.active, "no dialog before the first contact");
         endOfYear();
+        processCommandOrders();
+        REQUIRE(!controller.query.active && !diplomacy[vikings][romans].hasOfferFrom(romans, year), "the engine sends no emissary for an AI");
+        coordinator.a_f_id = romans;
+        miraPlayerTurn();
+        coordinator.a_f_id = vikings;
     }
     if (tick == 210)
     {

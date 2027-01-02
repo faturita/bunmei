@@ -97,7 +97,6 @@
 #include "diplomacy.h"
 #include "automation.h"
 #include "ai.h"
-#include "opus5_5.h"
 #include "dee.h"
 #include "technologies.h"
 
@@ -613,13 +612,17 @@ void checkUnitMeetings(Unit* u)
     int targetFactionId = -1;
     int activeFactionId = u->faction;
 
+    // An AI decides by itself what to offer, in its turn.
+    if (factions[activeFactionId]->autoPlayer)
+        return;
+
     targetFactionId = findNearbyEnemyFactionId(u->id, 5);
 
     if (targetFactionId != -1 && !factions[targetFactionId]->autoPlayer)
     {
         // @NOTE: Between two humans only one side sends the emissary. With both, the two offers would
         // meet and agree on peace before anybody is asked.
-        bool sends = factions[activeFactionId]->autoPlayer || activeFactionId < targetFactionId;
+        bool sends = activeFactionId < targetFactionId;
 
         if (sends && diplomacy[u->faction][targetFactionId].status == DiplomaticStatus::NO_CONTACT)
         {
@@ -1825,17 +1828,6 @@ void moveUnit(Unit* unit, int lat, int lon)
 
                 // The step was refused: drop the GoTo, or it would be tried again on every tick.
                 unit->resetGoTo();
-
-                // An AUTOMATED unit whose move is impossible -- blocked by an enemy city or
-                // unit it cannot fight through (Settlers never attack), diplomacy, etc. --
-                // must not keep re-issuing the exact same blocked step every tick (the game
-                // then looks frozen). Drop its moves so switchUnitIfNoMovesLeft()
-                // advances to the next unit and the AI re-plans from scratch next turn.
-                if (factions.has(unit->faction) &&
-                    factions[unit->faction]->autoPlayer)
-                {
-                    unit->availablemoves = 0;
-                }
             }
 
         } else
@@ -2385,9 +2377,7 @@ void processCommandOrders()
         if (coordinator.a_f_id == id)
         {
             coordinator.a_f_id = (nextid != -1) ? nextid : factions.first();
-            setUpFaction();
-            if (factions[coordinator.a_f_id]->autoPlayer)
-                miraPlayerTurn();
+            setUpFaction();         // The game loop starts the turn of its AI.
         }
         if (coordinator.v_f_id == id)
             coordinator.v_f_id = coordinator.a_f_id;
@@ -2856,6 +2846,14 @@ void processCommandOrders()
         Unit *unit = units[co.parameters.spawnid];
         unit->fortify();
         unit->availablemoves = 0;
+
+        coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
+    }
+    else if (co.command == Command::SkipUnitOrder)
+    {
+        Unit *unit = units[co.parameters.spawnid];
+        if (unit->faction == co.parameters.factionid)
+            unit->availablemoves = std::min(unit->availablemoves, 0.0f);   // A movement debt stays.
 
         coordinator.a_u_id = nextMovableUnitId(co.parameters.factionid);
     }

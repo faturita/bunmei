@@ -27,8 +27,8 @@ enum class LandEntry { BLOCKED, ENTER, ENTER_AND_CLAIM };
 // One turn of the world (bunmei's endOfYear()): units (moves, pending moves, first contact,
 // salaries), cities (production, growth, building, abandonment), culture, prosperity, research.
 void endOfYear();
-// First contact: a unit meeting a human faction's units offers peace through the selector.
-// A no-op when the other side is an autoPlayer, which is every faction in the simulator.
+// First contact between two human factions: one of them offers peace through the selector.
+// A no-op when one of them is an autoPlayer: an AI sends its own emissary in its turn.
 void checkUnitMeetings(Unit* u);
 // Asks the human faction `to` what it accepts of the offer `from` has made: pushes OfferTreatyOrder.
 void askTreaty(int from, int to);

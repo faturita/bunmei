@@ -187,6 +187,7 @@ static bool goesTo(Unit *u, int cityid)
 {
     int active = coordinator.a_f_id, unit = coordinator.a_u_id;
     reSetCities();                  // Which cities are defended now.
+    year++;                         // In the same year, active again with nothing changed means refused.
     coordinator.a_f_id = u->faction;
     coordinator.a_u_id = u->id;
     miraPlayerMoveUnits();

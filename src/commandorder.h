@@ -196,7 +196,10 @@ enum class Command {
     AddProductionOrder=51,
     // Sets the city tax of parameters.factionid (Faction::citytax) to parameters.rates[0], from
     // 0 to 1. The handler refuses anything else. Pushed by the /citytax teletype command.
-    SetCityTaxOrder=52
+    SetCityTaxOrder=52,
+    // Unit parameters.spawnid does nothing more this turn: it loses its moves, and it is asked
+    // again on the next one (unlike Fortify and Sentry). Pushed by the AIs.
+    SkipUnitOrder=53
 };
 
 // parameters.scope for RegisterDependencyOrder. Deliberately NOT the dee.h context ids: those

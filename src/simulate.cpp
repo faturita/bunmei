@@ -151,7 +151,15 @@ void update(int value)
         if (oldAI(coordinator.a_f_id)) faturitaPlayerMoveUnits(); else miraPlayerMoveUnits();
     }
 
+    int playing = coordinator.a_f_id;
     processCommandOrders();
+
+    // The faction that was playing is lost and removed: the turn is of another one now.
+    if (coordinator.a_f_id != playing && factions[coordinator.a_f_id]->autoPlayer)
+    {
+        playerTurn();
+        processCommandOrders();
+    }
 
     // @NOTE: Remove me if you want to wait until the user press the space bar to move ahead the end of turn.
     if (autoEndOfTurn && noMoreMovementsLeft(coordinator.a_f_id))
