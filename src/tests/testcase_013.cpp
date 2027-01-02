@@ -158,7 +158,7 @@ static int ownedBy(int f)
     return n;
 }
 
-static const char *SELECTOR = "Our scholars await your direction. What shall we study?";
+static const char *SELECTOR = "Our scholars await your direction. Which of the areas we know should we invest in?";
 
 int TestCase_013::check(int tick)
 {

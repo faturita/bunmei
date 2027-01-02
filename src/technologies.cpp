@@ -1,6 +1,6 @@
 #include <cmath>
+#include <limits>
 
-#include "math/yamathutil.h"
 #include "technologies.h"
 
 float techSigmoid(float x)
@@ -26,7 +26,7 @@ void TechGraph::addTech(int id, const char* name, int depCode)
     order.push_back(id);
 }
 
-void TechGraph::addEdge(int fromId, int toId, float factor)
+void TechGraph::addEdge(int fromId, int toId, float factor, bool essential)
 {
     auto from = techs.find(fromId);
     auto to   = techs.find(toId);
@@ -40,6 +40,7 @@ void TechGraph::addEdge(int fromId, int toId, float factor)
     TechEdge e;
     e.from   = fromId;
     e.weight = factor * TECH_DEFAULT_WEIGHT;      // README.md's factor, on the global scale
+    e.essential = essential;
     to->second.inputs.push_back(e);
 
     from->second.outputs.push_back(toId);
@@ -223,6 +224,10 @@ float TechGraph::netInput(int id) const
 
     const Tech& t = it->second;
 
+    // The gate: without an essential parent no amount of science makes it fire (sigmoid(-inf) is 0).
+    if (!isOpen(id))
+        return -std::numeric_limits<float>::infinity();
+
     float sum = 0.0f;
     for (const TechEdge& e : t.inputs)
     {
@@ -234,6 +239,16 @@ float TechGraph::netInput(int id) const
     return sum - t.bias;
 }
 
+// Every essential parent of the technology is known.
+bool TechGraph::isOpen(int id) const
+{
+    for (const TechEdge& e : techs.at(id).inputs)
+        if (e.essential && !isDiscovered(e.from))
+            return false;
+    return true;
+}
+
+// Only a child that is open counts: science for the others would wait for something else.
 bool TechGraph::hasUndiscoveredChild(int id) const
 {
     auto it = techs.find(id);
@@ -243,7 +258,7 @@ bool TechGraph::hasUndiscoveredChild(int id) const
     for (int childId : it->second.outputs)
     {
         auto c = techs.find(childId);
-        if (c != techs.end() && !c->second.discovered)
+        if (c != techs.end() && !c->second.discovered && isOpen(childId))
             return true;
     }
     return false;
@@ -266,7 +281,8 @@ void TechGraph::rebuildNext()
 }
 
 // A discovered technology with nothing undiscovered left to lead to cannot be researched any
-// further, so it leaves the Frontier (it stays discovered).
+// further, so it leaves the Frontier (it stays discovered). It comes back when what it leads to
+// was only waiting for an essential parent, and that one is discovered.
 void TechGraph::pruneFrontier()
 {
     std::vector<int> spent;
@@ -317,9 +333,9 @@ std::vector<int> TechGraph::step()
         discovered.push_back(winner);
     }
 
-    // Newly discovered nodes may have completed a parent's fan-out, and they open their own.
-    pruneFrontier();
-    rebuildNext();
+    // Newly discovered nodes may have completed a parent's fan-out, and they open their own, or
+    // one that was waiting for them as an essential parent.
+    rebuildFrontier();
 
     return discovered;
 }
@@ -454,20 +470,6 @@ void TechTree::setPendingScience(int factionId, int science)
     if (factionId < 0 || factionId >= (int)pending.size())
         return;
     pending[factionId] = science < 0 ? 0 : science;
-}
-
-int TechTree::pickRandomTarget(int factionId)
-{
-    if (factionId < 0 || factionId >= (int)graphs.size())
-        return 0;
-
-    std::vector<int> choices = graphs[factionId].getFrontierOrdered();
-    if (choices.empty())
-        return 0;
-
-    int pick = choices[getRandomInteger(0, (int)choices.size() - 1)];
-    targets[factionId] = pick;
-    return pick;
 }
 
 int TechTree::factionCount() const
@@ -636,7 +638,8 @@ static const DefaultTechRow DEFAULT_TECHS[] = {
 // One row per (dependency -> technology) pair of README.md's table, carrying that table's
 // weight factor: 1.0 is the default, everything else is relative to it. The stored edge weight
 // is factor * TECH_DEFAULT_WEIGHT, so the whole set rescales from one constant.
-struct DefaultTechDep { int from; int to; float factor; };
+// `essential` is the * of that table: the technology never comes without that dependency.
+struct DefaultTechDep { int from; int to; float factor; bool essential = false; };
 
 static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_LANGUAGE, TECH_HUNTING, 1.0f },
@@ -655,16 +658,16 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_ALPHABET, TECH_WRITING, 1.0f },
     { TECH_MASONRY, TECH_MATHEMATICS, 0.7f }, { TECH_ALPHABET, TECH_MATHEMATICS, 0.9f },
     { TECH_MINING, TECH_IRON_WORKING, 0.3f }, { TECH_BRONZE_WORKING, TECH_IRON_WORKING, 1.0f },
-    { TECH_WARRIOR_CODE, TECH_HORSEBACK_RIDING, 1.0f }, { TECH_ANIMAL_HUSBANDRY, TECH_HORSEBACK_RIDING, 1.0f },
+    { TECH_WARRIOR_CODE, TECH_HORSEBACK_RIDING, 1.0f }, { TECH_ANIMAL_HUSBANDRY, TECH_HORSEBACK_RIDING, 1.0f, true },
     { TECH_ARCHERY, TECH_HORSEBACK_RIDING, 0.9f },
-    { TECH_MASONRY, TECH_CONSTRUCTION, 1.0f }, { TECH_IRON_WORKING, TECH_CONSTRUCTION, 0.9f },
+    { TECH_MASONRY, TECH_CONSTRUCTION, 1.0f, true }, { TECH_IRON_WORKING, TECH_CONSTRUCTION, 0.9f },
     { TECH_MATHEMATICS, TECH_CONSTRUCTION, 0.8f }, { TECH_THE_WHEEL, TECH_CONSTRUCTION, 0.9f },
     { TECH_IRON_WORKING, TECH_CURRENCY, 1.0f }, { TECH_MATHEMATICS, TECH_CURRENCY, 1.0f },
     { TECH_CEREMONIAL_BURIAL, TECH_MYSTICISM, 1.0f },
     { TECH_FISHING, TECH_MAP_MAKING, 1.0f }, { TECH_ALPHABET, TECH_MAP_MAKING, 1.0f },
     { TECH_POTTERY, TECH_MAP_MAKING, 1.0f },
     { TECH_WARRIOR_CODE, TECH_POLYTHEISM, 0.9f }, { TECH_MYSTICISM, TECH_POLYTHEISM, 1.0f },
-    { TECH_WRITING, TECH_LITERATURE, 1.0f }, { TECH_ALPHABET, TECH_LITERATURE, 0.8f },
+    { TECH_WRITING, TECH_LITERATURE, 1.0f, true }, { TECH_ALPHABET, TECH_LITERATURE, 0.8f },
     { TECH_WRITING, TECH_CODE_OF_LAWS, 1.0f }, { TECH_WARRIOR_CODE, TECH_CODE_OF_LAWS, 1.0f },
     { TECH_MATHEMATICS, TECH_PHILOSOPHY, 0.9f }, { TECH_WRITING, TECH_PHILOSOPHY, 1.0f },
     { TECH_IRON_WORKING, TECH_METAL_CASTING, 0.9f }, { TECH_CONSTRUCTION, TECH_METAL_CASTING, 0.8f },
@@ -681,7 +684,7 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_ALPHABET, TECH_ASTRONOMY, 0.7f }, { TECH_MATHEMATICS, TECH_ASTRONOMY, 0.8f },
     { TECH_MAP_MAKING, TECH_ASTRONOMY, 0.8f }, { TECH_CEREMONIAL_BURIAL, TECH_ASTRONOMY, 0.8f },
     { TECH_SHIP_BUILDING, TECH_ASTRONOMY, 1.0f }, { TECH_EDUCATION, TECH_ASTRONOMY, 1.0f },
-    { TECH_CURRENCY, TECH_BANKING, 0.9f }, { TECH_CODE_OF_LAWS, TECH_BANKING, 0.9f },
+    { TECH_CURRENCY, TECH_BANKING, 0.9f, true }, { TECH_CODE_OF_LAWS, TECH_BANKING, 0.9f },
     { TECH_EDUCATION, TECH_BANKING, 1.0f },
     { TECH_MONOTHEISM, TECH_CHIVALRY, 0.9f }, { TECH_FEUDALISM, TECH_CHIVALRY, 1.0f },
     { TECH_MONARCHY, TECH_CHIVALRY, 1.0f }, { TECH_THEOLOGY, TECH_CHIVALRY, 0.9f },
@@ -703,7 +706,7 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_EDUCATION, TECH_MUSIC, 1.0f },
     { TECH_EDUCATION, TECH_STEAM_POWER, 0.1f }, { TECH_CHEMISTRY, TECH_STEAM_POWER, 0.2f },
     { TECH_PHYSICS, TECH_STEAM_POWER, 0.4f }, { TECH_METAL_CASTING, TECH_STEAM_POWER, 0.3f },
-    { TECH_STEAM_POWER, TECH_RAILROAD, 0.6f }, { TECH_METALLURGY, TECH_RAILROAD, 0.4f },
+    { TECH_STEAM_POWER, TECH_RAILROAD, 0.6f, true }, { TECH_METALLURGY, TECH_RAILROAD, 0.4f },
     { TECH_STEAM_POWER, TECH_INDUSTRIALIZATION, 0.9f }, { TECH_CHARTERS, TECH_INDUSTRIALIZATION, 1.0f },
     { TECH_MAGNETISM, TECH_INDUSTRIALIZATION, 0.9f }, { TECH_CODE_OF_LAWS, TECH_INDUSTRIALIZATION, 0.8f },
     { TECH_CURRENCY, TECH_INDUSTRIALIZATION, 0.5f }, { TECH_METALLURGY, TECH_INDUSTRIALIZATION, 0.7f },
@@ -721,7 +724,7 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_PHILOSOPHY, TECH_COMMUNISM, 0.3f },
     { TECH_COMMUNISM, TECH_FASCISM, 0.4f }, { TECH_CAPITALISM, TECH_FASCISM, 0.4f },
     { TECH_INDUSTRIALIZATION, TECH_FASCISM, 0.1f },
-    { TECH_INDUSTRIALIZATION, TECH_STEEL, 0.2f }, { TECH_METALLURGY, TECH_STEEL, 0.4f },
+    { TECH_INDUSTRIALIZATION, TECH_STEEL, 0.2f }, { TECH_METALLURGY, TECH_STEEL, 0.4f, true },
     { TECH_CHEMISTRY, TECH_STEEL, 0.2f },
     { TECH_CHEMISTRY, TECH_COMBUSTION, 0.5f }, { TECH_CAPITALISM, TECH_COMBUSTION, 0.4f },
     { TECH_PHYSICS, TECH_COMBUSTION, 0.3f },
@@ -729,7 +732,7 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_MAGNETISM, TECH_ELECTRICITY, 0.2f }, { TECH_PHYSICS, TECH_ELECTRICITY, 0.2f },
     { TECH_SCIENTIFIC_METHOD, TECH_PLASTICS, 0.2f }, { TECH_CHEMISTRY, TECH_PLASTICS, 0.3f },
     { TECH_COMBUSTION, TECH_PLASTICS, 0.4f }, { TECH_CAPITALISM, TECH_PLASTICS, 0.1f },
-    { TECH_STEEL, TECH_AUTOMOBILES, 0.3f }, { TECH_COMBUSTION, TECH_AUTOMOBILES, 0.6f },
+    { TECH_STEEL, TECH_AUTOMOBILES, 0.3f }, { TECH_COMBUSTION, TECH_AUTOMOBILES, 0.6f, true },
     { TECH_INDUSTRIALIZATION, TECH_AUTOMOBILES, 0.3f },
     { TECH_COMBUSTION, TECH_FLIGHT, 0.2f }, { TECH_STEEL, TECH_FLIGHT, 0.2f },
     { TECH_ASTRONOMY, TECH_FLIGHT, 0.2f },
@@ -740,21 +743,21 @@ static const DefaultTechDep DEFAULT_DEPS[] = {
     { TECH_CAPITALISM, TECH_SANITATION, 0.2f },
     { TECH_MEDICINE, TECH_REFRIGERATION, 0.3f }, { TECH_CHEMISTRY, TECH_REFRIGERATION, 0.2f },
     { TECH_ELECTRICITY, TECH_REFRIGERATION, 0.4f },
-    { TECH_FLIGHT, TECH_LUFTWAFFE, 0.7f }, { TECH_MILITARY_TRADITION, TECH_LUFTWAFFE, 0.2f },
+    { TECH_FLIGHT, TECH_LUFTWAFFE, 0.7f, true }, { TECH_MILITARY_TRADITION, TECH_LUFTWAFFE, 0.2f },
     { TECH_FASCISM, TECH_LUFTWAFFE, 0.2f },
-    { TECH_ATOMIC_THEORY, TECH_NUCLEAR_ENERGY, 0.6f }, { TECH_MAGNETISM, TECH_NUCLEAR_ENERGY, 0.7f },
+    { TECH_ATOMIC_THEORY, TECH_NUCLEAR_ENERGY, 0.6f, true }, { TECH_MAGNETISM, TECH_NUCLEAR_ENERGY, 0.7f },
     { TECH_EDUCATION, TECH_NUCLEAR_ENERGY, 0.2f },
     { TECH_ATOMIC_THEORY, TECH_ELECTRONICS, 0.3f }, { TECH_MAGNETISM, TECH_ELECTRONICS, 0.3f },
-    { TECH_ELECTRICITY, TECH_ELECTRONICS, 0.4f },
+    { TECH_ELECTRICITY, TECH_ELECTRONICS, 0.4f, true },
     { TECH_FLIGHT, TECH_ROCKETRY, 0.8f }, { TECH_ASTRONOMY, TECH_ROCKETRY, 0.3f },
     { TECH_ELECTRONICS, TECH_ROCKETRY, 0.2f },
     { TECH_ELECTRONICS, TECH_COMPUTERS, 0.8f }, { TECH_EDUCATION, TECH_COMPUTERS, 0.2f },
-    { TECH_MATHEMATICS, TECH_COMPUTERS, 0.2f },
+    { TECH_MATHEMATICS, TECH_COMPUTERS, 0.2f, true },
     { TECH_ELECTRONICS, TECH_ROBOTICS, 0.3f }, { TECH_COMPUTERS, TECH_ROBOTICS, 0.7f },
     { TECH_INDUSTRIALIZATION, TECH_ROBOTICS, 0.2f },
-    { TECH_ELECTRONICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.6f }, { TECH_COMPUTERS, TECH_ARTIFICIAL_INTELLIGENCE, 0.7f },
+    { TECH_ELECTRONICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.6f }, { TECH_COMPUTERS, TECH_ARTIFICIAL_INTELLIGENCE, 0.7f, true },
     { TECH_MATHEMATICS, TECH_ARTIFICIAL_INTELLIGENCE, 0.3f },
-    { TECH_COMPUTERS, TECH_FUSION, 0.4f }, { TECH_NUCLEAR_ENERGY, TECH_FUSION, 0.9f },
+    { TECH_COMPUTERS, TECH_FUSION, 0.4f }, { TECH_NUCLEAR_ENERGY, TECH_FUSION, 0.9f, true },
     { TECH_ATOMIC_THEORY, TECH_FUSION, 0.3f }
 };
 
@@ -768,7 +771,7 @@ TechGraph buildDefaultTechGraph()
     g.setRoot(TECH_ROOT);
 
     for (unsigned int i=0;i<sizeof(DEFAULT_DEPS)/sizeof(DEFAULT_DEPS[0]);i++)
-        g.addEdge(DEFAULT_DEPS[i].from, DEFAULT_DEPS[i].to, DEFAULT_DEPS[i].factor);
+        g.addEdge(DEFAULT_DEPS[i].from, DEFAULT_DEPS[i].to, DEFAULT_DEPS[i].factor, DEFAULT_DEPS[i].essential);
 
     // Both passes need the whole graph: a node's share of its dependencies is only known once
     // all of them are wired, and so is its depth.

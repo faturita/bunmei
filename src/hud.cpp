@@ -73,7 +73,8 @@ void drawHUD()
     {
         const char* researching = "-";
         int target = techtree.getResearchTarget(coordinator.v_f_id);
-        if (target != 0 && coordinator.v_f_id < techtree.factionCount())
+        // A target that leads nowhere new is not being researched: with the whole tree known there is none.
+        if (target != 0 && coordinator.v_f_id < techtree.factionCount() && techtree.graph(coordinator.v_f_id).getFrontier().count(target) > 0)
         {
             const Tech* t = techtree.graph(coordinator.v_f_id).getTech(target);
             if (t != nullptr)

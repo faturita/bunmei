@@ -147,13 +147,13 @@ The discovery of a technology or other achievements enable unit productions or r
 | Writing | `0x0F` | Alphabet (1.0) |
 | Mathematics | `0x10` | Masonry (0.7), Alphabet (0.9) |
 | Iron Working | `0x11` | Mining (0.3), Bronze Working (1.0) |
-| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0), Archery (0.9) |
-| Construction | `0x13` | Masonry (1.0), Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
+| Horseback Riding | `0x12` | Warrior Code (1.0), Animal Husbandry (1.0)*, Archery (0.9) |
+| Construction | `0x13` | Masonry (1.0)*, Iron Working (0.9), Mathematics (0.8), The Wheel (0.9) |
 | Currency | `0x14` | Iron Working (1.0), Mathematics (1.0) |
 | Mysticism | `0x15` | Ceremonial Burial (1.0) |
 | Map Making | `0x16` | Fishing (1.0), Alphabet (1.0), Pottery (1.0) |
 | Polytheism | `0x17` | Warrior Code (0.9), Mysticism (1.0) |
-| Literature | `0x18` | Writing (1.0), Alphabet (0.8) |
+| Literature | `0x18` | Writing (1.0)*, Alphabet (0.8) |
 | Code of Laws | `0x19` | Writing (1.0), Warrior Code (1.0)|
 | Philosophy | `0x1A` | Mathematics (0.9), Writing (1.0) |
 | Metal Casting | `0x1B` | Iron Working (0.9), Construction (0.8) |
@@ -165,7 +165,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Theology | `0x21` | Monotheism (1.0), Philosophy (1.0) |
 | Education | `0x22` | Alphabet (0.7), Literature (0.9), Republic (1.0), Theology (1.0) |
 | Astronomy | `0x23` | Alphabet (0.7), Mathematics (0.8), Map Making (0.8), Ceremonial Burial (0.8), Ship Building (1.0), Education (1.0) |
-| Banking | `0x24` | Currency (0.9), Code of Laws (0.9), Education (1.0) |
+| Banking | `0x24` | Currency (0.9)*, Code of Laws (0.9), Education (1.0) |
 | Chivalry | `0x25` | Monotheism (0.9), Feudalism (1.0), Monarchy (1.0), Theology (0.9) |
 | Physics | `0x26` | Alphabet (0.7), Mathematics (0.7), Iron Working (0.8), Astronomy (1.0)|
 | Gunpowder | `0x27` | Pottery (0.6), Ceremonial Burial (0.5), Feudalism (1.0) |
@@ -175,7 +175,7 @@ The discovery of a technology or other achievements enable unit productions or r
 | Charters | `0x2B` | Currency (0.5), Banking (0.7), Writing (0.4), Code of Laws (0.4), Philosophy (1.0) |
 | Music | `0x2C` | Ceremonial Burial (0.4), Mathematics (0.2), Literature (0.3), Mysticism (0.5), Education (1.0) |
 | Steam Power  | `0x2D` | Education (0.1), Chemistry (0.2), Physics (0.4), Metal Casting (0.3) | 
-| Railroad     | `0x2E` | Steam Power (0.6), Metallurgy (0.4) |
+| Railroad     | `0x2E` | Steam Power (0.6)*, Metallurgy (0.4) |
 | Industrialization | `0x2F` | Steam Power (0.9), Charters (1.0), Magnetism (0.9), Code of Laws (0.8), Currency (0.5), Metallurgy (0.7) |
 | Medicine          | `0x30` | Chemistry (0.2), Education (0.2), Philosophy (0.1), Physics (0.1) |
 | Scientific Method | `0x31` | Medicine (0.3), Physics (0.3), Magnetism (0.2) |
@@ -183,23 +183,23 @@ The discovery of a technology or other achievements enable unit productions or r
 | Capitalism | `0x33` |  Industrialization (0.2), Charters (0.5), Ship Building (0.2) |
 | Communism  | `0x34` | Industrialization (0.4), Charters (0.2), Philosophy (0.3) |
 | Fascism    | `0x35` | Communism (0.4), Capitalism (0.4), Industrialization (0.1) |
-| Steel      | `0x36` | Industrialization (0.2), Metallurgy (0.4), Chemistry (0.2) |
+| Steel      | `0x36` | Industrialization (0.2), Metallurgy (0.4)*, Chemistry (0.2) |
 | Combustion | `0x37` | Chemistry (0.5), Capitalism (0.4), Physics (0.3) |
 | Electricity| `0x38` | Steam Power (0.2), Combustion (0.2), Magnetism (0.2), Physics (0.2) |
 | Plastics   | `0x39` | Scientific Method (0.2), Chemistry (0.3), Combustion (0.4), Capitalism (0.1) |
-| Automobiles | `0x3A` | Steel (0.3), Combustion (0.6), Industrialization (0.3) |
+| Automobiles | `0x3A` | Steel (0.3), Combustion (0.6)*, Industrialization (0.3) |
 | Flight     | `0x3B` | Combustion (0.2), Steel (0.2), Astronomy (0.2) |
 | Atomic Theory | `0x3C` | Scientific Method (0.2), Physics (0.5), Magnetism (0.5), Electricity (0.2), Education (0.2) |
 | Sanitation | `0x3D` | Scientific Method (0.2), Medicine (0.9), Capitalism (0.2) |
 | Refrigeration | `0x3E` | Medicine (0.3), Chemistry (0.2), Electricity (0.4) |
-| Luftwaffe  | `0x3F` | Flight (0.7), Military Tradition (0.2), Fascism (0.2)  |
-| Nuclear Energy | `0x40` | Atomic Theory (0.6), Magnetism (0.7), Education (0.2) |
-| Electronics | `0x41` | Atomic Theory (0.3), Magnetism (0.3), Electricity (0.4) |
+| Luftwaffe  | `0x3F` | Flight (0.7)*, Military Tradition (0.2), Fascism (0.2)  |
+| Nuclear Energy | `0x40` | Atomic Theory (0.6)*, Magnetism (0.7), Education (0.2) |
+| Electronics | `0x41` | Atomic Theory (0.3), Magnetism (0.3), Electricity (0.4)* |
 | Rocketry   | `0x42` | Flight (0.8), Astronomy (0.3), Electronics (0.2) |
-| Computers | `0x43` | Electronics (0.8), Education (0.2), Mathematics (0.2) |
+| Computers | `0x43` | Electronics (0.8), Education (0.2), Mathematics (0.2)* |
 | Robotics | `0x44` | Electronics (0.3), Computers (0.7), Industrialization (0.2) |
-| Artificial Intelligence | `0x45` | Electronics (0.6), Computers (0.7), Mathematics (0.3) |
-| Fusion  | `0x46` | Computers (0.4), Nuclear Energy (0.9), Atomic Theory (0.3) |
+| Artificial Intelligence | `0x45` | Electronics (0.6), Computers (0.7)*, Mathematics (0.3) |
+| Fusion  | `0x46` | Computers (0.4), Nuclear Energy (0.9)*, Atomic Theory (0.3) |
 
 ## Units
 

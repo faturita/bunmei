@@ -42,8 +42,8 @@ void processCommandOrders();
 void processWork();
 
 // ---- Research (bunmei's engine.cpp; the graph itself is technologies.h) ----
-// Ask faction `factionId` what to research next. autoPlayer factions roll a random Frontier
-// technology; a human one gets the controller.query selector. By default it only asks when the
+// Ask the human faction `factionId` what to research next, with the controller.query selector.
+// Does nothing for an autoPlayer: its AI chooses in its turn. By default it only asks when the
 // faction needs asking (no target yet, or the one it had left the Frontier); `force` asks even
 // when the current target is still valid, which is what endOfYear() does after a discovery --
 // the Frontier just widened, so the choice is worth revisiting.  Also called when a faction

@@ -949,7 +949,7 @@ void endOfYear()
     for(auto& f:factions)
     {
         // A faction with no target yet (or one that just went stale because everything it led
-        // to is known) picks now: the AI rolls, a human gets the selector.
+        // to is known) is asked now, if it is a human one: the AIs choose in their own turn.
         chooseResearch(f->id);
 
         std::vector<int> discovered = techtree.advance(f->id, sciencePerFaction[f->id], dee);
@@ -960,7 +960,7 @@ void endOfYear()
         }
 
         // Every discovery widens the Frontier, so the faction decides again where ALL of its
-        // science goes from here: the player is re-prompted, the AI rerolls. Science handed to
+        // science goes from here: the player is re-prompted. Science handed to
         // advance() before that is answered is banked by TechTree, not lost.
         if (!discovered.empty())
         {
@@ -979,6 +979,44 @@ void endOfYear()
         f->ready();
     }
 }
+
+// This is core of the game and does not depend on government's structure or policies.
+void endOfYear_migrated()
+{
+    // @TODO: Migrate the rest of the end-of-year logic from endOfYear() to this function.
+    year++;
+
+    // Fog of war, once a turn: catches a unit that appeared without moving -- produced in a
+    // city, unloaded from a ship, or restored from a savegame -- since the movement path
+    // only reveals for units that actually moved.
+    updateFogOfWar();
+
+    for (auto& [k, u] : units)
+    {
+        // Units in movement debt (negative moves) recover one year of moves at a time
+        // instead of getting the full refresh: crossing a tile that costs more than the
+        // unit's moves-per-turn takes several turns.
+        if (u->availablemoves < 0)
+            u->availablemoves += u->getUnitMoves();
+        else
+            u->availablemoves = u->getUnitMoves();
+
+        if (u->hasPendingMove() && u->availablemoves >= 0)
+            completePendingMove(u);
+
+        checkUnitMeetings(u);
+
+    }
+
+    foundReligions(dee);
+
+    for(auto& f:factions)
+    {
+        f->ready();
+    }    
+}
+
+
 
 int findNearbyEnemyFactionId(int unitId, int radius)
 {
@@ -1828,10 +1866,10 @@ void switchUnitIfNoMovesLeft()
 
 // ---- Commands --------------------------------------------------------------------------------
 
-// Ask a faction where its SCIENCE should go next. An autoPlayer faction just rolls one of the
-// technologies it can currently research; a human one gets the controller.query selector, one
+// Ask a human faction where its SCIENCE should go next, with the controller.query selector: one
 // option per Frontier technology (at the start of a game that is only "Language", so the
-// dialog opens with a single option -- it widens as the Frontier does).
+// dialog opens with a single option -- it widens as the Frontier does). An autoPlayer faction is
+// never asked: its AI sends its own SetResearchTargetOrder, in its turn.
 //
 // Normally a no-op while the faction still has a valid target. `force` asks anyway: every
 // discovery widens the Frontier, so the player is re-prompted after one to decide where the
@@ -1846,13 +1884,10 @@ void chooseResearch(int factionId, bool force)
         return;
 
     if (factions[factionId]->autoPlayer)
-    {
-        techtree.pickRandomTarget(factionId);
         return;
-    }
 
-    // Only one modal dialog fits on screen; if something else is already asking, the fallback
-    // in endOfYear() picks for this year and the player is asked again next year.
+    // Only one modal dialog fits on screen; if something else is already asking, the science of
+    // this year is banked and the player is asked again next year.
     if (controller.query.active)
         return;
 
@@ -1868,7 +1903,7 @@ void chooseResearch(int factionId, bool force)
     }
 
     controller.query.active  = true;
-    controller.query.message = "Our scholars await your direction. What shall we study?";
+    controller.query.message = "Our scholars await your direction. Which of the areas we know should we invest in?";
     controller.query.options = options;
     // The answer only PUSHES: what a faction researches is model state, so it is set in
     // processCommandOrders() like every other change rather than from a UI callback. The

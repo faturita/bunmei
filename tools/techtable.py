@@ -47,7 +47,11 @@ TECHNOLOGIES_H = ROOT / "src" / "technologies.h"
 
 # "| Language | `0x01` | - |" / "| Archery | `0x08` | Language (0.8), Hunting (1.0) |"
 ROW = re.compile(r"^\|\s*([A-Za-z][A-Za-z ]*?)\s*\|\s*`(0x[0-9A-Fa-f]+)`\s*\|\s*(.*?)\s*\|\s*$")
-DEP = re.compile(r"^(.*?)\s*\(([0-9.]+)\)$")
+DEP = re.compile(r"^(.*?)\s*\(([0-9.]+)\)(\*?)$")       # "Masonry (1.0)*": essential
+
+
+# (parent, technology) pairs marked with * in the table: the technology never comes without that parent.
+ESSENTIAL = set()
 
 
 def macro(name):
@@ -56,7 +60,7 @@ def macro(name):
 
 
 def read_spec():
-    """[(name, code, [(parent_name, factor), ...]), ...] in table order.
+    """[(name, code, [(parent_name, factor), ...]), ...] in table order. Fills ESSENTIAL.
 
     Only rows inside the "## Science" section are taken -- SPEC.md has other tables
     (governments, for one) that would otherwise match the same row shape.
@@ -81,6 +85,8 @@ def read_spec():
                 if not d:
                     sys.exit("SPEC.md: dependency '%s' of '%s' has no (weight)" % (part.strip(), name))
                 parsed.append((d.group(1).strip(), float(d.group(2))))
+                if d.group(3):
+                    ESSENTIAL.add((d.group(1).strip(), name))
         techs.append((name, code, parsed))
 
     if not techs:
@@ -147,7 +153,8 @@ def emit_techs(techs):
 def emit_deps(techs):
     lines = []
     for name, _, deps in techs:
-        entries = ["{ %s, %s, %.1ff }" % (macro(p), macro(name), w) for p, w in deps]
+        entries = ["{ %s, %s, %.1ff%s }" % (macro(p), macro(name), w, ", true" if (p, name) in ESSENTIAL else "")
+                   for p, w in deps]
         for i in range(0, len(entries), 2):          # two per source line, as in the file
             lines.append("    " + ", ".join(entries[i:i + 2]) + ",")
     return "\n".join(lines).rstrip(",")
@@ -191,10 +198,10 @@ def check(techs):
         problems.append("DEFAULT_TECHS[] does not match SPEC.md (%d rows vs %d); "
                         "regenerate with `emit techs`" % (len(got_techs), len(want_techs)))
 
-    got_deps = [(a, b, float(w)) for a, b, w in
-                re.findall(r"\{\s*(TECH_[A-Z_0-9]+)\s*,\s*(TECH_[A-Z_0-9]+)\s*,\s*([0-9.]+)f\s*\}",
+    got_deps = [(a, b, float(w), e != "") for a, b, w, e in
+                re.findall(r"\{\s*(TECH_[A-Z_0-9]+)\s*,\s*(TECH_[A-Z_0-9]+)\s*,\s*([0-9.]+)f\s*(,\s*true)?\s*\}",
                            array_body(cpp, "DEFAULT_DEPS[]"))]
-    want_deps = [(macro(p), macro(n), w) for n, _, deps in techs for p, w in deps]
+    want_deps = [(macro(p), macro(n), w, (p, n) in ESSENTIAL) for n, _, deps in techs for p, w in deps]
     if got_deps != want_deps:
         problems.append("DEFAULT_DEPS[] does not match SPEC.md (%d edges vs %d); "
                         "regenerate with `emit deps`" % (len(got_deps), len(want_deps)))
@@ -209,7 +216,7 @@ def check(techs):
         return 1
 
     print("OK: SPEC.md, codes.h and technologies.cpp agree "
-          "(%d technologies, %d dependencies)." % (len(techs), len(want_deps)))
+          "(%d technologies, %d dependencies, %d essential)." % (len(techs), len(want_deps), len(ESSENTIAL)))
     return 0
 
 

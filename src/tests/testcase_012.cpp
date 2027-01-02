@@ -4,7 +4,7 @@
 //  Research wired into the game, from bunmei's TC059 without its city parts (no cities yet, so
 //  nobody produces SCIENCE and the science is handed to TechTree::advance() directly).
 //    A: initTechnologies(): one graph per faction, only Language known, registered in the DEE,
-//       no target.  chooseResearch() rolls for the autoPlayer (no dialog) and opens bunmei's
+//       no target.  chooseResearch() does nothing for the autoPlayer and opens bunmei's
 //       selector for the human, with Language as the only option.
 //    B: a click on the option (processMouse(), the dialog's own hit-testing) pushes
 //       SetResearchTargetOrder, applied by update().  Orders for an unknown faction or a
@@ -73,7 +73,7 @@ int TestCase_012::number()
 
 std::string TestCase_012::title()
 {
-    return std::string("Research in the game: initTechnologies, chooseResearch (AI roll, human selector + click), SetResearchTargetOrder, discoveries into the DEE");
+    return std::string("Research in the game: initTechnologies, chooseResearch (not for an AI, human selector + click), SetResearchTargetOrder, discoveries into the DEE");
 }
 
 void TestCase_012::init()
@@ -146,7 +146,7 @@ static void pushResearch(int faction, int tech)
     coordinator.push(co);
 }
 
-static const char *SELECTOR = "Our scholars await your direction. What shall we study?";
+static const char *SELECTOR = "Our scholars await your direction. Which of the areas we know should we invest in?";
 
 int TestCase_012::check(int tick)
 {
@@ -163,7 +163,8 @@ int TestCase_012::check(int tick)
         REQUIRE(!techtree.graph(vikings).isDiscovered(TECH_HUNTING), "a faction starts knowing the root ONLY");
 
         chooseResearch(romans);
-        REQUIRE(techtree.getResearchTarget(romans) == TECH_LANGUAGE && !controller.query.active, "the AI rolls a Frontier technology (only Language) without a dialog");
+        chooseResearch(romans, true);
+        REQUIRE(techtree.getResearchTarget(romans) == 0 && !controller.query.active, "chooseResearch() does nothing for an AI: no target, no dialog");
 
         chooseResearch(vikings);
         REQUIRE(controller.query.active && controller.query.message == SELECTOR, "the human gets bunmei's research selector");
@@ -214,7 +215,7 @@ int TestCase_012::check(int tick)
         size_t posted = messages.size();
         endOfYear();
         REQUIRE(controller.query.active && controller.query.message == SELECTOR, "endOfYear() asks the human what to research");
-        REQUIRE(techtree.getResearchTarget(romans) == TECH_LANGUAGE, "endOfYear() lets the AI roll its target");
+        REQUIRE(techtree.getResearchTarget(romans) == 0, "endOfYear() does not choose for the AI");
         REQUIRE(!techtree.graph(vikings).isDiscovered(TECH_HUNTING) && messages.size() == posted, "no SCIENCE (no cities): nothing is discovered");
 
         // ---- F ----
@@ -226,7 +227,7 @@ int TestCase_012::check(int tick)
         endOfYear();
         REQUIRE(techtree.graph(vikings).isDiscovered(TECH_HUNTING) && strcmp(soundelement.soundname, "sounds/discovery.wav") == 0, "the human's discovery plays its sound");
 
-        printf("TC012: init, AI roll, selector + click, order checks, discoveries into the DEE, banking, re-ask, endOfYear, sound.\n");
+        printf("TC012: init, AI left alone, selector + click, order checks, discoveries into the DEE, banking, re-ask, endOfYear, sound.\n");
         haspassed = true;
         isdone = true;
         return 1;

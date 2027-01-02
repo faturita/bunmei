@@ -13,6 +13,7 @@
 #include "dee.h"
 #include "buildable.h"
 #include "coordinator.h"
+#include "technologies.h"
 
 
 #include "Faction.h"
@@ -31,6 +32,7 @@
 extern DiplomacyTable diplomacy;
 extern DependencyEvaluationEngine dee;
 extern Coordinator coordinator;
+extern TechTree techtree;
 
 extern Map map;
 extern std::unordered_map<int,std::queue<std::string>> citynames;
@@ -119,9 +121,27 @@ void faturitaPlayerDiplomacy()
     }
 }
 
+// Any of the technologies it can research, when the one it had leads nowhere new.
+void faturitaPlayerResearch()
+{
+    int me = coordinator.a_f_id;
+    if (!techtree.needsResearchTarget(me))
+        return;
+
+    std::vector<int> choices = techtree.graph(me).getFrontierOrdered();
+
+    CommandOrder co;
+    co.command = Command::SetResearchTargetOrder;
+    co.parameters.factionid = me;
+    co.parameters.techid    = choices[getRandomInteger(0, (int)choices.size() - 1)];
+    coordinator.push(co);
+}
+
 void faturitaPlayerTurn()
 {
     faturitaPlayerDiplomacy();
+
+    faturitaPlayerResearch();
 
     faturitaPlayerCities();
 }

@@ -17,7 +17,9 @@
 //
 //      activation(t) = sigmoid( SUM over parents p of ( science(p) * w(p,t) ) - bias(t) )
 //
-// (equation 1 in the task). When that activation crosses TECH_FIRING_THRESHOLD the
+// (equation 1 in the task). Some parents are ESSENTIAL (the * of the table) and work as a gate:
+// while one of them is unknown the activation is 0, whatever the science in the others, which
+// still accumulates (Construction never comes without Masonry). When that activation crosses TECH_FIRING_THRESHOLD the
 // technology fires -- it is discovered, and its codes.h dependency code is registered in the
 // Dependency Evaluation Engine at FACTION scope, which is what unlocks buildables.
 //
@@ -28,7 +30,8 @@
 //
 // Three sets drive a turn:
 //   discovered -- everything the faction knows. ROOT ("Language") starts discovered.
-//   Frontier   -- the discovered techs that still have at least one undiscovered child.
+//   Frontier   -- the discovered techs that still have at least one undiscovered child that is
+//                 open (all of its essential parents are known).
 //                 SCIENCE can ONLY be invested into these (you cannot research what you do
 //                 not know yet). A discovered tech whose children are all discovered (or
 //                 that has no children at all) is dropped from the Frontier.
@@ -60,22 +63,21 @@
 // their relative structure.
 //
 // TECH_BIAS_BASE sets the per-node threshold: bias(j) = TECH_BIAS_BASE ^ depth(j), where depth
-// is the longest path in hops from the root. At 1.0 the bias is FLAT -- every technology
-// carries the same threshold and depth prices nothing. That is deliberate: with convex
-// weights, difficulty comes from how many dependencies a technology has, not from how far out
-// it sits. Raise the base above 1.0 to bring exponential depth-pricing back on top of that.
+// is the longest path in hops from the root. At 1.0 the bias is FLAT and depth prices nothing;
+// above it a technology costs more the further out it sits, which is what makes the late ones
+// need a large population.
 //
 // Firing needs sigmoid(SUM(science*w) - bias) >= TECH_FIRING_THRESHOLD, i.e.
-//     SUM(science*w) >= logit(threshold) + bias = 2.197 + TECH_BIAS_BASE^depth
-// Two figures follow from that, and they are the whole balance picture:
-//   - spread evenly across ALL of a technology's parents, the weights sum to
-//     TECH_DEFAULT_WEIGHT and EVERY technology in the table costs the same ~64 SCIENCE;
-//   - poured into one parent only, it costs 64/share instead -- 64 for a single-dependency
-//     technology, ~180 for Banking through Education, ~327 for Astronomy (six parents).
-// So breadth is rewarded and tunnelling is priced, which is what the Frontier design wants.
+//     SUM(science*w) >= logit(threshold) + bias = 4.595 + TECH_BIAS_BASE^depth
+// Fed evenly through ALL of its parents that is 119 SCIENCE for Hunting, 182 for Construction,
+// 635 for Gunpowder, 2527 for Industrialization and 19979 for Fusion; poured into one parent
+// only it costs that / the parent's share. So breadth is rewarded and tunnelling is priced,
+// which is what the Frontier design wants. `tools/techtable.py costs` prints them all.
+// @NOTE: Tuned with simulate (2027-01-02, 3 seeds): the leader knows every technology by about
+//   year -2000 (it was -3100 with 0.9 and 1.1). With 1.4 some games stall around 20 technologies.
 const float TECH_DEFAULT_WEIGHT   = 0.05f;
-const float TECH_BIAS_BASE        = 1.1f;
-const float TECH_FIRING_THRESHOLD = 0.9f;
+const float TECH_BIAS_BASE        = 1.35f;
+const float TECH_FIRING_THRESHOLD = 0.99f;
 
 // A node that unlocks nothing in the Dependency Evaluation Engine. Real nodes carry one of
 // codes.h's TECH_* codes, which ARE the README.md technology codes -- so for the game's graph
@@ -91,6 +93,7 @@ struct TechEdge
 {
     int   from = 0;
     float weight = 0.0f;
+    bool  essential = false;     // without this parent the node never fires
 };
 
 class Tech
@@ -119,8 +122,8 @@ public:
     void addTech(int id, const char* name, int depCode = TECH_NO_DEP_CODE);
     // Wires parent -> child. `factor` is README.md's per-dependency weight, where 1.0 is the
     // default -- the edge stores factor * TECH_DEFAULT_WEIGHT. Both nodes must already exist;
-    // a duplicate edge is ignored.
-    void addEdge(int fromId, int toId, float factor = 1.0f);
+    // a duplicate edge is ignored. An `essential` parent has to be known for the child to fire.
+    void addEdge(int fromId, int toId, float factor = 1.0f, bool essential = false);
     // The one technology every faction starts with ("Language").
     void setRoot(int id);
     int  getRoot() const;
@@ -173,7 +176,10 @@ public:
     // only what each faction KNOWS is persisted, everything derived is recomputed here.
     void rebuildFrontier();
 
-    // sigmoid( SUM(parent.science * w) - bias ). 0 for an unknown id.
+    // All the essential parents of the node are known.
+    bool isOpen(int id) const;
+
+    // sigmoid( SUM(parent.science * w) - bias ). 0 for an unknown id, or one that is not open.
     float activation(int id) const;
     // The same before the sigmoid, which rounds to 1 from about 17 on: compare candidates with this.
     float netInput(int id) const;
@@ -222,15 +228,11 @@ public:
     bool setResearchTarget(int factionId, int techId);
     // True when the faction has no usable target -- it never picked one, or the one it had
     // dropped out of the Frontier because everything that technology led to is now known.
-    // That is the moment to ask the player again (or let the AI reroll).
+    // That is the moment to ask the player again.
     bool needsResearchTarget(int factionId) const;
     // Sets the banked SCIENCE directly. Only for restoring a savegame -- normal play goes
     // through advance(), which banks and spends on its own.
     void setPendingScience(int factionId, int science);
-
-    // A random Frontier technology: what an autoPlayer faction picks, and the fallback for a
-    // human faction that has not answered the selector. 0 if the Frontier is empty.
-    int  pickRandomTarget(int factionId);
 
     // SCIENCE handed to advance() while the faction had no valid target -- e.g. the player has
     // not answered the selector yet. It is held here and spent whole on the next investment,

@@ -94,15 +94,20 @@ static const Personality BASIC = {
 
 static const Personality WARMONGER = {
     true, false, CEASEFIRE, 0.0f, 0.0f,
-    { TECH_WARRIOR_CODE, TECH_POTTERY, TECH_BRONZE_WORKING, TECH_IRON_WORKING, TECH_MAP_MAKING, TECH_CONSTRUCTION,
-      TECH_METAL_CASTING, TECH_FEUDALISM, TECH_GUNPOWDER, TECH_METALLURGY, TECH_ELECTRICITY, TECH_FASCISM },
+    // What arms the army: better units, and the Forge, Factory and Armory that make their guns.
+    { TECH_WARRIOR_CODE, TECH_POTTERY, TECH_MINING, TECH_BRONZE_WORKING, TECH_IRON_WORKING, TECH_MAP_MAKING, TECH_CONSTRUCTION,
+      TECH_METAL_CASTING, TECH_FEUDALISM, TECH_SHIP_BUILDING, TECH_GUNPOWDER, TECH_CHEMISTRY, TECH_METALLURGY,
+      TECH_MILITARY_TRADITION, TECH_ELECTRICITY, TECH_FASCISM, TECH_FLIGHT, TECH_LUFTWAFFE, TECH_ELECTRONICS,
+      TECH_ROCKETRY, TECH_NUCLEAR_ENERGY },
     { GOVERNMENT_FASCISM, GOVERNMENT_MONARCHY, GOVERNMENT_DESPOTISM }
 };
 
 static const Personality PACIFIST = {
-    false, true, COALITION, 0.1f, 0.1f,
-    { TECH_POTTERY, TECH_ALPHABET, TECH_WARRIOR_CODE, TECH_CEREMONIAL_BURIAL, TECH_CURRENCY, TECH_PHILOSOPHY,
-      TECH_CONSTRUCTION, TECH_ASTRONOMY, TECH_FEUDALISM, TECH_MEDICINE, TECH_ELECTRICITY },
+    false, true, COALITION, 0.0f, 0.0f,
+    // Knowledge: some food, a defender and the Market (trade is what makes science), then the sciences.
+    { TECH_POTTERY, TECH_ALPHABET, TECH_WARRIOR_CODE, TECH_MINING, TECH_CURRENCY, TECH_WRITING, TECH_PHILOSOPHY,
+      TECH_LITERATURE, TECH_CODE_OF_LAWS, TECH_EDUCATION, TECH_ASTRONOMY, TECH_FEUDALISM, TECH_PHYSICS, TECH_MEDICINE, TECH_SCIENTIFIC_METHOD,
+      TECH_ELECTRICITY, TECH_ATOMIC_THEORY, TECH_ELECTRONICS, TECH_COMPUTERS, TECH_ARTIFICIAL_INTELLIGENCE },
     { GOVERNMENT_LIBERAL, GOVERNMENT_DEMOCRACY, GOVERNMENT_REPUBLIC, GOVERNMENT_MONARCHY, GOVERNMENT_DESPOTISM }
 };
 
@@ -772,7 +777,8 @@ static void miraDiplomacy(int me)
 
 // The cheapest way to an unknown technology: how much science it takes to get there from what is
 // known, and the known technology to invest in now.  Science put in a parent counts by its weight,
-// so a technology costs 1/weight through each of its parents.
+// so a technology costs what it needs to fire / weight through each of its parents.  The essential
+// parents that are missing come first, all of them.
 struct ResearchPath { float cost; int invest; };
 
 static ResearchPath researchPath(const TechGraph &g, int techid, std::map<int, ResearchPath> &known)
@@ -782,17 +788,32 @@ static ResearchPath researchPath(const TechGraph &g, int techid, std::map<int, R
         return it->second;
 
     ResearchPath best = { 1e30f, 0 };
+    ResearchPath missing = { 0, 0 };
     const Tech* tech = g.getTech(techid);
     if (tech != nullptr)
+    {
+        for (const TechEdge &e : tech->inputs)
+            if (e.essential && !g.isDiscovered(e.from))
+            {
+                ResearchPath path = researchPath(g, e.from, known);
+                missing.cost += path.cost;
+                if (missing.invest == 0)
+                    missing.invest = path.invest;
+            }
+
+        float needed = logf(TECH_FIRING_THRESHOLD / (1.0f - TECH_FIRING_THRESHOLD)) + tech->bias;
         for (const TechEdge &e : tech->inputs)
         {
             if (e.weight <= 0)
                 continue;
             ResearchPath path = g.isDiscovered(e.from) ? ResearchPath{0, e.from} : researchPath(g, e.from, known);
-            path.cost += 1.0f / e.weight;
+            path.cost += needed / e.weight;
             if (path.cost < best.cost)
                 best = path;
         }
+    }
+    if (missing.invest != 0)
+        best = { best.cost + missing.cost, missing.invest };
     known[techid] = best;
     return best;
 }

@@ -221,6 +221,60 @@ int TestCase_011::check(int year)
         { fail("start() must not touch weights."); return 0; }
     }
 
+    // ================= A3. the gate: essential parents ===================================
+    //   A(root) --> B, C    B, C* --> D
+    {
+        enum { A = 1, B = 2, C = 3, D = 4 };
+
+        TechGraph g;
+        g.addTech(A, "A"); g.addTech(B, "B"); g.addTech(C, "C"); g.addTech(D, "D");
+        g.setRoot(A);
+        g.addEdge(A,B); g.addEdge(A,C); g.addEdge(B,D); g.addEdge(C,D, 1.0f, true);
+        g.setWeight(A,B, 0.5f); g.setWeight(A,C, 0.4f); g.setWeight(B,D, 0.5f); g.setWeight(C,D, 0.1f);
+        g.start();
+
+        g.invest(A, 20);
+        std::vector<int> fired = g.step();
+        if (fired.size() != 1 || fired[0] != B)
+        { fail("B should fire first."); return 0; }
+        if (g.isOpen(D) || g.getFrontier().count(B) != 0)
+        { fail("B leads only to D, closed without its essential C: B must not be offered."); return 0; }
+
+        // Science that B already has pushes D, and still it must not fire.
+        g.getTech(B)->science = 1000000;
+        if (g.activation(D) != 0.0f || !g.step().empty())
+        { fail("No amount of science discovers D while its essential parent is unknown."); return 0; }
+
+        g.invest(A, 20);
+        fired = g.step();
+        if (!contains(fired, C) || !g.isOpen(D))
+        { fail("C should fire, and open D."); return 0; }
+        if (!contains(fired, D) && !contains(g.step(), D))
+        { fail("Once C is known, the science that waited in B discovers D."); return 0; }
+
+        // The same without the waiting science: B is offered again when C opens D.
+        g.start();
+        g.invest(A, 20); g.step();
+        g.invest(A, 20); g.step();
+        if (!g.isDiscovered(C) || g.isDiscovered(D) || g.getFrontier().count(B) != 1 || g.getFrontier().count(C) != 1)
+        { fail("With C known, both B and C lead to D: B must come back to the Frontier."); return 0; }
+
+        // The game's graph: Construction never comes without Masonry.
+        TechGraph real = buildDefaultTechGraph();
+        real.start();
+        for (int t : real.getTechIds())
+            if (t != TECH_MASONRY && t != TECH_CONSTRUCTION)
+            { real.getTech(t)->discovered = true; real.getTech(t)->science = 1000000; }
+        real.getTech(TECH_MINING)->science = 0;
+        real.rebuildFrontier();
+        if (!real.step().empty())
+        { fail("Knowing everything else must not discover Construction without Masonry."); return 0; }
+        real.invest(TECH_MINING, 1000000);
+        real.step(); real.step();
+        if (!real.isDiscovered(TECH_MASONRY) || !real.isDiscovered(TECH_CONSTRUCTION))
+        { fail("With Masonry known, Construction can be discovered."); return 0; }
+    }
+
     // ================= A2. winner takes all ==============================================
     {
         enum { A = 1, B = 2, C = 3, D = 4, E = 5 };
